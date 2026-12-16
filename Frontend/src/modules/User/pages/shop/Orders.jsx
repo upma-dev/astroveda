@@ -4,19 +4,19 @@ import { ChevronRight, Headset } from 'lucide-react'
 import { toast } from 'sonner'
 import useApi from '@/shared/hooks/useApi'
 import { appAPI, apiError } from '@/services/api'
-import { Badge, Button, Modal, inputClass } from '@/shared/components/ui'
+import { Badge, Button } from '@/shared/components/ui'
+import DeliveredActions from '@user/components/DeliveredActions'
 import { formatDate, formatINR } from '@/shared/utils/format'
 import { Spinner, ErrorNote, Empty } from '@user/components/common'
 
 export default function Orders() {
   const [page, setPage] = useState(1)
   const { data, loading, error, reload } = useApi('/user/orders', { page })
-  const [ret, setRet] = useState(null) // { order, reason }
   const [busy, setBusy] = useState(false)
 
   const act = async (fn, ok) => {
     setBusy(true)
-    try { await fn(); toast.success(ok); setRet(null); await reload() } catch (e) { toast.error(apiError(e)) } finally { setBusy(false) }
+    try { await fn(); toast.success(ok); await reload() } catch (e) { toast.error(apiError(e)) } finally { setBusy(false) }
   }
 
   if (loading && !data) return <Spinner />
@@ -54,8 +54,8 @@ export default function Orders() {
             </Link>
             <div className="mt-3 flex gap-2">
               {['placed', 'confirmed'].includes(o.status) && <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => appAPI.post(`/user/orders/${o._id}/cancel`), 'Order cancelled')}>Cancel order</Button>}
-              {o.status === 'delivered' && <Button size="sm" variant="outline" onClick={() => setRet({ order: o, reason: '' })}>Return / refund</Button>}
             </div>
+            {o.status === 'delivered' && <DeliveredActions order={o} onDone={reload} />}
           </div>
         ))}
       </div>
@@ -64,11 +64,6 @@ export default function Orders() {
           <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-lg border bg-white px-4 py-2 disabled:opacity-40">Prev</button>
           <button disabled={page >= data.pages} onClick={() => setPage((p) => p + 1)} className="rounded-lg border bg-white px-4 py-2 disabled:opacity-40">Next</button>
         </div>
-      )}
-      {ret && (
-        <Modal title={`Return ${ret.order.orderId}`} onClose={() => setRet(null)} footer={<><Button variant="outline" onClick={() => setRet(null)}>Close</Button><Button variant="gold" loading={busy} disabled={!ret.reason.trim()} onClick={() => act(() => appAPI.post(`/user/orders/${ret.order._id}/return`, { reason: ret.reason }), 'Return requested')}>Request return</Button></>}>
-          <textarea className={inputClass} rows={3} placeholder="Why do you want to return this order?" value={ret.reason} onChange={(e) => setRet({ ...ret, reason: e.target.value })} />
-        </Modal>
       )}
     </div>
   )

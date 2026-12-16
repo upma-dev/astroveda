@@ -142,11 +142,11 @@ export const resolveDispute = asyncHandler(async (req, res) => {
 
 export const settlePayout = asyncHandler(async (req, res) => {
   const payout = await Payout.findOneAndUpdate(
-    { _id: req.params.id, status: 'pending' },
+    { _id: req.params.id, status: 'pending', payable: { $gt: 0 } },
     { $set: { status: 'settled', settledAt: new Date() } },
     { new: true }
   );
-  if (!payout) throw new ApiError(409, 'Payout not found or already settled');
+  if (!payout) throw new ApiError(409, 'Payout not found, already settled, or nothing to pay');
   if (payout.vendorId) await notify({ role: 'VENDOR', id: payout.vendorId, type: 'payout', title: 'Payout settled', body: `₹${payout.payable} has been paid to you`, link: '/vendor/earnings' });
   if (payout.deliveryPartner) await notify({ role: 'DELIVERY', id: payout.deliveryPartner, type: 'payout', title: 'Withdrawal paid', body: `₹${payout.payable} has been paid to you`, link: '/delivery' });
   sendResponse(res, 200, 'Payout settled', payout);

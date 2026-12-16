@@ -19,6 +19,7 @@ export const SupportTicket = mongoose.model(
       customerPhone: { type: String, default: '' },
       order: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', default: null },
       orderId: { type: String, default: '' },
+      orderName: { type: String, default: '' }, // what was bought, which the shopper recognises
       subject: { type: String, required: true, maxlength: 100 },
       messages: [{ _id: false, from: { type: String, enum: ['user', 'admin'] }, text: { type: String, maxlength: 1000 }, at: { type: Date, default: Date.now } }],
       // open: waiting for the store. answered: waiting for the shopper. closed: finished.
@@ -48,9 +49,11 @@ supportUser.post('/', sending, asyncHandler(async (req, res) => {
   const text = textOf(req.body?.message, 1000);
   if (!subject || !text) throw new ApiError(400, 'Write a subject and your message');
   // only the shopper's own order can be attached
-  const order = mongoose.isValidObjectId(req.body?.orderId) && (await Order.findOne({ _id: req.body.orderId, customer: req.user.sub }).select('orderId').lean());
+  const order = mongoose.isValidObjectId(req.body?.orderId) && (await Order.findOne({ _id: req.body.orderId, customer: req.user.sub }).select('orderId items.name').lean());
+  const items = order?.items || [];
+  const orderName = items.length ? `${items[0].name}${items.length > 1 ? ` +${items.length - 1} more` : ''}` : '';
   const me = await Customer.findById(req.user.sub).select('name phone').lean();
-  const ticket = await SupportTicket.create({ customer: req.user.sub, customerName: me?.name || 'Customer', customerPhone: me?.phone || '', order: order?._id || null, orderId: order?.orderId || '', subject, messages: [{ from: 'user', text }] });
+  const ticket = await SupportTicket.create({ customer: req.user.sub, customerName: me?.name || 'Customer', customerPhone: me?.phone || '', order: order?._id || null, orderId: order?.orderId || '', orderName, subject, messages: [{ from: 'user', text }] });
   await tellAdmin(ticket, text);
   sendResponse(res, 201, 'Message sent. We will reply soon.', ticket);
 }));

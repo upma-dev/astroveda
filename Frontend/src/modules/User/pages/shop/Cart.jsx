@@ -58,11 +58,12 @@ export default function Cart() {
     return () => { alive = false; clearTimeout(t) }
   }, [cartSig, payment, applied, spot]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const reach = useApi('/user/serviceable', { pincode: address?.pincode || '', lat: spot?.[0] ?? '', lng: spot?.[1] ?? '' })
+
   if (cart.items.length === 0) {
     return <div className="p-4"><Empty>Your cart is empty.</Empty><Link to="/user/shop" className="mx-auto block w-fit rounded-full bg-amber-400 px-6 py-2 font-semibold text-indigo-950">Browse shop</Link></div>
   }
 
-  const reach = useApi('/user/serviceable', { pincode: address?.pincode || '', lat: spot?.[0] ?? '', lng: spot?.[1] ?? '' })
   const useMyLocation = async () => {
     setLocating(true)
     setLocationError('')

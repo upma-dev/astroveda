@@ -7,7 +7,9 @@ self.addEventListener('push', (event) => {
     const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     // the open app already shows its own card for this one
     if (pages.some((p) => p.visibilityState === 'visible' && new URL(p.url).pathname.startsWith(d.area))) return
-    await self.registration.showNotification(d.title, { body: d.body, icon: '/icon-192.png', badge: '/icon-192.png', image: d.image || undefined, tag: d.tag, data: { link: d.link } })
+    await self.registration.showNotification(d.title, { body: d.body, icon: '/icon-192.png', badge: '/icon-192.png', image: d.image || undefined, tag: d.tag, data: { link: d.link },
+      // a new order stays on the lock screen and vibrates longer; the sound is the phone's own notification sound
+      ...(d.urgent ? { requireInteraction: true, silent: false, vibrate: [500, 200, 500, 200, 500, 200, 800] } : { vibrate: [200, 100, 200] }) })
   })())
 })
 

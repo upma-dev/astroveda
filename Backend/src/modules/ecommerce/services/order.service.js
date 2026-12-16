@@ -5,7 +5,7 @@ import { Setting } from '../../../core/settings/setting.model.js';
 import { Customer } from '../../astrology/admin/models/customer.model.js';
 import { config } from '../../../config/env.js';
 import { ApiError } from '../../../utils/ApiError.js';
-import { logTransaction } from '../../../core/services/wallet.service.js';
+import { logTransaction, creditWallet } from '../../../core/services/wallet.service.js';
 import { accrueEarning /* , accrueRiderPay */ } from '../../../core/services/earnings.service.js';
 import { Astrologer } from '../../astrology/admin/models/astrologer.model.js';
 import { notify } from '../../../core/notifications/notify.js';
@@ -112,8 +112,13 @@ export const applyOrderStatus = async (order, { status, courier, awb, returnReas
   if (['cancelled', 'returned'].includes(status)) {
     await restock(order);
     if (order.paymentStatus === 'paid') {
+      // the paid amount goes back to the customer's wallet; flipping the flag first means it can happen only once
+      const flipped = await Order.updateOne({ _id: order._id, paymentStatus: 'paid' }, { $set: { paymentStatus: 'refunded' } });
       order.paymentStatus = 'refunded';
-      await logTransaction({ module: 'ecommerce', customer: order.customer, customerName: order.customerName, type: 'refund', method: order.paymentMethod === 'cod' ? 'cod' : 'razorpay', amount: order.total, status: 'refunded', reference: order.orderId });
+      if (flipped.modifiedCount && order.customer) {
+        await creditWallet(order.customer, order.total);
+        await logTransaction({ module: 'ecommerce', customer: order.customer, customerName: order.customerName, type: 'refund', method: 'wallet', amount: order.total, status: 'refunded', reference: order.orderId });
+      }
     }
   }
   // DELIVERY BOY (OFF)
@@ -126,7 +131,7 @@ export const applyOrderStatus = async (order, { status, courier, awb, returnReas
 
   await notify({ role: 'ADMIN', type: 'order', title: `Order ${order.orderId} ${status.replace('_', ' ')}`, body: `${order.customerName}: ₹${order.total}`, link: '/admin/ecommerce/orders' });
   // keep the people involved informed (the actor of a change already knows, so only the others are pinged)
-  const USER_MSG = { confirmed: 'is confirmed', shipped: 'has been shipped', delivered: 'was delivered', returned: 'return accepted, refund issued' };
+  const USER_MSG = { confirmed: 'is confirmed', shipped: 'has been shipped', delivered: 'was delivered', returned: 'return is accepted. The money is in your wallet' };
   if (USER_MSG[status] && order.customer) await notify({ role: 'USER', id: order.customer, type: 'order', title: `Order ${order.orderId}`, body: `Your order ${USER_MSG[status]}.`, link: '/user/shop/orders' });
   if (status === 'return_requested') {
     if (order.vendorId) await notify({ role: 'VENDOR', id: order.vendorId, type: 'order', title: 'Return requested', body: `${order.orderId}: ${order.returnReason}`, link: '/vendor/orders' });
@@ -137,6 +142,12 @@ export const applyOrderStatus = async (order, { status, courier, awb, returnReas
     const vendor = await Astrologer.findById(order.vendorId);
     const { pct } = orderCommission(order, await defaultCommission());
     if (vendor) await accrueEarning({ vendorId: vendor._id, vendorName: vendor.name, module: 'ecommerce', amount: order.subtotal, percent: pct });
+  }
+  // a returned parcel takes the seller's earning back (from this payout, or the next one if already paid)
+  if (status === 'returned' && order.vendorId && order.deliveredAt) {
+    const vendor = await Astrologer.findById(order.vendorId);
+    const { pct } = orderCommission(order, await defaultCommission());
+    if (vendor) await accrueEarning({ vendorId: vendor._id, vendorName: vendor.name, module: 'ecommerce', amount: -order.subtotal, percent: pct });
   }
   if (status === 'delivered' && previous === 'shipped') sendOrderMails('Delivered', order);
   return order;
@@ -342,8 +353,8 @@ export const placeOrders = async ({ customerId, items, address, paymentMethod, c
         await logTransaction({ module: 'ecommerce', customer: customer._id, customerName: customer.name, type: 'order', method: 'razorpay', amount: order.total, status: 'success', reference: order.orderId });
       }
       orders.push(order);
-      await notify({ role: 'ADMIN', type: 'order', title: 'New order', body: `${order.orderId} from ${customer.name}: ₹${order.total}`, link: '/admin/ecommerce/orders' });
-      if (order.vendorId) await notify({ role: 'VENDOR', id: order.vendorId, type: 'order', title: 'New order received', body: `${order.orderId}: ₹${order.total}`, link: '/vendor/orders' });
+      await notify({ role: 'ADMIN', type: 'new_order', title: 'New order', body: `${order.orderId} from ${customer.name}: ₹${order.total}`, link: '/admin/ecommerce/orders' });
+      if (order.vendorId) await notify({ role: 'VENDOR', id: order.vendorId, type: 'new_order', title: 'New order received', body: `${order.orderId}: ₹${order.total}`, link: '/vendor/orders' });
       // the bill goes to the customer's e-mail straight away
       sendOrderMails('Placed', order);
     }

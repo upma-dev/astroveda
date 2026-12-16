@@ -213,7 +213,8 @@ function Shell() {
         <main ref={scroller} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
           <Suspense fallback={<PageLoader />}>
             <AnimatePresence mode="wait" initial={false}>
-              <motion.div key={pathname} initial={{ opacity: 0, y: dir ? 0 : 12, x: dir * 60 }} animate={{ opacity: 1, y: 0, x: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: dir ? 0.28 : 0.18, ease: 'easeOut' }}>
+              {/* room at the end, so the floating assistant button never covers the last lines */}
+              <motion.div key={pathname} className={pathname.startsWith('/user/shop/product/') ? '' : 'pb-24'} initial={{ opacity: 0, y: dir ? 0 : 12, x: dir * 60 }} animate={{ opacity: 1, y: 0, x: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: dir ? 0.28 : 0.18, ease: 'easeOut' }}>
                 {outlet}
               </motion.div>
             </AnimatePresence>

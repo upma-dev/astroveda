@@ -17,12 +17,12 @@ export default function Support() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const orderId = params.get('order')
-  const orderNo = params.get('no')
+  const orderName = params.get('name')
   const { data, loading, error, reload } = useApi('/user/support')
   const latest = useRealtime()?.items?.[0]?._id
   useEffect(() => { if (latest) reload() }, [latest]) // eslint-disable-line react-hooks/exhaustive-deps
   const [openId, setOpenId] = useState('')
-  const [form, setForm] = useState({ subject: orderNo ? `Help with order ${orderNo}` : '', message: '' })
+  const [form, setForm] = useState({ subject: orderName ? `Help with ${orderName}`.slice(0, 100) : '', message: '' })
   const [reply, setReply] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -52,7 +52,7 @@ export default function Support() {
 
       {ticket ? (
         <>
-          {ticket.orderId && <p className="text-xs text-slate-500">Order {ticket.orderId}</p>}
+          {ticket.orderName && <p className="text-xs text-slate-500">{ticket.orderName}</p>}
           <div className="space-y-2">
             {ticket.messages.map((m, i) => (
               <div key={i} className={cn('max-w-[85%] rounded-2xl p-3 text-sm', m.from === 'user' ? 'ml-auto bg-indigo-50 text-slate-800' : 'bg-white text-slate-800 ring-1 ring-slate-200')}>
@@ -70,7 +70,7 @@ export default function Support() {
       ) : (
         <>
           <form onSubmit={start} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
-            <p className="text-sm font-semibold text-slate-900">{orderNo ? `About order ${orderNo}` : 'Send us a message'}</p>
+            <p className="text-sm font-semibold text-slate-900">{orderName ? `About ${orderName}` : 'Send us a message'}</p>
             <input className={inputClass} maxLength={100} placeholder="Subject" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} />
             <textarea className={inputClass} rows={3} maxLength={1000} placeholder="Tell us the problem" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} />
             <Button type="submit" variant="gold" loading={busy} disabled={!form.subject.trim() || !form.message.trim()}>Send</Button>

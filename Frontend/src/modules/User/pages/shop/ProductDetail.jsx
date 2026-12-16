@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Camera, Check, Gem, Loader2, ShoppingBag, Star, X } from 'lucide-react'
+import { ArrowLeft, Check, Gem, ShoppingBag, Star } from 'lucide-react'
 import { toast } from 'sonner'
 import useApi from '@/shared/hooks/useApi'
-import { appAPI, apiError, uploadImage } from '@/services/api'
-import shrinkImage from '@/shared/utils/shrinkImage'
-import { Button, inputClass } from '@/shared/components/ui'
+import { appAPI } from '@/services/api'
+import ReviewForm from '@user/components/ReviewForm'
 import AstrologerSeller from '@/shared/components/AstrologerSeller'
 import { formatDate, formatINR } from '@/shared/utils/format'
 import { cn } from '@/shared/utils/cn'
@@ -23,10 +22,6 @@ export default function ProductDetail() {
   const cart = useCart()
   const { data: p, loading, error, reload, setData } = useApi(`/user/shop/products/${id}`)
   const [chosen, setChosen] = useState(null)
-  const [review, setReview] = useState({ rating: 5, text: '' })
-  const [busy, setBusy] = useState(false)
-  const [photos, setPhotos] = useState([])
-  const [uploading, setUploading] = useState(false)
   const [added, setAdded] = useState(false)
 
   const variants = useMemo(() => p?.variants || [], [p])
@@ -49,22 +44,6 @@ export default function ProductDetail() {
     setAdded(true)
     setTimeout(() => setAdded(false), 1200)
   }
-  const addPhotos = async (e) => {
-    const files = [...e.target.files].slice(0, 3 - photos.length)
-    e.target.value = ''
-    setUploading(true)
-    try {
-      for (const file of files) {
-        const { url } = await uploadImage(await shrinkImage(file), '/user/uploads')
-        setPhotos((list) => [...list, url].slice(0, 3))
-      }
-    } catch (err) { toast.error(apiError(err, 'Upload failed')) } finally { setUploading(false) }
-  }
-  const submitReview = async () => {
-    setBusy(true)
-    try { setData(await appAPI.post(`/user/shop/products/${p._id}/reviews`, { ...review, images: photos })); setPhotos([]); toast.success('Thanks for your review') } catch (e) { toast.error(apiError(e)) } finally { setBusy(false) }
-  }
-
   return (
     <div>
       <div className="relative bg-gradient-to-br from-indigo-50 to-amber-50">
@@ -129,23 +108,7 @@ export default function ProductDetail() {
           {p.canReview && (
             <div className="mt-3 rounded-xl bg-slate-50 p-3">
               <p className="mb-1 text-sm font-semibold text-slate-700">Rate this product</p>
-              <div className="mb-2 flex gap-1">{[1, 2, 3, 4, 5].map((n) => <button key={n} onClick={() => setReview((r) => ({ ...r, rating: n }))} aria-label={`${n} stars`}><Star className={cn('h-7 w-7', n <= review.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300')} /></button>)}</div>
-              <textarea className={inputClass} rows={2} maxLength={600} placeholder="Share your experience (optional)" value={review.text} onChange={(e) => setReview((r) => ({ ...r, text: e.target.value }))} />
-              <div className="mt-2 flex flex-wrap gap-2">
-                {photos.map((src) => (
-                  <span key={src} className="relative">
-                    <img src={src} alt="Your photo" className="h-16 w-16 rounded-lg object-cover" />
-                    <button type="button" aria-label="Remove photo" onClick={() => setPhotos((list) => list.filter((x) => x !== src))} className="absolute -right-1.5 -top-1.5 rounded-full bg-rose-600 p-0.5 text-white"><X className="h-3 w-3" /></button>
-                  </span>
-                ))}
-                {photos.length < 3 && (
-                  <label className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 text-[10px] text-slate-500">
-                    {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <><Camera className="h-5 w-5" />Add photo</>}
-                    <input type="file" accept="image/*" multiple className="hidden" disabled={uploading} onChange={addPhotos} />
-                  </label>
-                )}
-              </div>
-              <Button variant="gold" className="mt-2" loading={busy} disabled={uploading} onClick={submitReview}>Submit review</Button>
+              <ReviewForm onSubmit={async (body) => setData(await appAPI.post(`/user/shop/products/${p._id}/reviews`, body))} />
             </div>
           )}
         </div>

@@ -6,6 +6,7 @@ import { useRealtime } from '@/realtime/RealtimeProvider'
 import { formatDate, formatDateTime, formatINR } from '@/shared/utils/format'
 import { cn } from '@/shared/utils/cn'
 import { Spinner, ErrorNote } from '@user/components/common'
+import DeliveredActions from '@user/components/DeliveredActions'
 
 /** The steps of one order, with the time each happened (where it was recorded). */
 function stepsOf(o) {
@@ -34,12 +35,13 @@ export default function OrderTrack() {
   if (!o) return <ErrorNote message={error || 'Order not found'} onRetry={reload} />
   const steps = stepsOf(o)
   const open = ['placed', 'confirmed', 'shipped'].includes(o.status)
+  const name = `${o.items[0]?.name || 'Your order'}${o.items.length > 1 ? ` +${o.items.length - 1} more` : ''}`
 
   return (
     <div className="space-y-3 p-4">
       <div className="flex items-center gap-3">
         <button onClick={() => navigate('/user/shop/orders')} aria-label="Back" className="rounded-full bg-white p-2 text-slate-800 shadow"><ArrowLeft className="h-5 w-5" /></button>
-        <div><h1 className="font-[Outfit] text-lg font-semibold text-indigo-950">{o.orderId}</h1><p className="text-xs text-slate-500">{o.items.map((i) => `${i.qty} × ${i.name}`).join(', ')} · {formatINR(o.total)}</p></div>
+        <div><h1 className="font-[Outfit] text-lg font-semibold text-indigo-950">{name}</h1><p className="text-xs text-slate-500">{formatINR(o.total)} · Order {o.orderId}</p></div>
       </div>
 
       {open && (
@@ -74,7 +76,9 @@ export default function OrderTrack() {
       )}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600"><p className="font-semibold text-slate-900">Delivery address</p>{o.address}</div>
 
-      <button onClick={() => navigate(`/user/shop/support?order=${o._id}&no=${o.orderId}`)} className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 py-3 font-semibold text-black"><Headset className="h-5 w-5" />Need help with this order?</button>
+      {o.status === 'delivered' ? <DeliveredActions order={o} onDone={reload} /> : (
+        <button onClick={() => navigate(`/user/shop/support?order=${o._id}&name=${encodeURIComponent(name)}`)} className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 py-3 font-semibold text-black"><Headset className="h-5 w-5" />Need help with this order?</button>
+      )}
     </div>
   )
 }

@@ -22,6 +22,9 @@ export function RealtimeProvider({ role }) {
   const [incoming, setIncoming] = useState(null)
   const [request, setRequest] = useState(null) // astrologer: a user wants a consultation now
   const [message, setMessage] = useState(null) // a designed broadcast being shown as a card
+  const [newOrder, setNewOrder] = useState(null) // admin / seller: rings until someone answers it
+  const orderTimer = useRef(null)
+  const quiet = useCallback(() => { clearTimeout(orderTimer.current); stopRingtone(); setNewOrder(null) }, [])
   const requestRef = useRef(null)
   requestRef.current = request
   const incomingRef = useRef(null)
@@ -58,6 +61,13 @@ export function RealtimeProvider({ role }) {
       setUnread((c) => c + 1)
       // already looking at this chat: the chat screen plays its own message sound, no toast / chime on top
       if (n.type === 'chat' && n.link && window.location.pathname === mapPartnerLink(n.link)) return
+      if (n.type === 'new_order' && role !== 'user') {
+        setNewOrder(n)
+        startRingtone()
+        clearTimeout(orderTimer.current)
+        orderTimer.current = setTimeout(quiet, 60_000)
+        return
+      }
       playNotification() // an incoming call rings on its own; the results of calls (missed, declined, ended) get the chime too
       if (n.type === 'daily') localStorage.setItem('as_daily_seen', n._id)
       if (n.theme) return setMessage(n) // designed messages pop up as a card
@@ -77,6 +87,7 @@ export function RealtimeProvider({ role }) {
     }
     return () => {
       clearTimeout(requestTimer)
+      clearTimeout(orderTimer.current)
       socket.off('booking:request', onRequest)
       socket.off('notification', onNotification)
       socket.off('connect', refresh)
@@ -85,7 +96,7 @@ export function RealtimeProvider({ role }) {
       socket.off('call:handled', dismiss)
       stopRingtone()
     }
-  }, [role, canCall, navigate, refresh])
+  }, [role, canCall, navigate, refresh, quiet])
 
   const value = useMemo(() => ({
     role, items, unread, incoming,
@@ -142,6 +153,19 @@ export function RealtimeProvider({ role }) {
                 else navigate(role === 'vendor' ? mapPartnerLink(link) : link)
               }}
             />
+          </div>
+        </div>
+      )}
+      {newOrder && !incoming && !request && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/70 p-5">
+          <div role="alertdialog" aria-label={newOrder.title} className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
+            <p className="animate-bounce text-5xl" aria-hidden>🛍️</p>
+            <h2 className="mt-2 text-xl font-bold text-slate-900">{newOrder.title}</h2>
+            <p className="mt-1 text-sm text-slate-600">{newOrder.body}</p>
+            <div className="mt-5 flex gap-3">
+              <button type="button" onClick={quiet} className="flex-1 rounded-xl border border-slate-200 py-3 font-semibold text-slate-700">Stop ringing</button>
+              <button type="button" onClick={() => { const { _id, link } = newOrder; quiet(); value.markRead(_id); navigate(role === 'vendor' ? mapPartnerLink(link) : link) }} className="flex-1 rounded-xl bg-emerald-600 py-3 font-semibold text-white">View order</button>
+            </div>
           </div>
         </div>
       )}

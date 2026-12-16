@@ -11,6 +11,15 @@ export function CartProvider({ children }) {
     try { return JSON.parse(localStorage.getItem(KEY) || '[]') } catch { return [] }
   })
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(items)), [items])
+  // another tab placed the order or changed the cart: show the same here, instead of bringing old items back
+  useEffect(() => {
+    const sync = (e) => {
+      if (e.key !== KEY || e.newValue === JSON.stringify(items)) return
+      try { setItems(JSON.parse(e.newValue || '[]')) } catch { setItems([]) }
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [items])
 
   const value = useMemo(() => ({
     items,

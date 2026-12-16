@@ -1,3 +1,4 @@
+import { ProductReview } from '../../ecommerce/admin/models/catalog.model.js';
 import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { ApiError } from '../../../utils/ApiError.js';
 import { sendResponse } from '../../../utils/response.js';
@@ -284,17 +285,22 @@ export const checkout = asyncHandler(async (req, res) => {
   sendResponse(res, 201, 'Order placed', orders);
 });
 
+const withReviewed = async (customer, orders) => {
+  const done = new Set((await ProductReview.find({ customer, product: { $in: orders.flatMap((o) => o.items.map((i) => i.product)) } }).select('product').lean()).map((r) => String(r.product)));
+  return orders.map((o) => ({ ...o, reviewed: o.items.map((i) => String(i.product)).filter((id) => done.has(id)) }));
+};
+
 export const myOrders = asyncHandler(async (req, res) => {
   const { p, limit, skip } = page(req);
   const q = { customer: req.user.sub };
   const [items, total] = await Promise.all([Order.find(q).select('+deliveryCode').sort({ createdAt: -1 }).skip(skip).limit(limit).lean(), Order.countDocuments(q)]);
-  sendResponse(res, 200, 'OK', { items, total, page: p, pages: Math.max(1, Math.ceil(total / limit)) });
+  sendResponse(res, 200, 'OK', { items: await withReviewed(req.user.sub, items), total, page: p, pages: Math.max(1, Math.ceil(total / limit)) });
 });
 
 export const myOrder = asyncHandler(async (req, res) => {
   const order = mongoose.isValidObjectId(req.params.id) && (await Order.findOne({ _id: req.params.id, customer: req.user.sub }).lean());
   if (!order) throw new ApiError(404, 'Order not found');
-  sendResponse(res, 200, 'OK', order);
+  sendResponse(res, 200, 'OK', (await withReviewed(req.user.sub, [order]))[0]);
 });
 
 const ownOrder = async (req) => {
