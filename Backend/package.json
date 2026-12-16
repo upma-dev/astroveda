@@ -7,8 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
-    "seed:admin": "node scripts/seed-admin.js",
-    "seed:demo": "node scripts/seed-demo-data.js"
+    "seed:admin": "node scripts/seed-admin.js"
   },
   "license": "ISC",
   "dependencies": {
