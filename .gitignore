@@ -11,6 +11,6 @@ firebase-service-account*.json
 *.pem
 
 # private documents, uploads and database copies (encrypted or not)
-private/
-uploads/
+Backend/private/
+Backend/uploads/
 db-backup*/
