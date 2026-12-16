@@ -1,0 +1,82 @@
+/**
+ * Phone / desktop notifications through Firebase Cloud Messaging, so messages arrive when the app is closed too.
+ * Switched off (silently) when no service account file is configured; a push problem never breaks anything else.
+ */
+import fs from 'fs';
+import path from 'path';
+import express from 'express';
+import mongoose from 'mongoose';
+import { fileURLToPath } from 'url';
+import { asyncHandler } from '../../utils/asyncHandler.js';
+import { ApiError } from '../../utils/ApiError.js';
+import { sendResponse } from '../../utils/response.js';
+
+const BACKEND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+
+// One device (token) can be signed in to several apps, but to one person in each.
+export const PushToken = mongoose.model(
+  'PushToken',
+  new mongoose.Schema(
+    {
+      token: { type: String, required: true },
+      role: { type: String, enum: ['ADMIN', 'USER', 'VENDOR', 'DELIVERY'], required: true },
+      user: { type: mongoose.Schema.Types.ObjectId, required: true },
+      base: { type: String, default: '' }, // partner links open in /astrologer or /vendor
+    },
+    { timestamps: true }
+  ).index({ token: 1, role: 1 }, { unique: true }).index({ role: 1, user: 1 })
+);
+
+let loading = null;
+const messaging = () => (loading ||= (async () => {
+  const file = process.env.FIREBASE_SERVICE_ACCOUNT_PATH;
+  if (!file || !fs.existsSync(path.resolve(BACKEND, file))) return null;
+  const { initializeApp, cert } = await import('firebase-admin/app');
+  const { getMessaging } = await import('firebase-admin/messaging');
+  return getMessaging(initializeApp({ credential: cert(JSON.parse(fs.readFileSync(path.resolve(BACKEND, file), 'utf8'))) }, 'push'));
+})().catch((e) => { console.error('push is off:', e.message); return null; }));
+
+const DEAD = ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token'];
+
+/** Sends stored notification records to their recipients' devices. Fire and forget. */
+export const pushNotifications = async (notifications) => {
+  try {
+    const fcm = await messaging();
+    if (!fcm) return;
+    for (const n of notifications) {
+      const who = { role: n.recipientRole };
+      if (n.recipientId) who.user = n.recipientId;
+      const devices = await PushToken.find(who).select('token base').limit(500).lean();
+      if (!devices.length) continue;
+      const messages = devices.map((d) => ({
+        token: d.token,
+        data: { title: String(n.title).slice(0, 120), body: String(n.body || '').slice(0, 500), link: n.link ? n.link.replace(/^\/vendor(?=\/|$)/, d.base || '/vendor') : d.base || `/${n.recipientRole.toLowerCase()}`, image: n.imageUrl?.startsWith('https://') ? n.imageUrl : '', tag: String(n._id), area: d.base || `/${n.recipientRole.toLowerCase()}` },
+        webpush: { headers: { Urgency: 'high', TTL: '86400' } },
+      }));
+      const res = await fcm.sendEach(messages);
+      const dead = res.responses.flatMap((r, i) => (!r.success && DEAD.includes(r.error?.code) ? [devices[i].token] : []));
+      if (dead.length) await PushToken.deleteMany({ token: { $in: dead } });
+    }
+  } catch (e) {
+    console.error('push failed:', e.message);
+  }
+};
+
+const readToken = (req) => {
+  const token = req.body?.token;
+  if (typeof token !== 'string' || token.length < 20 || token.length > 4096) throw new ApiError(400, 'Invalid device token');
+  return token;
+};
+const owner = (req) => (req.user.role === 'ADMIN' ? null : req.user.sub);
+
+/** Mounted once per role; the role and person come from the login token. */
+export const pushRoutes = express.Router();
+pushRoutes.post('/', asyncHandler(async (req, res) => {
+  const base = req.user.role === 'VENDOR' && req.body?.base === '/astrologer' ? '/astrologer' : req.user.role === 'VENDOR' ? '/vendor' : '';
+  await PushToken.findOneAndUpdate({ token: readToken(req), role: req.user.role }, { $set: { user: req.user.sub, base } }, { upsert: true });
+  sendResponse(res, 200, 'Notifications are on', {});
+}));
+pushRoutes.delete('/', asyncHandler(async (req, res) => {
+  await PushToken.deleteOne({ token: readToken(req), role: req.user.role, user: req.user.sub });
+  sendResponse(res, 200, 'Notifications are off', {});
+}));

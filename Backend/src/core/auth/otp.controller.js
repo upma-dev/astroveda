@@ -1,0 +1,76 @@
+import { config } from '../../config/env.js';
+import { asyncHandler } from '../../utils/asyncHandler.js';
+import { ApiError } from '../../utils/ApiError.js';
+import { sendResponse } from '../../utils/response.js';
+import { signToken, signScopedToken } from './auth.middleware.js';
+import { normalizePhone } from './phone.util.js';
+import { Customer } from '../../modules/astrology/admin/models/customer.model.js';
+import { Astrologer } from '../../modules/astrology/admin/models/astrologer.model.js';
+
+const ROLES = ['USER', 'VENDOR'];
+
+const readRequest = (body = {}) => {
+  const phone = normalizePhone(body.phone);
+  if (!phone) throw new ApiError(400, 'Enter a valid 10-digit mobile number');
+  if (!ROLES.includes(body.role)) throw new ApiError(400, 'role must be USER or VENDOR');
+  // "login" is the safe default: an app that forgets to say so can never create an account by accident.
+  const accountType = body.role === 'VENDOR' && ['astrologer', 'vendor'].includes(body.accountType) ? body.accountType : null;
+  return { phone, role: body.role, intent: body.intent === 'signup' ? 'signup' : 'login', accountType };
+};
+
+// TODO: replace with the SMS provider (SOW 4: OTP Integration). Until then only test mode works.
+const ensureOtpAvailable = () => {
+  if (!config.useDefaultOtp) throw new ApiError(501, 'SMS OTP provider is not configured yet');
+};
+
+/**
+ * Login only works for numbers that already have an account, sign up only for numbers that don't.
+ * The `code` lets the apps show the right popup ("create an account" / "log in instead").
+ */
+const checkIntent = async ({ phone, role, intent, accountType }) => {
+  const account = await (role === 'USER' ? Customer : Astrologer).findOne({ phone }).select('accountType').lean();
+  if (intent === 'login' && !account) throw new ApiError(404, 'No account found with this number. Please sign up first.', { code: 'NOT_REGISTERED' });
+  if (intent === 'signup' && account) throw new ApiError(409, 'An account already exists with this number. Please log in.', { code: 'ALREADY_REGISTERED' });
+  // the astrologer app and the vendor app are separate logins: a number belongs to exactly one of them
+  const actual = account?.accountType || 'astrologer';
+  if (intent === 'login' && role === 'VENDOR' && accountType && actual !== accountType) {
+    throw new ApiError(409, `This number is registered as ${actual === 'vendor' ? 'a vendor' : 'an astrologer'}. Please use the ${actual === 'vendor' ? 'Vendor' : 'Astrologer'} login.`, { code: 'WRONG_ACCOUNT_TYPE', actual });
+  }
+};
+
+export const sendOtp = asyncHandler(async (req, res) => {
+  const r = readRequest(req.body);
+  ensureOtpAvailable();
+  await checkIntent(r); // fail before sending an OTP the person cannot use
+  sendResponse(res, 200, 'OTP sent', { testMode: true, hint: `Test mode: use OTP ${config.defaultOtp}` });
+});
+
+export const verifyOtp = asyncHandler(async (req, res) => {
+  const r = readRequest(req.body);
+  const { phone, role, intent } = r;
+  ensureOtpAvailable();
+  if (String(req.body.otp) !== config.defaultOtp) throw new ApiError(401, 'Incorrect OTP');
+  await checkIntent(r);
+  const name = typeof req.body.name === 'string' ? req.body.name.trim().slice(0, 80) : '';
+
+  if (role === 'USER') {
+    let user = await Customer.findOne({ phone });
+    const isNew = intent === 'signup';
+    if (isNew) user = await Customer.create({ phone, name: name || 'New User' });
+    if (user.status === 'blocked') throw new ApiError(403, 'This account is blocked. Contact support.');
+    return sendResponse(res, 200, isNew ? 'Account created' : 'Login successful', { token: signToken({ sub: String(user._id), role }), profile: user, isNew });
+  }
+
+  // VENDOR = astrologer / vendor.
+  const isNew = intent === 'signup';
+  if (isNew) {
+    // The account is NOT created yet: the number is only verified. The profile is created, and the admin told, once the
+    // person has filled everything the admin requires (POST /auth/partner/register with this registrationToken).
+    if (!name) throw new ApiError(400, 'Name is required to register as an astrologer / vendor');
+    if (!r.accountType) throw new ApiError(400, 'Choose whether you are registering as an astrologer or a vendor');
+    return sendResponse(res, 200, 'Number verified', { isNew: true, registration: true, registrationToken: signScopedToken({ purpose: 'partner-register', phone, accountType: r.accountType, name }), phone, accountType: r.accountType, name });
+  }
+  const vendor = await Astrologer.findOne({ phone });
+  if (['rejected', 'suspended'].includes(vendor.status)) throw new ApiError(403, `Your account is ${vendor.status}. Contact support.`);
+  sendResponse(res, 200, 'Login successful', { token: signToken({ sub: String(vendor._id), role }), profile: vendor, isNew: false });
+});

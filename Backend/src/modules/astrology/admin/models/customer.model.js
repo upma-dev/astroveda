@@ -1,0 +1,26 @@
+import mongoose from 'mongoose';
+
+const customerSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    phone: { type: String, required: true, unique: true, trim: true },
+    email: { type: String, trim: true, lowercase: true },
+    gender: { type: String, enum: ['male', 'female', 'other', ''], default: '' },
+    dob: { type: String, default: '' },
+    birthTime: { type: String, default: '' },
+    birthPlace: { type: String, default: '' },
+    city: { type: String, default: '' },
+    addresses: [{ label: String, line: String, city: String, pincode: String }],
+    // family member profiles (SOW 1A): kundli / consultations can be booked for them
+    familyMembers: [{ name: String, relation: String, gender: String, dob: String, birthTime: String, birthPlace: String }],
+    interests: [{ type: String }], // what the user wants help with (Career, Marriage …), asked at registration
+    language: { type: String, default: '' },
+    extraAnswers: { type: mongoose.Schema.Types.Mixed, default: {} }, // answers to the admin's custom registration questions (custom_*)
+    walletBalance: { type: Number, default: 0, min: 0 },
+    bookingsCount: { type: Number, default: 0, min: 0 },
+    status: { type: String, enum: ['active', 'inactive', 'blocked'], default: 'active' },
+  },
+  { timestamps: true }
+);
+
+export const Customer = mongoose.model('Customer', customerSchema);

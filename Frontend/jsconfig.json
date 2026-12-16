@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"],
+      "@astrology/*": ["src/modules/Astrology/*"],
+      "@ecommerce/*": ["src/modules/Ecommerce/*"],
+      "@user/*": ["src/modules/User/*"],
+      "@vendor/*": ["src/modules/Vendor/*"]
+    }
+  },
+  "include": ["src"]
+}

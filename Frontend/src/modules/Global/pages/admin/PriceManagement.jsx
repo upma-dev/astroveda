@@ -1,0 +1,284 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Navigate, useSearchParams } from 'react-router-dom'
+import { Loader2, MessageCircle, Phone, Plus, Video, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { adminAPI, apiError } from '@/services/api'
+import { Button, Card, PageShell, Switch, inputClass } from '@/shared/components/ui'
+import { formatINR } from '@/shared/utils/format'
+import MapView from '@/shared/components/MapView'
+import { cn } from '@/shared/utils/cn'
+
+const TABS = [
+  ['consultation', 'Chat / Call rates'],
+  ['session', 'Session time & reasons'],
+  ['reports', 'Reports, Kundli & PDF'],
+  ['bill', 'Bill & E-mail'],
+]
+
+const L = ({ label, hint, children, className }) => (
+  <label className={cn('block', className)}>
+    <span className="mb-1.5 block text-sm font-semibold text-slate-700">{label}</span>
+    {children}
+    {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
+  </label>
+)
+const Num = ({ value, onChange, ...p }) => <input type="number" min="0" className={inputClass} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} {...p} />
+const Row = ({ label, hint, checked, onChange }) => (
+  <div className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 px-4 py-3">
+    <div><p className="text-sm font-semibold text-slate-800">{label}</p>{hint && <p className="text-xs text-slate-500">{hint}</p>}</div>
+    <Switch checked={!!checked} onChange={onChange} />
+  </div>
+)
+
+/** Editable list of short texts (chat-end reasons, message suggestions). */
+function ListEditor({ items, onChange, placeholder, max = 30 }) {
+  const [draft, setDraft] = useState('')
+  const add = () => { const t = draft.trim(); if (t && !items.includes(t) && items.length < max) { onChange([...items, t]); setDraft('') } }
+  return (
+    <div>
+      <ul className="mb-2 space-y-1.5">
+        {items.map((t, i) => (
+          <li key={i} className="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
+            <span className="flex-1">{t}</span>
+            <button type="button" aria-label="Remove" onClick={() => onChange(items.filter((_, j) => j !== i))} className="text-slate-400 hover:text-rose-600"><X className="h-4 w-4" /></button>
+          </li>
+        ))}
+      </ul>
+      <div className="flex gap-2">
+        <input className={inputClass} value={draft} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
+        <Button type="button" variant="outline" onClick={add}><Plus className="h-4 w-4" /></Button>
+      </div>
+    </div>
+  )
+}
+
+const MODE_META = { chat: ['Chat', MessageCircle], audio: ['Audio call', Phone], video: ['Video call', Video] }
+
+function Consultation({ cfg, set }) {
+  const c = cfg.consultation
+  const upd = (patch) => set((s) => ({ ...s, consultation: { ...s.consultation, ...patch } }))
+  const mode = (k, patch) => upd({ [k]: { ...c[k], ...patch } })
+  const sample = (perMin) => {
+    const base = (perMin || 10) * 10
+    const gst = c.gstInclusive ? base - base / (1 + c.gstPercent / 100) : (base * c.gstPercent) / 100
+    return { base, gst, total: c.gstInclusive ? base : base + gst }
+  }
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-4 md:grid-cols-3">
+        {Object.entries(MODE_META).map(([k, [label, Icon]]) => (
+          <Card key={k} title={<span className="flex items-center gap-2"><Icon className="h-4 w-4 text-indigo-600" />{label}</span>}>
+            <div className="space-y-3">
+              <Row label="Available to users" checked={c[k].enabled} onChange={(v) => mode(k, { enabled: v })} />
+              <L label="Price per minute (₹)" hint="0 = use each astrologer's own rate"><Num value={c[k].perMinute} onChange={(v) => mode(k, { perMinute: v })} /></L>
+              <L label="Minimum minutes to book"><Num value={c[k].minMinutes} min="1" onChange={(v) => mode(k, { minMinutes: v })} /></L>
+            </div>
+          </Card>
+        ))}
+      </div>
+      <Card title="GST on consultations">
+        <div className="grid gap-4 md:grid-cols-2">
+          <L label="GST (%)" hint="0 = no GST on consultations"><Num value={c.gstPercent} max="100" onChange={(v) => upd({ gstPercent: v })} /></L>
+          <div className="self-end"><Row label="Price already includes GST" hint="Off = GST is added on top of the price" checked={c.gstInclusive} onChange={(v) => upd({ gstInclusive: v })} /></div>
+        </div>
+        <div className="mt-4 rounded-lg bg-indigo-50 p-4 text-sm text-indigo-900">
+          <b>Example: 10 minutes of chat</b>
+          {(() => { const x = sample(c.chat.perMinute); return <p className="mt-1">Price {formatINR(x.base)} · GST {formatINR(x.gst)} · <b>User pays {formatINR(x.total)}</b>{c.chat.perMinute === 0 && <span className="text-indigo-700"> (using ₹10/min as a sample, the astrologer's own rate applies)</span>}</p> })()}
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+function Session({ cfg, set }) {
+  const s = cfg.session
+  const upd = (patch) => set((c) => ({ ...c, session: { ...c.session, ...patch } }))
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card title="When the booked time is over">
+        <p className="mb-4 text-sm text-slate-600">The chat locks by itself. The user is shown the price below to continue, or can end the session and tell us why.</p>
+        <L label="Time the user has to decide (minutes)" hint="After this the session closes by itself"><Num value={s.graceMinutes} min="1" onChange={(v) => upd({ graceMinutes: v })} /></L>
+        <L className="mt-4" label="'Continue' time options (minutes)" hint="Comma separated. The price is the per-minute rate above × minutes (+ GST).">
+          <input className={inputClass} value={s.extendOptions.join(', ')} onChange={(e) => upd({ extendOptions: e.target.value.split(',').map((x) => Number(x.trim())).filter((x) => x > 0) })} />
+        </L>
+      </Card>
+      <Card title="Reasons shown when the user ends or cancels">
+        <p className="mb-3 text-sm text-slate-600">Every answer reaches you as a notification and is saved with the booking.</p>
+        <ListEditor items={s.endReasons} onChange={(v) => upd({ endReasons: v })} placeholder="Add a reason…" />
+      </Card>
+    </div>
+  )
+}
+
+/** Price of each report / kundli / PDF / service, edited in one table. Each row saves on its own. */
+function Reports() {
+  const [rows, setRows] = useState(null)
+  const [saving, setSaving] = useState('')
+  useEffect(() => {
+    Promise.all([adminAPI.list('/admin/astrology/reports', { limit: 200 }), adminAPI.list('/admin/astrology/services', { limit: 200 })])
+      .then(([r, sv]) => setRows([...r.items.map((x) => ({ ...x, kind: 'reports', group: 'Report / Kundli / PDF' })), ...sv.items.map((x) => ({ ...x, kind: 'services', group: `Service · ${x.type}` }))]))
+      .catch((e) => toast.error(apiError(e)))
+  }, [])
+  if (!rows) return <Loader2 className="mx-auto h-6 w-6 animate-spin text-slate-400" />
+  const edit = (id, price) => setRows((l) => l.map((r) => (r._id === id ? { ...r, price, dirty: true } : r)))
+  const save = async (r) => {
+    setSaving(r._id)
+    try { await adminAPI.update(`/admin/astrology/${r.kind}`, r._id, { price: Number(r.price) || 0 }); setRows((l) => l.map((x) => (x._id === r._id ? { ...x, dirty: false } : x))); toast.success(`${r.name} price saved`) } catch (e) { toast.error(apiError(e)) } finally { setSaving('') }
+  }
+  return (
+    <Card title="Kundli, reports, PDFs and services">
+      <p className="mb-4 text-sm text-slate-600">Set what the user pays for each one. Add new reports and services in <i>Services &amp; Content</i>.</p>
+      {rows.length === 0 && <p className="py-8 text-center text-sm text-slate-500">Nothing added yet.</p>}
+      <div className="divide-y divide-slate-100">
+        {rows.map((r) => (
+          <div key={`${r.kind}-${r._id}`} className="flex flex-wrap items-center gap-3 py-3">
+            <div className="min-w-0 flex-1"><p className="truncate font-medium text-slate-900">{r.name}</p><p className="text-xs text-slate-500">{r.group}{r.pages ? ` · ${r.pages} pages` : ''}{r.active === false ? ' · hidden' : ''}</p></div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-slate-500">₹</span>
+              <input type="number" min="0" className={cn(inputClass, 'w-28')} value={r.price ?? 0} onChange={(e) => edit(r._id, e.target.value)} />
+              <Button size="sm" variant={r.dirty ? 'gold' : 'outline'} disabled={!r.dirty} loading={saving === r._id} onClick={() => save(r)}>Save</Button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+function Shop({ cfg, set }) {
+  const s = cfg.shop
+  const upd = (patch) => set((c) => ({ ...c, shop: { ...c.shop, ...patch } }))
+  const demo = useMemo(() => {
+    const items = 1000
+    const gst = s.gstInclusive ? items - items / (1 + s.gstPercent / 100) : (items * s.gstPercent) / 100
+    const ship = items >= s.freeShippingAbove ? 0 : s.baseCharge
+    return { items, gst, ship, cod: s.codEnabled ? s.codCharge : 0, fee: s.platformFee || 0, total: items + (s.gstInclusive ? 0 : gst) + ship + (s.codEnabled ? s.codCharge : 0) + (s.platformFee || 0) }
+  }, [s])
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card title="GST on products">
+        <div className="space-y-3">
+          <L label="Default GST (%)" hint="A single product can use its own GST % (set it in the product form)"><Num value={s.gstPercent} max="100" onChange={(v) => upd({ gstPercent: v })} /></L>
+          <Row label="Product prices already include GST" hint="Off = GST is added at checkout" checked={s.gstInclusive} onChange={(v) => upd({ gstInclusive: v })} />
+        </div>
+      </Card>
+      <Card title="Delivery charges">
+        <div className="space-y-3">
+          <L label="Delivery charge (₹)" hint={s.perKm > 0 ? `For the first ${s.baseKm} km` : 'Same for every order'}><Num value={s.baseCharge} onChange={(v) => upd({ baseCharge: v })} /></L>
+          <div className="grid grid-cols-2 gap-3">
+            <L label="Km included in it"><Num value={s.baseKm} onChange={(v) => upd({ baseKm: v })} /></L>
+            <L label="Then ₹ per extra km" hint="0 = no distance charge"><Num value={s.perKm} onChange={(v) => upd({ perKm: v })} /></L>
+          </div>
+          <L label="Free delivery on orders above (₹)" hint="Per vendor shipment"><Num value={s.freeShippingAbove} onChange={(v) => upd({ freeShippingAbove: v })} /></L>
+          <Row label="Cash on Delivery" checked={s.codEnabled} onChange={(v) => upd({ codEnabled: v })} />
+          <L label="Extra COD charge (₹)"><Num value={s.codCharge} onChange={(v) => upd({ codCharge: v })} /></L>
+        </div>
+      </Card>
+      {/* DELIVERY BOY (OFF)
+      <Card title="Delivery boy pay">
+        <div className="space-y-3">
+          <L label="Pay per delivery (₹)" hint="Added to the delivery boy's pocket when an order is delivered"><Num value={s.riderPay} onChange={(v) => upd({ riderPay: v })} /></L>
+          <L label="Minimum withdrawal (₹)" hint="A delivery boy can ask for payment from this amount. Pay it under Payouts"><Num value={s.riderMinWithdrawal} onChange={(v) => upd({ riderMinWithdrawal: v })} /></L>
+        </div>
+      </Card>
+      */}
+      <Card title="Store pickup point (for distance)">
+        <p className="mb-2 text-sm text-slate-600">Tap your store on the map. A vendor or astrologer who has saved their own location is measured from there.</p>
+        <MapView points={s.storeLat != null ? [{ lat: s.storeLat, lng: s.storeLng, label: 'Store' }] : []} onPick={(lat, lng) => upd({ storeLat: lat, storeLng: lng })} className="h-64 rounded-xl border border-slate-200" />
+        {s.storeLat == null && s.perKm > 0 && <p className="mt-2 text-xs font-semibold text-rose-600">Mark the store, otherwise only the flat charge applies.</p>}
+      </Card>
+      <Card title="Platform fee & returns">
+        <div className="space-y-3">
+          <L label="Platform fee (₹ per order)" hint="Added to every order on top of the items (0 = none). Shown as its own line on the bill"><Num value={s.platformFee} onChange={(v) => upd({ platformFee: v })} /></L>
+          <L label="Return window (days)" hint="How long after delivery a customer can ask for a return. A category can set its own (Category rates). 0 = no returns"><Num value={s.returnWindowDays} max="60" onChange={(v) => upd({ returnWindowDays: v })} /></L>
+        </div>
+      </Card>
+      <Card title="Example: ₹1,000 cart, Cash on Delivery" className="lg:col-span-2">
+        <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-5">
+          {[['Items', demo.items], ['GST', demo.gst], ['Delivery', demo.ship], ['COD + platform fee', demo.cod + demo.fee], ['User pays', demo.total]].map(([l, v], i) => (
+            <div key={l} className={cn('rounded-lg p-3', i === 4 ? 'bg-indigo-600 text-white' : 'bg-slate-50')}><p className={cn('text-xs', i === 4 ? 'text-indigo-100' : 'text-slate-500')}>{l}</p><p className="font-bold">{formatINR(v)}</p></div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+function Bill({ cfg, set }) {
+  const b = cfg.business
+  const upd = (patch) => set((c) => ({ ...c, business: { ...c.business, ...patch } }))
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card title="Business details on the bill">
+        <div className="space-y-3">
+          <L label="Business name"><input className={inputClass} value={b.name} onChange={(e) => upd({ name: e.target.value })} /></L>
+          <L label="GSTIN"><input className={inputClass} value={b.gstin} placeholder="e.g. 23ABCDE1234F1Z5" onChange={(e) => upd({ gstin: e.target.value })} /></L>
+          <L label="Address"><textarea className={inputClass} rows={2} value={b.address} onChange={(e) => upd({ address: e.target.value })} /></L>
+          <div className="grid grid-cols-2 gap-3">
+            <L label="Phone"><input className={inputClass} value={b.phone} onChange={(e) => upd({ phone: e.target.value })} /></L>
+            <L label="Invoice prefix"><input className={inputClass} value={b.invoicePrefix} maxLength={8} onChange={(e) => upd({ invoicePrefix: e.target.value })} /></L>
+          </div>
+        </div>
+      </Card>
+      <Card title="E-mail to users">
+        <Row label="Send e-mails (price, bill, messages)" hint="Goes to the e-mail the user saved in their profile" checked={cfg.email.enabled} onChange={(v) => set((c) => ({ ...c, email: { ...c.email, enabled: v } }))} />
+        <div className={cn('mt-4 rounded-lg p-4 text-sm', cfg.mailConfigured ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900')}>
+          {cfg.mailConfigured ? 'The mail server is connected. E-mails will be delivered.' : <>The mail server is <b>not connected</b> yet, so no e-mail can leave. Add <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code> and <code>MAIL_FROM</code> to <code>Backend/.env</code> and restart the server.</>}
+        </div>
+        <p className="mt-4 text-sm text-slate-600">What is sent: a price summary when a consultation is booked, a tax bill when it ends, the closing message, and a bill for every shop order. Write those messages in <b>Global → Messages &amp; Bills</b>.</p>
+      </Card>
+    </div>
+  )
+}
+
+/** `only` shows a single tab (no tab bar); `bare` drops the page frame so it can sit inside another page. */
+export default function PriceManagement({ initialTab = 'consultation', only, bare }) {
+  const [params, setParams] = useSearchParams()
+  // the shop's charges live in the E-commerce panel (only="shop"); old links to them are sent there
+  const moved = !only && params.get('tab') === 'shop'
+  const tab = only || (TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : initialTab)
+  const [cfg, setCfg] = useState(null)
+  const [dirty, setDirty] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => { adminAPI.request('GET', '/admin/pricing').then(setCfg).catch((e) => setError(apiError(e, 'Failed to load'))) }, [])
+  const set = (fn) => { setCfg(fn); setDirty(true) }
+  const save = async () => {
+    setSaving(true)
+    try { setCfg(await adminAPI.request('PUT', '/admin/pricing', cfg)); setDirty(false); toast.success('Price settings saved. New prices apply immediately.') } catch (e) { toast.error(apiError(e)) } finally { setSaving(false) }
+  }
+
+  if (moved) return <Navigate to="/admin/ecommerce/pricing" replace />
+  if (error) return <PageShell title="Price Management"><p className="text-rose-600">{error}</p></PageShell>
+  if (!cfg) return <div className="flex min-h-[400px] items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>
+
+  const pageProps = { cfg, set }
+  const saveBtn = tab !== 'reports' && <Button variant="gold" loading={saving} disabled={!dirty} onClick={save}>{dirty ? 'Save changes' : 'Saved'}</Button>
+  const content = (
+    <>
+      {!only && (
+        <div className="mb-4 flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-slate-200/70 p-1">
+          {TABS.map(([k, l]) => (
+            <button key={k} onClick={() => setParams({ tab: k }, { replace: true })} className={cn('rounded-lg px-3.5 py-1.5 text-[13px] font-medium transition-all', tab === k ? 'bg-white text-indigo-900 shadow-sm' : 'text-slate-600 hover:text-slate-900')}>{l}</button>
+          ))}
+        </div>
+      )}
+      {tab === 'consultation' && <Consultation {...pageProps} />}
+      {tab === 'session' && <Session {...pageProps} />}
+      {tab === 'reports' && <Reports />}
+      {tab === 'shop' && <Shop {...pageProps} />}
+      {tab === 'bill' && <Bill {...pageProps} />}
+    </>
+  )
+  if (bare) return <div><div className="mb-3 flex justify-end">{saveBtn}</div>{content}</div>
+  return (
+    <PageShell
+      title={only === 'shop' ? 'Shop GST & Delivery' : 'Price Management'}
+      subtitle={only === 'shop' ? 'GST, delivery, COD, platform fee and returns for every product order, whether the seller is the store, a vendor or an astrologer' : 'Chat, audio and video rates, reports, GST on consultations, bills and e-mails'}
+      actions={saveBtn}
+    >
+      {content}
+    </PageShell>
+  )
+}

@@ -1,0 +1,55 @@
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+export const config = {
+  nodeEnv: process.env.NODE_ENV || 'development',
+  port: Number(process.env.PORT) || 5000,
+  mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017',
+  mongoDbName: process.env.MONGODB_DB_NAME || 'astrology_samadhan',
+  jwtAccessSecret: process.env.JWT_ACCESS_SECRET || '',
+  jwtAccessExpires: process.env.JWT_ACCESS_EXPIRES || '12h',
+  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
+  rateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
+  rateLimitMax: Number(process.env.RATE_LIMIT_MAX) || 300,
+  bcryptSaltRounds: Number(process.env.BCRYPT_SALT_ROUNDS) || 10,
+  // Test-mode switches: real SMS OTP and Razorpay are not integrated yet. Default ON outside production only.
+  useDefaultOtp: process.env.USE_DEFAULT_OTP ? process.env.USE_DEFAULT_OTP === 'true' : (process.env.NODE_ENV || 'development') !== 'production',
+  defaultOtp: process.env.DEFAULT_OTP || '1234',
+  // Calls: Agora is primary; WebRTC (peer-to-peer over Socket.IO signalling) is the fallback.
+  agoraAppId: process.env.AGORA_APP_ID || '',
+  agoraAppCertificate: process.env.AGORA_APP_CERTIFICATE || '',
+  callProvider: process.env.CALL_PROVIDER || 'auto', // auto | agora | webrtc
+  callRingTimeoutMs: Number(process.env.CALL_RING_TIMEOUT_MS) || 45000,
+  turn: { urls: (process.env.TURN_URLS || '').split(',').map((s) => s.trim()).filter(Boolean), username: process.env.TURN_USERNAME || '', credential: process.env.TURN_CREDENTIAL || '' },
+  // Encrypts identity documents and numbers. 64 hex characters; the same value everywhere the database is shared.
+  dataKey: process.env.DATA_ENCRYPTION_KEY || '',
+  // Pictures (products, banners, profiles, reviews). Leave empty to keep them on the server's disk.
+  cloudinary: { cloudName: process.env.CLOUDINARY_CLOUD_NAME || '', apiKey: process.env.CLOUDINARY_API_KEY || '', apiSecret: process.env.CLOUDINARY_API_SECRET || '', folder: process.env.CLOUDINARY_FOLDER || 'astrology-samadhan' },
+  // E-mail (bills, booking confirmations). Leave SMTP_HOST empty to switch e-mail off: nothing else breaks.
+  smtp: { host: process.env.SMTP_HOST || '', port: Number(process.env.SMTP_PORT) || 587, secure: process.env.SMTP_SECURE === 'true', user: process.env.SMTP_USER || '', pass: process.env.SMTP_PASS || '' },
+  mailFrom: process.env.MAIL_FROM || '',
+  // AI assistant ("Samadhan AI"). Leave the key empty to switch the chat bot off.
+  // Free option: any OpenAI-compatible provider (Google Gemini free tier, Groq, ...). When AI_API_KEY is set it is used instead of Anthropic.
+  aiApiKey: process.env.AI_API_KEY || '',
+  aiBaseUrl: (process.env.AI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, ''),
+  aiModel: process.env.AI_MODEL || 'gemini-3.5-flash-lite',
+  // Backup AI (used only when the main one fails or is busy). Defaults are for Groq's free plan.
+  ai2ApiKey: process.env.AI2_API_KEY || '',
+  ai2BaseUrl: (process.env.AI2_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, ''),
+  ai2Model: process.env.AI2_MODEL || 'llama-3.3-70b-versatile',
+  anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
+  anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-opus-5-5',
+  allowTestPayments: process.env.ALLOW_TEST_PAYMENTS ? process.env.ALLOW_TEST_PAYMENTS === 'true' : (process.env.NODE_ENV || 'development') !== 'production',
+};
+
+if (config.nodeEnv === 'production' && !/^[0-9a-f]{64}$/i.test(config.dataKey)) {
+  throw new Error('DATA_ENCRYPTION_KEY (64 hex characters) is required in production');
+}
+
+if (!config.jwtAccessSecret) {
+  if (config.nodeEnv === 'production') {
+    throw new Error('JWT_ACCESS_SECRET is required in production');
+  }
+  config.jwtAccessSecret = 'dev-only-insecure-secret';
+}

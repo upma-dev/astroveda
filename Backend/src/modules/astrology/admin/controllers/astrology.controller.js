@@ -1,0 +1,211 @@
+import { makeCrud } from '../../../../utils/crud.js';
+import { asyncHandler } from '../../../../utils/asyncHandler.js';
+import { ApiError } from '../../../../utils/ApiError.js';
+import { sendResponse } from '../../../../utils/response.js';
+import { Customer } from '../models/customer.model.js';
+import { Astrologer } from '../models/astrologer.model.js';
+import { AstroCategory } from '../models/astroCategory.model.js';
+import { Booking } from '../models/booking.model.js';
+import { Dispute } from '../models/dispute.model.js';
+import { Complaint } from '../models/complaint.model.js';
+import { AstroService, Horoscope, AstroReport } from '../models/astroContent.model.js';
+import { Transaction, Payout } from '../models/finance.model.js';
+import { Product } from '../../../ecommerce/admin/models/catalog.model.js';
+import { Banner, PushNotification } from '../models/marketing.model.js';
+import mongoose from 'mongoose';
+import { AUDIENCE_RESOLVERS, THEMES, deliver } from '../../../../core/notifications/broadcast.service.js';
+import { notify } from '../../../../core/notifications/notify.js';
+import { CallSession } from '../../../calls/callSession.model.js';
+import { cancelBooking } from '../../services/booking.service.js';
+import { finishSession } from '../../services/session.service.js';
+import { getPricing } from '../../../../core/pricing/pricing.service.js';
+import { sendMail, mailReady } from '../../../../core/mail/mail.service.js';
+import { messageMail, fill } from '../../../../core/mail/templates.js';
+
+const refCustomer = { path: 'customer', select: 'name phone' };
+
+export const customers = makeCrud(Customer, { search: ['name', 'phone', 'city'], filters: ['status'] });
+export const astrologers = makeCrud(Astrologer, { search: ['name', 'phone', 'category', 'languages'], filters: ['status', 'category', 'accountType'] });
+/** Everyone who sells products: vendors, plus astrologers who have listed at least one. With their product counts. */
+export const sellers = asyncHandler(async (req, res) => {
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(1000, Math.max(1, parseInt(req.query.limit, 10) || 20));
+  const listed = (await Product.distinct('vendorId')).filter(Boolean);
+  const and = [{ $or: [{ accountType: 'vendor' }, { _id: { $in: listed } }] }];
+  if (typeof req.query.status === 'string' && req.query.status) and.push({ status: req.query.status });
+  if (typeof req.query.search === 'string' && req.query.search.trim()) {
+    const rx = new RegExp(req.query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    and.push({ $or: [{ name: rx }, { phone: rx }] });
+  }
+  const q = { $and: and };
+  const [items, total] = await Promise.all([Astrologer.find(q).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(), Astrologer.countDocuments(q)]);
+  const counts = await Product.aggregate([{ $match: { vendorId: { $in: items.map((i) => i._id) } } }, { $group: { _id: '$vendorId', total: { $sum: 1 }, pending: { $sum: { $cond: [{ $eq: ['$approval', 'pending'] }, 1, 0] } } } }]);
+  const by = new Map(counts.map((c) => [String(c._id), c]));
+  for (const i of items) Object.assign(i, { productCount: by.get(String(i._id))?.total || 0, pendingCount: by.get(String(i._id))?.pending || 0 });
+  sendResponse(res, 200, 'OK', { items, total, page, pages: Math.max(1, Math.ceil(total / limit)) });
+});
+
+// A status change made by the admin reaches the partner at once (notification + their open app refreshes).
+const STATUS_NOTE = {
+  approved: ['Profile approved', 'Your profile is live. You can start now.'],
+  rejected: ['Profile not approved', 'Your profile was not approved. Please contact support.'],
+  suspended: ['Account suspended', 'Your account has been suspended. Please contact support.'],
+};
+const updatePartner = astrologers.update;
+astrologers.update = asyncHandler(async (req, res, next) => {
+  const before = await Astrologer.findById(req.params.id).select('status').lean();
+  await updatePartner(req, res, next);
+  const after = await Astrologer.findById(req.params.id).select('status').lean();
+  if (before && after && before.status !== after.status && STATUS_NOTE[after.status]) {
+    await notify({ role: 'VENDOR', id: req.params.id, type: 'account', title: STATUS_NOTE[after.status][0], body: STATUS_NOTE[after.status][1], link: '' });
+  }
+});
+export const categories = makeCrud(AstroCategory, { search: ['name'], filters: ['active'], sort: { name: 1 } });
+export const bookings = makeCrud(Booking, {
+  search: ['bookingId'],
+  filters: ['status', 'mode'],
+  populate: [refCustomer, { path: 'astrologer', select: 'name' }],
+  sort: { scheduledAt: -1 },
+});
+const updateBooking = bookings.update;
+bookings.update = asyncHandler(async (req, res, next) => {
+  if (req.body && 'status' in req.body) throw new ApiError(400, 'Use the Complete / Cancel actions so money and earnings stay correct');
+  return updateBooking(req, res, next);
+});
+export const calls = makeCrud(CallSession, {
+  filters: ['status', 'mode', 'provider'],
+  populate: [{ path: 'booking', select: 'bookingId' }],
+});
+export const disputes = makeCrud(Dispute, {
+  filters: ['status'],
+  populate: [refCustomer, { path: 'booking', select: 'bookingId' }],
+});
+export const complaints = makeCrud(Complaint, { search: ['subject'], filters: ['status'], populate: [refCustomer] });
+export const services = makeCrud(AstroService, { search: ['name'], filters: ['type', 'active'] });
+export const horoscopes = makeCrud(Horoscope, { search: ['sign', 'content'], filters: ['period', 'sign'], sort: { publishDate: -1, sign: 1 } });
+export const reports = makeCrud(AstroReport, { search: ['name'], filters: ['active'] });
+export const transactions = makeCrud(Transaction, { search: ['txnId', 'customerName', 'reference'], filters: ['status', 'type', 'module', 'method'] });
+export const payouts = makeCrud(Payout, { search: ['vendorName'], filters: ['status', 'module'] });
+export const banners = makeCrud(Banner, { search: ['title'], filters: ['placement', 'active'], sort: { sortOrder: 1, createdAt: -1 } });
+export const pushNotifications = makeCrud(PushNotification, { search: ['title'], filters: ['status'] });
+
+export const completeBookingAdmin = asyncHandler(async (req, res) =>
+  sendResponse(res, 200, 'Session ended and billed', await finishSession({ bookingId: req.params.id, endedBy: 'admin', reason: 'Ended by admin' })));
+
+export const cancelBookingAdmin = asyncHandler(async (req, res) =>
+  sendResponse(res, 200, 'Booking cancelled and refunded', await cancelBooking(req.params.id, {}, ['pending', 'accepted'], 'Cancelled by admin')));
+
+/** Admin writes a message to the user of a booking: shown in the app and e-mailed. {name} {astrologer} {code} are filled in. */
+export const messageBookingUser = asyncHandler(async (req, res) => {
+  const text = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+  if (!text) throw new ApiError(400, 'Write a message first');
+  if (text.length > 2000) throw new ApiError(400, 'Message is too long (max 2000 characters)');
+  const b = await Booking.findById(req.params.id).populate('customer', 'name email').populate('astrologer', 'name');
+  if (!b?.customer) throw new ApiError(404, 'Booking not found');
+  const pricing = await getPricing();
+  const message = fill(text, { name: b.customer.name, astrologer: b.astrologer?.name || '', code: b.bookingId, amount: `₹${b.amount}` });
+  const title = `Message from ${pricing.business.name}`;
+  await notify({ role: 'USER', id: b.customer._id, type: 'message', title, body: message.slice(0, 300), link: '/user/astrology/sessions' });
+  const mailed = await sendMail({ to: b.customer.email, subject: title, html: messageMail({ business: pricing.business, title, message }) });
+  sendResponse(res, 200, mailed ? 'Message sent in the app and by e-mail' : b.customer.email ? (mailReady() ? 'Message sent in the app (e-mail could not be sent)' : 'Message sent in the app (e-mail is not set up on the server yet)') : 'Message sent in the app (this user has no e-mail)', { mailed });
+});
+
+/** Admin refunds a dispute (credits the customer wallet and logs a refund transaction) or rejects it. */
+export const resolveDispute = asyncHandler(async (req, res) => {
+  const { action, adminNote = '' } = req.body || {};
+  if (!['refund', 'reject'].includes(action)) throw new ApiError(400, "action must be 'refund' or 'reject'");
+
+  // Atomic open -> final transition so two clicks can't refund twice.
+  const dispute = await Dispute.findOneAndUpdate(
+    { _id: req.params.id, status: 'open' },
+    { $set: { status: action === 'refund' ? 'refunded' : 'rejected', adminNote: String(adminNote) } },
+    { new: true }
+  ).populate('customer', 'name');
+  if (!dispute) throw new ApiError(409, 'Dispute not found or already resolved');
+
+  await notify({ role: 'USER', id: dispute.customer._id, type: 'dispute', title: action === 'refund' ? 'Refund issued' : 'Dispute closed', body: action === 'refund' ? `₹${dispute.amount} was added to your wallet.` : 'Your dispute was reviewed and closed.', link: '/user/wallet' });
+  if (action === 'refund' && dispute.amount > 0) {
+    await Customer.updateOne({ _id: dispute.customer._id }, { $inc: { walletBalance: dispute.amount } });
+    await Transaction.create({
+      module: 'astrology',
+      customer: dispute.customer._id,
+      customerName: dispute.customer.name,
+      type: 'refund',
+      method: 'wallet',
+      amount: dispute.amount,
+      status: 'refunded',
+      reference: `Dispute ${dispute._id}`,
+    });
+  }
+  sendResponse(res, 200, 'Dispute updated', dispute);
+});
+
+export const settlePayout = asyncHandler(async (req, res) => {
+  const payout = await Payout.findOneAndUpdate(
+    { _id: req.params.id, status: 'pending' },
+    { $set: { status: 'settled', settledAt: new Date() } },
+    { new: true }
+  );
+  if (!payout) throw new ApiError(409, 'Payout not found or already settled');
+  if (payout.vendorId) await notify({ role: 'VENDOR', id: payout.vendorId, type: 'payout', title: 'Payout settled', body: `₹${payout.payable} has been paid to you`, link: '/vendor/earnings' });
+  if (payout.deliveryPartner) await notify({ role: 'DELIVERY', id: payout.deliveryPartner, type: 'payout', title: 'Withdrawal paid', body: `₹${payout.payable} has been paid to you`, link: '/delivery' });
+  sendResponse(res, 200, 'Payout settled', payout);
+});
+
+/** Sends a broadcast to the chosen people's in-app notifications. Phone push (FCM) still needs a Firebase service account. */
+export const sendPush = asyncHandler(async (req, res) => {
+  const b = req.body || {};
+  const text = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+  const title = text(b.title, 120);
+  const body = text(b.body, 1000);
+  if (!title || !body) throw new ApiError(400, 'title and body are required');
+  if (!Object.hasOwn(AUDIENCE_RESOLVERS, b.audience) || b.audience === 'my_clients') throw new ApiError(400, 'Choose who should get this');
+  const plan = b.audience === 'plan_subscribers' && mongoose.isValidObjectId(b.plan) ? b.plan : null;
+  const design = { theme: THEMES.includes(b.theme) ? b.theme : '', imageUrl: text(b.imageUrl, 500), ctaLabel: text(b.ctaLabel, 30), link: text(b.link, 300) };
+  if (design.link && !/^(\/(?!\/)|https:\/\/)/.test(design.link)) throw new ApiError(400, 'The link must start with / or https://');
+  const to = await AUDIENCE_RESOLVERS[b.audience]({ plan });
+  if (!to.length) throw new ApiError(409, 'Nobody is in this audience yet, so nothing was sent');
+  const recipients = await deliver(to, { title, body, ...design });
+  const doc = await PushNotification.create({ title, body, audience: b.audience, plan, ...design, recipients, status: 'sent' });
+  sendResponse(res, 201, `Sent to ${recipients}`, doc);
+});
+
+export const dashboard = asyncHandler(async (_req, res) => {
+  const now = new Date();
+  const monthsBack = 6;
+  const from = new Date(now.getFullYear(), now.getMonth() - (monthsBack - 1), 1);
+
+  const [users, astrologersActive, consultations, pendingAstrologers, pendingBookings, openComplaints, openDisputes, revenueAgg, monthly, recent] =
+    await Promise.all([
+      Customer.countDocuments(),
+      Astrologer.countDocuments({ status: 'approved' }),
+      Booking.countDocuments(),
+      Astrologer.find({ status: 'pending' }).select('name category').limit(5).lean(),
+      Booking.find({ status: 'pending' }).populate('customer', 'name').sort({ scheduledAt: 1 }).limit(5).lean(),
+      Complaint.countDocuments({ status: 'open' }),
+      Dispute.countDocuments({ status: 'open' }),
+      Transaction.aggregate([
+        { $match: { module: 'astrology', status: 'success', type: { $ne: 'wallet_topup' } } },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
+      ]),
+      Transaction.aggregate([
+        { $match: { module: 'astrology', status: 'success', type: { $ne: 'wallet_topup' }, createdAt: { $gte: from } } },
+        { $group: { _id: { y: { $year: '$createdAt' }, m: { $month: '$createdAt' } }, total: { $sum: '$amount' } } },
+      ]),
+      Booking.find().populate('customer', 'name').populate('astrologer', 'name').sort({ createdAt: -1 }).limit(6).lean(),
+    ]);
+
+  const byKey = new Map(monthly.map((r) => [`${r._id.y}-${r._id.m}`, r.total]));
+  const revenueByMonth = Array.from({ length: monthsBack }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - (monthsBack - 1 - i), 1);
+    return { label: d.toLocaleString('en', { month: 'short' }), value: byKey.get(`${d.getFullYear()}-${d.getMonth() + 1}`) || 0 };
+  });
+
+  sendResponse(res, 200, 'OK', {
+    totals: { users, astrologers: astrologersActive, consultations, revenue: revenueAgg[0]?.total || 0, openComplaints, openDisputes },
+    revenueByMonth,
+    pendingAstrologers,
+    pendingBookings,
+    recentBookings: recent,
+  });
+});

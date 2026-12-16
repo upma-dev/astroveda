@@ -1,0 +1,27 @@
+import { useEffect, useState } from 'react'
+import { publicAPI } from '@/services/api'
+
+// Fallbacks while loading (or if the API is unreachable) so the login screens never look empty.
+const FALLBACK = {
+  userLoginImages: ['/seed/store/yearly-horoscope.jpg', '/seed/store/navagraha-puja.jpg', '/seed/store/deep-daan.jpg'],
+  vendorLoginImage: '/seed/store/blue-sapphire.jpg',
+  astrologerLoginImage: '/seed/signup/gender.jpg',
+  theme: {},
+  slider: { autoplay: true, autoplaySeconds: 4.5 },
+  deliveryLogin: { photo: '/seed/brand/delivery-rider.jpg', badge: 'Delivery', headingTop: 'Deliver orders', headingGold: 'in your own area', welcome: 'Log in', showSteps: true, allowSignup: true },
+}
+
+let cache = null // shared by every screen so colours do not flash on each page change
+let inflight = null
+const load = () => (inflight ||= publicAPI.appConfig().then((c) => { cache = { ...FALLBACK, ...c }; return cache }).finally(() => { inflight = null }))
+
+/** App-wide settings from Admin > Global > App customization: login images, colours, slider behaviour. */
+export default function useAppConfig() {
+  const [config, setConfig] = useState(cache || FALLBACK)
+  useEffect(() => {
+    let alive = true
+    load().then((c) => alive && setConfig(c)).catch(() => {})
+    return () => { alive = false }
+  }, [])
+  return config
+}

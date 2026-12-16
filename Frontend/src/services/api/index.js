@@ -1,0 +1,52 @@
+import api, { apiError } from './axios'
+
+const unwrap = (res) => res.data?.data
+
+export { apiError }
+
+export const authAPI = {
+  login: (email, password) => api.post('/auth/admin/login', { email, password }).then(unwrap),
+  // intent: 'login' (needs an existing account) or 'signup' (needs a number with no account)
+  // accountType (partner app only): 'astrologer' or 'vendor', the two separate logins
+  sendOtp: (phone, role, intent, accountType) => api.post('/auth/otp/send', { phone, role, intent, accountType }).then(unwrap),
+  // submits the whole partner profile; the account is created only now
+  registerPartner: (registrationToken, body) => api.post('/auth/partner/register', body, { headers: { Authorization: `Bearer ${registrationToken}` } }).then(unwrap),
+  verifyOtp: (phone, role, otp, name, intent, accountType) => api.post('/auth/otp/verify', { phone, role, otp, name, intent, accountType }).then(unwrap),
+}
+
+/** Thin wrapper over the backend's generic list / create / update / delete / settings endpoints. */
+export const adminAPI = {
+  list: (path, params) => api.get(path, { params }).then(unwrap),
+  create: (path, body) => api.post(path, body).then(unwrap),
+  update: (path, id, body) => api.patch(`${path}/${id}`, body).then(unwrap),
+  remove: (path, id) => api.delete(`${path}/${id}`).then(unwrap),
+  request: (method, url, body) => api.request({ method, url, data: body }).then(unwrap),
+  getSetting: (key) => api.get(`/admin/settings/${key}`).then(unwrap),
+  putSetting: (key, value) => api.put(`/admin/settings/${key}`, value).then(unwrap),
+}
+
+/** Uploads one image (multipart) to `url` and returns its public path, e.g. /uploads/abc.jpg */
+export const uploadImage = (file, url = '/admin/uploads', token) => {
+  const body = new FormData()
+  body.append('file', file)
+  // `token`: the one-off registration token, for uploads before the account exists
+  return api.post(url, body, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined).then(unwrap)
+}
+
+export const publicAPI = {
+  appConfig: () => api.get('/public/app-config').then(unwrap),
+  signupConfig: () => api.get('/public/signup-config').then(unwrap),
+  partnerSignup: () => api.get('/public/partner-signup').then(unwrap),
+  partnerOptions: () => api.get('/public/partner-options').then(unwrap),
+  legalList: () => api.get('/public/legal').then(unwrap),
+  legalPage: (slug) => api.get(`/public/legal/${slug}`).then(unwrap),
+  landing: () => api.get('/public/landing').then(unwrap),
+}
+
+// User and vendor apps use the same helpers (the token is picked from the URL prefix).
+export const appAPI = {
+  get: (path, params) => api.get(path, { params }).then(unwrap),
+  post: (path, body) => api.post(path, body).then(unwrap),
+  patch: (path, body) => api.patch(path, body).then(unwrap),
+  delete: (path) => api.delete(path).then(unwrap),
+}

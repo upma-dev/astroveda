@@ -1,0 +1,141 @@
+import { useMemo, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, MessageCircle, Phone, Video } from 'lucide-react'
+import { toast } from 'sonner'
+import useApi from '@/shared/hooks/useApi'
+import usePresence from '@/shared/hooks/usePresence'
+import { appAPI, apiError } from '@/services/api'
+import { Button, inputClass } from '@/shared/components/ui'
+import { formatINR } from '@/shared/utils/format'
+import { cn } from '@/shared/utils/cn'
+import { motion } from 'framer-motion'
+import { BadgeCheck } from 'lucide-react'
+import { Stars, Spinner, ErrorNote, Avatar } from '@user/components/common'
+
+const MODES = [
+  { key: 'chat', label: 'Chat', icon: MessageCircle },
+  { key: 'audio', label: 'Audio', icon: Phone },
+  { key: 'video', label: 'Video', icon: Video },
+]
+
+// datetime-local wants local time "YYYY-MM-DDTHH:mm"
+const localInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+
+export default function AstrologerDetail() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const { data: a, loading, error, reload, setData } = useApi(`/user/astrologers/${id}`)
+  usePresence((pid, isOnline) => { if (pid === id) setData((d) => (d ? { ...d, isOnline } : d)) })
+  const wallet = useApi('/user/wallet', { limit: 1 })
+  const [mode, setMode] = useState('chat')
+  const [duration, setDuration] = useState(15)
+  const [when, setWhen] = useState(() => localInput(new Date(Date.now() + 3600000)))
+  const [busy, setBusy] = useState(false)
+  const [choice, setChoice] = useState(null) // true = consult now, false = schedule; unset follows whether the astrologer is online
+
+  const asap = choice ?? Boolean(a?.isOnline)
+  // the rate and GST come from the admin's Price Management (the server charges the same numbers)
+  const rate = a?.rates?.[mode]?.perMinute ?? a?.consultationCharge ?? 0
+  const minMinutes = a?.rates?.[mode]?.minMinutes ?? 5
+  const durations = [5, 10, 15, 20, 30, 45, 60].filter((m) => m >= minMinutes)
+  const dur = durations.find((m) => m >= duration) ?? durations[durations.length - 1] ?? duration // never below the admin's minimum
+  const { price, gst } = useMemo(() => {
+    const base = rate * dur
+    const pct = a?.gstPercent || 0
+    if (!pct) return { price: base, gst: 0 }
+    return a.gstInclusive ? { price: base, gst: Math.round((base * pct) / (100 + pct) * 100) / 100 } : { price: Math.round(base * (1 + pct / 100) * 100) / 100, gst: Math.round(base * pct) / 100 }
+  }, [a, rate, dur])
+  const balance = wallet.data?.balance ?? 0
+
+  if (loading) return <Spinner />
+  if (error) return <ErrorNote message={error} onRetry={reload} />
+
+  const book = async () => {
+    setBusy(true)
+    try {
+      await appAPI.post('/user/bookings', { astrologerId: a._id, mode, durationMinutes: dur, scheduledAt: (asap ? new Date() : new Date(when)).toISOString() })
+      toast.success(asap && mode !== 'chat' ? 'Request sent. Your phone will ring when the astrologer accepts.' : 'Booking requested. The astrologer will confirm shortly.')
+      navigate('/user/astrology/sessions')
+    } catch (e) {
+      toast.error(apiError(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="pb-6">
+      <div className="bg-gradient-to-b from-brand-800 to-brand-900 px-4 pb-8 pt-3 text-white">
+        <button onClick={() => navigate(-1)} className="mb-3 inline-flex items-center gap-1 text-sm text-indigo-200"><ArrowLeft className="h-4 w-4" />Back</button>
+        <div className="flex items-center gap-4">
+          <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 18 }}>
+            <Avatar src={a.imageUrl} name={a.name} size={96} ring className="rounded-3xl" />
+          </motion.div>
+          <div>
+            <h1 className="flex items-center gap-1.5 font-[Outfit] text-xl font-semibold text-cream">{a.name}<BadgeCheck className="h-5 w-5 fill-sky-400 text-brand-900" />{a.premium && <span className="shrink-0 rounded-full bg-amber-400 px-1.5 py-px text-[9px] font-bold uppercase text-indigo-950">Premium</span>}</h1>
+            <p className="text-sm text-indigo-200">{a.category} · {a.experience} yrs experience</p>
+            <div className="mt-1 flex items-center gap-3 text-xs"><Stars value={a.rating} className="text-amber-300" /><span>{a.totalConsultations} consultations</span><span className={a.isOnline ? 'text-emerald-300' : 'text-slate-400'}>● {a.isOnline ? 'Online' : 'Offline'}</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-4 px-4 pt-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4">
+          <h2 className="mb-1 font-semibold text-slate-900">About</h2>
+          <p className="text-sm text-slate-600">{a.bio || 'No bio added yet.'}</p>
+          <p className="mt-2 text-xs text-slate-500">Languages: {a.languages || '—'}</p>
+          {a.servicesOffered?.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{a.servicesOffered.map((s) => <span key={s} className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs text-indigo-700">{s}</span>)}</div>}
+          {a.availability?.length > 0 && <p className="mt-2 text-xs text-slate-500">Available: {a.availability.map((s) => `${s.day} ${s.from}-${s.to}`).join(' · ')}</p>}
+        </div>
+
+        <div className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm">
+          <h2 className="mb-3 font-[Outfit] text-xl font-bold text-indigo-950">Book a consultation</h2>
+          {a.memberDiscount > 0
+            ? <p className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">Your plan gives {a.memberDiscount}% off. The prices below already include it.</p>
+            : <Link to="/user/plans" className="mb-3 block text-xs font-semibold text-amber-700 underline">See membership plans</Link>}
+          <div className="grid grid-cols-3 gap-2">
+            {MODES.map(({ key, label, icon: Icon }) => (
+              <button key={key} disabled={a.rates?.[key]?.enabled === false} onClick={() => { setMode(key); setDuration((d) => Math.max(d, a.rates?.[key]?.minMinutes || 5)) }} className={cn('flex flex-col items-center gap-0.5 rounded-xl border py-3 text-sm font-medium disabled:opacity-40', mode === key ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600')}>
+                <Icon className="h-5 w-5" />{label}
+                <span className="text-[11px] font-normal text-slate-500">{a.rates?.[key]?.enabled === false ? 'Unavailable' : `${formatINR(a.rates?.[key]?.perMinute ?? a.consultationCharge)}/min`}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mb-1.5 mt-4 text-sm font-semibold text-slate-700">When</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" disabled={!a.isOnline} onClick={() => setChoice(true)} className={cn('rounded-xl border py-2.5 text-sm font-medium disabled:opacity-50', asap ? 'border-emerald-600 bg-emerald-50 text-emerald-800' : 'border-slate-200 text-slate-600')}>● Consult now{!a.isOnline && <span className="block text-[10px] font-normal">astrologer is offline</span>}</button>
+            <button type="button" onClick={() => setChoice(false)} className={cn('rounded-xl border py-2.5 text-sm font-medium', !asap ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600')}>Schedule later</button>
+          </div>
+          {!asap && <input id="when" aria-label="Date and time" type="datetime-local" className={`${inputClass} mt-2`} min={localInput(new Date())} value={when} onChange={(e) => setWhen(e.target.value)} />}
+          <label htmlFor="dur" className="mb-1.5 mt-3 block text-sm font-semibold text-slate-700">Duration</label>
+          <select id="dur" className={inputClass} value={dur} onChange={(e) => setDuration(Number(e.target.value))}>
+            {durations.map((m) => <option key={m} value={m}>{m} minutes</option>)}
+          </select>
+
+          <div className="mt-4 flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-sm">
+            <span className="text-slate-600">{formatINR(rate)} × {dur} min{gst > 0 && <span className="block text-[11px] text-slate-500">incl. GST {formatINR(gst)} ({a.gstPercent}%){!a.gstInclusive && ' added on top'}</span>}</span>
+            <b className="text-lg text-indigo-800">{formatINR(price)}</b>
+          </div>
+          <p className={cn('mt-2 text-xs', balance >= price ? 'text-slate-500' : 'text-rose-600')}>
+            Wallet balance {formatINR(balance)}{balance < price && <> · <Link to="/user/wallet" className="font-semibold underline">Add money</Link></>}
+          </p>
+          <Button variant="gold" className="mt-4 w-full" loading={busy} disabled={(!asap && !when) || balance < price} onClick={book}>Pay from wallet &amp; book</Button>
+        </div>
+
+        {a.reviews?.length > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+            <h2 className="mb-2 font-semibold text-slate-900">Reviews</h2>
+            <ul className="divide-y divide-slate-100">
+              {a.reviews.map((r, i) => (
+                <li key={i} className="py-2.5 text-sm">
+                  <div className="flex items-center justify-between"><b className="text-slate-800">{r.customer?.name || 'User'}</b><Stars value={r.rating} /></div>
+                  {r.review && <p className="mt-0.5 text-slate-600">{r.review}</p>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

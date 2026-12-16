@@ -1,0 +1,86 @@
+import { SubscriptionFeature, SubscriptionPlan, Subscription } from '../admin/models/subscription.model.js';
+import { Astrologer } from '../admin/models/astrologer.model.js';
+import { PERKS } from '../../../core/services/entitlements.service.js';
+
+const UNIT_DAYS = { day: 1, month: 30, year: 365 };
+
+/** The plan's validity as { value, unit }; older records only know a number of days. */
+export const durationOf = (p) => (p.durationValue ? { value: p.durationValue, unit: p.durationUnit || 'day' } : { value: p.durationDays, unit: 'day' });
+export const approxDays = (value, unit) => value * UNIT_DAYS[unit];
+
+/** Calendar-correct: one month after 31 Jan is the end of February, not 3 March. */
+export const addDuration = (from, value, unit) => {
+  const d = new Date(from);
+  if (unit === 'day') return new Date(d.getTime() + value * 86_400_000);
+  const day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + value * (unit === 'year' ? 12 : 1));
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return d;
+};
+
+const holderFilter = (s) => (s.audience === 'user' ? { customer: s.customer } : { astrologer: s.astrologer });
+
+/** When a (re)activation should start and end: renewing a running plan adds time after it instead of overlapping. */
+export const periodFor = async (sub) => {
+  const running = await Subscription.findOne({ _id: { $ne: sub._id }, ...holderFilter(sub), plan: sub.plan, status: 'active', expiresAt: { $gt: new Date() } }).sort({ expiresAt: -1 }).select('expiresAt').lean();
+  const startsAt = running ? running.expiresAt : new Date();
+  const { value, unit } = durationOf(sub);
+  return { startsAt, expiresAt: addDuration(startsAt, value, unit) };
+};
+
+/** The fields frozen on a subscription at the moment it is bought. `plan` must have its features populated. */
+export const snapshotOf = (plan) => {
+  const { value, unit } = durationOf(plan);
+  return {
+    audience: plan.audience || 'astrologer', plan: plan._id, planName: plan.name, price: plan.price,
+    durationValue: value, durationUnit: unit, durationDays: approxDays(value, unit),
+    features: [...plan.features].sort((a, b) => a.sortOrder - b.sortOrder).map((f) => ({ feature: f._id, name: f.name, price: f.price, key: f.key || '', value: f.value || 0 })),
+  };
+};
+
+/** Active plans of one audience in the admin's order, each with its features and what they add up to. */
+export const activePlans = async (audience) => {
+  const plans = await SubscriptionPlan.find({ active: true, audience }).populate({ path: 'features', match: { active: true }, select: 'name description price sortOrder key value' }).sort({ sortOrder: 1, createdAt: 1 }).lean();
+  for (const p of plans) {
+    p.features.sort((a, b) => a.sortOrder - b.sortOrder);
+    p.featuresTotal = p.features.reduce((n, f) => n + f.price, 0);
+    Object.assign(p, { durationValue: durationOf(p).value, durationUnit: durationOf(p).unit });
+  }
+  return plans;
+};
+
+/** A person's own subscriptions, newest first, with finished ones reported as expired. */
+export const mySubscriptions = async (filter) => {
+  const mine = await Subscription.find(filter).sort({ createdAt: -1 }).limit(20).lean();
+  const now = Date.now();
+  for (const s of mine) if (s.status === 'active' && s.expiresAt && new Date(s.expiresAt).getTime() < now) s.status = 'expired';
+  return mine;
+};
+
+/**
+ * Run once at start-up: records made before there were user plans belong to astrologers, and every perk the app
+ * enforces gets a ready-made feature so the admin only has to switch it on in a plan.
+ */
+export const prepareSubscriptions = async () => {
+  for (const Model of [SubscriptionFeature, SubscriptionPlan, Subscription]) {
+    await Model.collection.updateMany({ audience: { $exists: false } }, { $set: { audience: 'astrologer' } });
+  }
+  // plans and subscriptions made before month / year validity were counted in days
+  for (const Model of [SubscriptionPlan, Subscription]) {
+    await Model.collection.updateMany({ durationValue: { $exists: false } }, [{ $set: { durationValue: '$durationDays', durationUnit: 'day' } }]);
+  }
+  // partners registered before vendors existed are astrologers
+  await Astrologer.collection.updateMany({ accountType: { $exists: false } }, { $set: { accountType: 'astrologer' } });
+  // auto messages used to be features; they have their own tab now
+  const old = await SubscriptionFeature.find({ key: { $in: ['user_messages', 'astro_messages'] } }).distinct('_id');
+  if (old.length) {
+    await SubscriptionPlan.updateMany({}, { $pull: { features: { $in: old } } });
+    await SubscriptionFeature.deleteMany({ _id: { $in: old } });
+  }
+  let order = (await SubscriptionFeature.findOne().sort({ sortOrder: -1 }).select('sortOrder').lean())?.sortOrder ?? 0;
+  for (const p of PERKS) {
+    if (await SubscriptionFeature.exists({ key: p.key })) continue;
+    await SubscriptionFeature.create({ audience: p.audience, key: p.key, value: p.value ?? 0, name: p.name, description: p.description, price: 0, sortOrder: ++order });
+  }
+};

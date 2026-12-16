@@ -1,0 +1,313 @@
+import { asyncHandler } from '../../../utils/asyncHandler.js';
+import { ApiError } from '../../../utils/ApiError.js';
+import { sendResponse } from '../../../utils/response.js';
+import { moonSign } from '../../../utils/jyotish.js';
+import { CUSTOM_KEY } from '../../../core/settings/signupConfig.js';
+import { config } from '../../../config/env.js';
+import { Customer } from '../../astrology/admin/models/customer.model.js';
+import { Astrologer } from '../../astrology/admin/models/astrologer.model.js';
+import { AstroCategory } from '../../astrology/admin/models/astroCategory.model.js';
+import { Booking } from '../../astrology/admin/models/booking.model.js';
+import { Horoscope, AstroReport, AstroService } from '../../astrology/admin/models/astroContent.model.js';
+import { Transaction } from '../../astrology/admin/models/finance.model.js';
+import { Banner } from '../../astrology/admin/models/marketing.model.js';
+import { ProductCategory, Product } from '../../ecommerce/admin/models/catalog.model.js';
+import { Order } from '../../ecommerce/admin/models/order.model.js';
+import { createBooking, cancelBooking, reviewBooking } from '../../astrology/services/booking.service.js';
+import { extendSession, finishSession } from '../../astrology/services/session.service.js';
+import { getPricing, ratePerMinute, discountedRate } from '../../../core/pricing/pricing.service.js';
+import mongoose from 'mongoose';
+import { SubscriptionPlan, Subscription } from '../../astrology/admin/models/subscription.model.js';
+import { sweepMessages } from '../../../core/notifications/daily.service.js';
+// DELIVERY BOY (OFF): import { zoneFor } from '../../delivery/delivery.service.js';
+import { activePlans, mySubscriptions, snapshotOf, periodFor } from '../../astrology/services/subscription.service.js';
+import { perksFor, holdersOf, markPremium } from '../../../core/services/entitlements.service.js';
+import { notify } from '../../../core/notifications/notify.js';
+import { productDetail, reviewProduct, publicSeller } from '../../ecommerce/services/review.service.js';
+import { placeOrders, applyOrderStatus, quoteCart, availableCoupons } from '../../ecommerce/services/order.service.js';
+import { Setting } from '../../../core/settings/setting.model.js';
+import { creditWallet, debitWallet, logTransaction } from '../../../core/services/wallet.service.js';
+
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const str = (v) => (typeof v === 'string' ? v : '');
+const page = (req, def = 20) => {
+  const p = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || def));
+  return { p, limit, skip: (p - 1) * limit };
+};
+
+const PUBLIC_ASTRO = 'name imageUrl category experience languages bio consultationCharge rating totalConsultations isOnline availability servicesOffered';
+
+// ---------- profile ----------
+export const getMe = asyncHandler(async (req, res) => sendResponse(res, 200, 'OK', await Customer.findById(req.user.sub)));
+
+export const updateMe = asyncHandler(async (req, res) => {
+  const b = req.body || {};
+  const set = {};
+  for (const k of ['name', 'email', 'city', 'dob', 'birthTime', 'birthPlace']) if (typeof b[k] === 'string') set[k] = b[k].trim().slice(0, 120);
+  if (['male', 'female', 'other', ''].includes(b.gender)) set.gender = b.gender;
+  if (Array.isArray(b.familyMembers)) {
+    set.familyMembers = b.familyMembers.slice(0, 15).filter((m) => str(m.name).trim()).map((m) => ({ name: str(m.name).trim().slice(0, 80), relation: str(m.relation).slice(0, 30), gender: ['male', 'female', 'other'].includes(m.gender) ? m.gender : '', dob: str(m.dob).slice(0, 10), birthTime: str(m.birthTime).slice(0, 5), birthPlace: str(m.birthPlace).slice(0, 120) }));
+  }
+  if (Array.isArray(b.addresses)) {
+    set.addresses = b.addresses.slice(0, 10).map((a) => ({ label: str(a.label).slice(0, 30), line: str(a.line).slice(0, 200), city: str(a.city).slice(0, 60), pincode: str(a.pincode).slice(0, 10) }));
+  }
+  if (Array.isArray(b.interests)) set.interests = [...new Set(b.interests.map((x) => str(x).trim().slice(0, 40)).filter(Boolean))].slice(0, 12);
+  if (typeof b.language === 'string') set.language = b.language.trim().slice(0, 30);
+  if (b.extraAnswers && typeof b.extraAnswers === 'object' && !Array.isArray(b.extraAnswers)) {
+    // only answers to custom_* questions, as short strings: nothing else can be written through here
+    for (const [k, v] of Object.entries(b.extraAnswers).slice(0, 20)) if (CUSTOM_KEY.test(k) && typeof v === 'string') set[`extraAnswers.${k}`] = v.trim().slice(0, 200);
+  }
+  if (set.name === '') throw new ApiError(400, 'Name cannot be empty');
+  sendResponse(res, 200, 'Profile saved', await Customer.findByIdAndUpdate(req.user.sub, { $set: set }, { new: true, runValidators: true }));
+});
+
+// ---------- home / discovery ----------
+const HOME_TEXT = ['servicesTitle', 'expertsTitle', 'dailyBadge', 'dailyTitle', 'dailySubtitle', 'dailyCta', 'dailyImage', 'dailyLink'];
+const HOME_FLAGS = ['showServices', 'showDaily', 'showExperts', 'showStore'];
+/** Whitelists what the admin's "Home screen" settings expose to the app (text, an image path and on/off switches). */
+const publicHomeConfig = (v = {}) => {
+  const out = {};
+  for (const k of HOME_TEXT) out[k] = typeof v[k] === 'string' ? v[k].slice(0, 200) : '';
+  for (const k of HOME_FLAGS) out[k] = v[k] !== false && v[k] !== 'false';
+  if (out.dailyImage && !/^(\/|https?:\/\/)/.test(out.dailyImage)) out.dailyImage = '';
+  return out;
+};
+export const home = asyncHandler(async (req, res) => {
+  const me = await Customer.findById(req.user.sub).select('dob birthTime').lean();
+  const sign = moonSign(me?.dob, me?.birthTime);
+  const [services, banners, categories, topAstrologers, shopCategories, myHoroscopes, featuredProducts, reports, homeSetting] = await Promise.all([
+    AstroService.find({ active: true, type: 'Consultation' }).select('name tagline imageUrl icon category price').sort({ sortOrder: 1, name: 1 }).limit(12).lean(),
+    Banner.find({ active: true }).sort({ sortOrder: 1 }).limit(10).lean(),
+    AstroCategory.find({ active: true }).sort({ name: 1 }).lean(),
+    topExperts(),
+    ProductCategory.find({ active: true, parent: null }).sort({ name: 1 }).lean(),
+    // only the signed-in user's own sign, newest entry per period
+    sign ? Horoscope.find({ sign }).sort({ publishDate: -1 }).lean() : Promise.resolve([]),
+    Product.find({ active: true, approval: 'approved', stock: { $gt: 0 } }).select('name price mrp imageUrl category sellerType vendorName').populate('category', 'name').sort({ createdAt: -1 }).limit(6).lean(),
+    AstroReport.find({ active: true }).sort({ purchases: -1 }).limit(6).lean(),
+    Setting.findOne({ key: 'astrology.home' }).lean(),
+  ]);
+  const pick = (period) => myHoroscopes.find((h) => h.period === period)?.content || '';
+  const myHoroscope = sign ? { sign, daily: pick('daily'), weekly: pick('weekly'), monthly: pick('monthly') } : null;
+  sendResponse(res, 200, 'OK', { services, banners, categories, topAstrologers, shopCategories, myHoroscope, needsDob: !sign, featuredProducts: featuredProducts.map(publicSeller), reports, homeConfig: publicHomeConfig(homeSetting?.value) });
+});
+
+/** Six experts for the home screen: those whose plan features them come first. */
+async function topExperts() {
+  const q = { status: 'approved', accountType: { $ne: 'vendor' } };
+  const find = (extra, limit) => Astrologer.find({ ...q, ...extra }).select(PUBLIC_ASTRO).sort({ isOnline: -1, rating: -1 }).limit(limit).lean();
+  const ids = await holdersOf('featured_home');
+  const featured = ids.length ? await find({ _id: { $in: ids } }, 6) : [];
+  const rest = featured.length < 6 ? await find({ _id: { $nin: featured.map((a) => a._id) } }, 6 - featured.length) : [];
+  return markPremium([...featured, ...rest]);
+}
+
+/** Banners for one side of the app: ?section=shop (e-commerce + home) or astrology (astrology + home). */
+export const banners = asyncHandler(async (req, res) => {
+  const placements = req.query.section === 'shop' ? ['ecommerce', 'home'] : ['astrology', 'home'];
+  sendResponse(res, 200, 'OK', await Banner.find({ active: true, placement: { $in: placements } }).sort({ sortOrder: 1 }).limit(10).lean());
+});
+
+export const listAstrologers = asyncHandler(async (req, res) => {
+  const { p, limit, skip } = page(req);
+  const q = { status: 'approved', accountType: { $ne: 'vendor' } };
+  if (str(req.query.category)) q.category = str(req.query.category);
+  if (['1', 'true'].includes(str(req.query.online))) q.isOnline = true;
+  if (str(req.query.language)) q.languages = new RegExp(escapeRegex(str(req.query.language)), 'i');
+  if (str(req.query.search).trim()) {
+    const rx = new RegExp(escapeRegex(str(req.query.search).trim()), 'i');
+    q.$or = [{ name: rx }, { category: rx }, { languages: rx }];
+  }
+  const sorts = { rating: { rating: -1 }, price_low: { consultationCharge: 1 }, price_high: { consultationCharge: -1 }, experience: { experience: -1 } };
+  const sort = sorts[req.query.sort];
+  const projection = Object.fromEntries(PUBLIC_ASTRO.split(' ').map((k) => [k, 1]));
+  // "Recommended": online first, then plans with priority listing, then rating
+  const find = sort
+    ? Astrologer.find(q).select(PUBLIC_ASTRO).sort(sort).skip(skip).limit(limit).lean()
+    : Astrologer.aggregate([{ $match: q }, { $addFields: { boost: { $in: ['$_id', await holdersOf('priority_listing')] } } }, { $sort: { isOnline: -1, boost: -1, rating: -1, _id: 1 } }, { $skip: skip }, { $limit: limit }, { $project: projection }]);
+  const [items, total] = await Promise.all([find, Astrologer.countDocuments(q)]);
+  await markPremium(items);
+  sendResponse(res, 200, 'OK', { items, total, page: p, pages: Math.max(1, Math.ceil(total / limit)) });
+});
+
+export const getAstrologer = asyncHandler(async (req, res) => {
+  const a = await Astrologer.findOne({ _id: req.params.id, status: 'approved', accountType: { $ne: 'vendor' } }).select(PUBLIC_ASTRO).lean();
+  if (!a) throw new ApiError(404, 'Astrologer not found');
+  // the price the user will really pay per minute, in each mode (the admin's rate wins over the astrologer's own)
+  const pricing = await getPricing();
+  const off = (await perksFor('user', req.user.sub)).consultation_discount || 0;
+  a.rates = Object.fromEntries(['chat', 'audio', 'video'].map((m) => [m, { enabled: pricing.consultation[m].enabled, perMinute: discountedRate(ratePerMinute(pricing, a, m), off), fullPerMinute: ratePerMinute(pricing, a, m), minMinutes: pricing.consultation[m].minMinutes }]));
+  a.memberDiscount = off;
+  await markPremium([a]);
+  a.gstPercent = pricing.consultation.gstPercent;
+  a.gstInclusive = pricing.consultation.gstInclusive;
+  const reviews = await Booking.find({ astrologer: a._id, rating: { $ne: null } }).populate('customer', 'name').sort({ updatedAt: -1 }).limit(10).select('rating review customer updatedAt').lean();
+  sendResponse(res, 200, 'OK', { ...a, reviews });
+});
+
+export const meta = asyncHandler(async (_req, res) => {
+  const [categories, languages] = await Promise.all([AstroCategory.find({ active: true }).sort({ name: 1 }).lean(), Astrologer.distinct('languages', { status: 'approved' })]);
+  const set = new Set(languages.flatMap((l) => l.split(',').map((x) => x.trim()).filter(Boolean)));
+  sendResponse(res, 200, 'OK', { categories, languages: [...set].sort() });
+});
+
+// ---------- subscription (users): paid from the wallet, starts at once ----------
+export const subscriptionPlans = asyncHandler(async (req, res) => {
+  const [plans, mine, customer] = await Promise.all([activePlans('user'), mySubscriptions({ customer: req.user.sub }), Customer.findById(req.user.sub).select('walletBalance').lean()]);
+  const now = new Date();
+  sendResponse(res, 200, 'OK', { plans, mine, current: mine.filter((s) => s.status === 'active' && s.startsAt <= now), balance: customer?.walletBalance ?? 0 });
+});
+
+export const buySubscription = asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.body?.planId)) throw new ApiError(400, 'Choose a plan');
+  const plan = await SubscriptionPlan.findOne({ _id: req.body.planId, active: true, audience: 'user' }).populate({ path: 'features', match: { active: true }, select: 'name price sortOrder key value' }).lean();
+  if (!plan) throw new ApiError(404, 'This plan is no longer available');
+  const customer = await Customer.findById(req.user.sub);
+  if (plan.price > 0) await debitWallet(customer._id, plan.price);
+  let sub;
+  try {
+    const draft = new Subscription({ ...snapshotOf(plan), customer: customer._id, customerName: customer.name, status: 'active' });
+    Object.assign(draft, await periodFor(draft));
+    sub = await draft.save();
+  } catch (e) {
+    if (plan.price > 0) await creditWallet(customer._id, plan.price); // never keep money for a plan that was not given
+    throw e;
+  }
+  if (plan.price > 0) await logTransaction({ module: 'astrology', customer: customer._id, customerName: customer.name, type: 'subscription', method: 'wallet', amount: plan.price, status: 'success', reference: plan.name });
+  const until = sub.expiresAt.toLocaleDateString('en-IN');
+  await notify({ role: 'USER', id: customer._id, type: 'subscription', title: 'Subscription activated', body: `${plan.name} is active until ${until}`, link: '/user/plans' });
+  await notify({ role: 'ADMIN', type: 'subscription', title: 'User subscribed', body: `${customer.name}: ${plan.name} (₹${plan.price})`, link: '/admin/astrology/subscriptions?tab=subscribers' });
+  sweepMessages(); // any "when the plan starts" message goes out now
+  sendResponse(res, 201, 'Plan activated', sub);
+});
+
+// ---------- consultations ----------
+export const bookConsultation = asyncHandler(async (req, res) => {
+  const b = req.body || {};
+  sendResponse(res, 201, 'Booking requested', await createBooking({ customerId: req.user.sub, astrologerId: b.astrologerId, mode: b.mode, scheduledAt: b.scheduledAt, durationMinutes: b.durationMinutes }));
+});
+
+export const myBookings = asyncHandler(async (req, res) => {
+  const { p, limit, skip } = page(req);
+  const q = { customer: req.user.sub };
+  if (str(req.query.status)) q.status = str(req.query.status);
+  const [items, total] = await Promise.all([Booking.find(q).populate('astrologer', 'name category').sort({ scheduledAt: -1 }).skip(skip).limit(limit).lean(), Booking.countDocuments(q)]);
+  sendResponse(res, 200, 'OK', { items, total, page: p, pages: Math.max(1, Math.ceil(total / limit)) });
+});
+
+export const cancelMyBooking = asyncHandler(async (req, res) => {
+  const reason = str(req.body?.reason).trim().slice(0, 200);
+  if (!reason) throw new ApiError(400, 'Please tell us why you are cancelling');
+  // a session that already started is ended (no refund), not cancelled
+  const started = await Booking.exists({ _id: req.params.id, customer: req.user.sub, status: 'accepted', startedAt: { $lte: new Date() } });
+  if (started) throw new ApiError(409, 'This session has already started. Use "End session" instead.');
+  sendResponse(res, 200, 'Booking cancelled and refunded to wallet', await cancelBooking(req.params.id, { customer: req.user.sub }, ['pending', 'accepted'], reason));
+});
+
+export const extendMyBooking = asyncHandler(async (req, res) =>
+  sendResponse(res, 200, 'Time added. You can continue.', await extendSession(req.user.sub, req.params.id, req.body?.minutes)));
+
+/** The user ends the session (after the time is over or earlier). A reason is asked so the admin learns what went wrong. */
+export const endMyBooking = asyncHandler(async (req, res) => {
+  const reason = str(req.body?.reason).trim().slice(0, 120);
+  if (!reason) throw new ApiError(400, 'Please tell us why you are ending the session');
+  sendResponse(res, 200, 'Session ended. Your bill is on its way.', await finishSession({ bookingId: req.params.id, filter: { customer: req.user.sub }, endedBy: 'user', reason, comment: str(req.body?.comment).trim() }));
+});
+
+export const pricing = asyncHandler(async (_req, res) => {
+  const p = await getPricing();
+  sendResponse(res, 200, 'OK', { consultation: p.consultation, session: p.session, shop: p.shop });
+});
+
+export const rateBooking = asyncHandler(async (req, res) =>
+  sendResponse(res, 200, 'Thanks for your feedback', await reviewBooking(req.params.id, req.user.sub, req.body?.rating, req.body?.review)));
+
+// ---------- wallet ----------
+export const wallet = asyncHandler(async (req, res) => {
+  const me = await Customer.findById(req.user.sub).select('walletBalance');
+  const { p, limit, skip } = page(req, 15);
+  const q = { customer: req.user.sub };
+  const [items, total] = await Promise.all([Transaction.find(q).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(), Transaction.countDocuments(q)]);
+  sendResponse(res, 200, 'OK', { balance: me.walletBalance, transactions: items, total, page: p, pages: Math.max(1, Math.ceil(total / limit)), testMode: config.allowTestPayments });
+});
+
+export const topUp = asyncHandler(async (req, res) => {
+  if (!config.allowTestPayments) throw new ApiError(501, 'Online payment gateway (Razorpay) is not configured yet');
+  const amount = Math.floor(Number(req.body?.amount));
+  if (!(amount >= 10 && amount <= 50000)) throw new ApiError(400, 'Amount must be between ₹10 and ₹50,000');
+  const me = await Customer.findById(req.user.sub);
+  await creditWallet(me._id, amount);
+  await logTransaction({ module: 'astrology', customer: me._id, customerName: me.name, type: 'wallet_topup', method: 'razorpay', amount, status: 'success', reference: 'TEST-MODE' });
+  await notify({ role: 'ADMIN', type: 'payment', title: 'Wallet top-up', body: `${me.name} added ₹${amount}`, link: '/admin/astrology/transactions' });
+  sendResponse(res, 200, `₹${amount} added (test mode)`, { balance: me.walletBalance + amount });
+});
+
+// ---------- shop ----------
+export const shopCategories = asyncHandler(async (_req, res) =>
+  sendResponse(res, 200, 'OK', await ProductCategory.find({ active: true }).populate('parent', 'name').sort({ name: 1 }).lean()));
+
+export const listProducts = asyncHandler(async (req, res) => {
+  const { p, limit, skip } = page(req, 12);
+  const q = { active: true, approval: 'approved' };
+  if (str(req.query.category)) q.category = str(req.query.category);
+  if (str(req.query.search).trim()) q.name = new RegExp(escapeRegex(str(req.query.search).trim()), 'i');
+  const [items, total] = await Promise.all([
+    Product.find(q).select('-vendorId -sku').populate('category', 'name').sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+    Product.countDocuments(q),
+  ]);
+  sendResponse(res, 200, 'OK', { items: items.map(publicSeller), total, page: p, pages: Math.max(1, Math.ceil(total / limit)) });
+});
+
+export const getProduct = asyncHandler(async (req, res) => sendResponse(res, 200, 'OK', await productDetail(req.params.id, req.user.sub)));
+
+export const addProductReview = asyncHandler(async (req, res) => {
+  await reviewProduct(req.params.id, req.user.sub, req.body?.rating, req.body?.text, req.body?.images);
+  sendResponse(res, 201, 'Thanks for your review', await productDetail(req.params.id, req.user.sub));
+});
+
+export const cartQuote = asyncHandler(async (req, res) => sendResponse(res, 200, 'OK', await quoteCart({ items: req.body?.items, paymentMethod: req.body?.paymentMethod, customerId: req.user.sub, couponCode: req.body?.couponCode, lat: req.body?.lat, lng: req.body?.lng })));
+
+/** Whether the store's own delivery boys cover a pincode. */
+export const serviceable = asyncHandler(async (req, res) => {
+  // DELIVERY BOY (OFF): no own riders, so no area is marked as "fast local delivery"
+  // const zone = await zoneFor({ pincode: /^\d{6}$/.test(str(req.query.pincode)) ? req.query.pincode : '', lat: req.query.lat, lng: req.query.lng });
+  // sendResponse(res, 200, 'OK', { zone: zone?.name || '' });
+  sendResponse(res, 200, 'OK', { zone: '' });
+});
+
+export const coupons = asyncHandler(async (_req, res) => sendResponse(res, 200, 'OK', await availableCoupons()));
+
+export const checkout = asyncHandler(async (req, res) => {
+  const b = req.body || {};
+  const orders = await placeOrders({ customerId: req.user.sub, items: b.items, address: b.address, paymentMethod: b.paymentMethod, couponCode: b.couponCode });
+  sendResponse(res, 201, 'Order placed', orders);
+});
+
+export const myOrders = asyncHandler(async (req, res) => {
+  const { p, limit, skip } = page(req);
+  const q = { customer: req.user.sub };
+  const [items, total] = await Promise.all([Order.find(q).select('+deliveryCode').sort({ createdAt: -1 }).skip(skip).limit(limit).lean(), Order.countDocuments(q)]);
+  sendResponse(res, 200, 'OK', { items, total, page: p, pages: Math.max(1, Math.ceil(total / limit)) });
+});
+
+export const myOrder = asyncHandler(async (req, res) => {
+  const order = mongoose.isValidObjectId(req.params.id) && (await Order.findOne({ _id: req.params.id, customer: req.user.sub }).lean());
+  if (!order) throw new ApiError(404, 'Order not found');
+  sendResponse(res, 200, 'OK', order);
+});
+
+const ownOrder = async (req) => {
+  const order = await Order.findOne({ _id: req.params.id, customer: req.user.sub });
+  if (!order) throw new ApiError(404, 'Order not found');
+  return order;
+};
+
+export const cancelMyOrder = asyncHandler(async (req, res) =>
+  sendResponse(res, 200, 'Order cancelled', await applyOrderStatus(await ownOrder(req), { status: 'cancelled' })));
+
+export const returnMyOrder = asyncHandler(async (req, res) => {
+  const reason = str(req.body?.reason).trim();
+  if (!reason) throw new ApiError(400, 'Please tell us why you want to return this order');
+  sendResponse(res, 200, 'Return requested', await applyOrderStatus(await ownOrder(req), { status: 'return_requested', returnReason: reason }));
+});
