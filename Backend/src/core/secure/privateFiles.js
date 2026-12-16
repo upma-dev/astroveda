@@ -23,10 +23,11 @@ export const PRIVATE_NAME = /^enc:[a-f0-9]{16}\.[a-f0-9]{32}\.(jpg|png|webp)$/;
 /** Who a file belongs to, without writing the phone number into the file name. */
 export const ownerTag = (phone) => crypto.createHash('sha256').update(`owner:${phone}`).digest('hex').slice(0, 16);
 
-const publicId = (file) => `${config.cloudinary.folder}/private/${file}.bin`;
+// no dots: Cloudinary reads anything after one as a file type and refuses types it does not know
+export const publicId = (file) => `${config.cloudinary.folder}/private/${file.replace(/\./g, '_')}`;
 
 /** Sends already encrypted bytes to Cloudinary. */
-export const putInCloud = (file, sealed) => cloudUpload({ buffer: sealed, type: 'application/octet-stream', filename: 'file.bin', kind: 'raw', params: { public_id: publicId(file) } });
+export const putInCloud = (file, sealed) => cloudUpload({ buffer: sealed, type: 'application/octet-stream', filename: 'sealed', kind: 'raw', params: { public_id: publicId(file) } });
 
 export const savePrivate = async (buffer, mime, owner) => {
   const file = `${owner}.${crypto.randomBytes(16).toString('hex')}.${EXT[mime]}`;

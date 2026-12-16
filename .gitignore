@@ -2,3 +2,15 @@ node_modules
 dist
 .env
 *.log
+
+# never to GitHub: internal notes, secrets and keys
+docs/
+.env.*
+!.env.example
+firebase-service-account*.json
+*.pem
+
+# private documents, uploads and database copies (encrypted or not)
+private/
+uploads/
+db-backup*/

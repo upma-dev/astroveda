@@ -103,6 +103,7 @@ export default function LandingManagement() {
                 ))}
               </Card>
               <Card title="Last call-to-action box"><Grid>{T(['finalCta', 'title'], 'Heading')}{T(['finalCta', 'button'], 'Button')}{T(['finalCta', 'text'], 'Text', { rows: 2, full: true })}</Grid></Card>
+              <Card title="Mobile app links"><Grid>{T(['apps', 'playStore'], 'Google Play link', { placeholder: 'https://play.google.com/store/apps/details?id=…', full: true })}{T(['apps', 'appStore'], 'App Store link', { placeholder: 'https://apps.apple.com/…', full: true })}</Grid></Card>
             </>
           )}
 

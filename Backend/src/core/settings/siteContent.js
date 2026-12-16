@@ -19,6 +19,7 @@ export const LANDING_DEFAULTS = {
     primaryCta: 'Talk to an Astrologer', secondaryCta: 'Visit the Store', image: '',
   },
   show: { how: true, services: true, astrologers: true, store: true, partners: true, finalCta: true },
+  apps: { playStore: '', appStore: '' }, // store links of the mobile app; empty = "Coming soon"
   how: {
     kicker: 'How it works', title: 'Guidance in three simple steps',
     steps: [
@@ -67,6 +68,7 @@ export const cleanLanding = (raw = {}) => {
     store: pick(raw.store, d.store, ['kicker', 'title', 'subtitle']),
     partners: { ...pick(raw.partners, d.partners, ['kicker', 'title', 'subtitle', 'astrologerCta', 'vendorCta']), items: cleanList(raw.partners?.items, d.partners.items) },
     finalCta: pick(raw.finalCta, d.finalCta, ['title', 'text', 'button']),
+    apps: { playStore: isUrl(raw.apps?.playStore) ? raw.apps.playStore.trim() : '', appStore: isUrl(raw.apps?.appStore) ? raw.apps.appStore.trim() : '' },
     footer: {
       about: txt(f.about, d.footer.about, 400).trim() || d.footer.about,
       email: txt(f.email, '', 80).trim(), phone: txt(f.phone, '', 30).trim(), whatsapp: txt(f.whatsapp, '', 30).trim(), address: txt(f.address, '', 240).trim(),

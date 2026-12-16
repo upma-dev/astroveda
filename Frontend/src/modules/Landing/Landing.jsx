@@ -7,6 +7,7 @@ import ServiceIcon from '@user/components/ServiceIcon'
 import AssistantChat from '@/shared/components/AssistantChat'
 import { PageLoader } from '@/shared/components/Loader'
 import { publicAPI } from '@/services/api'
+import StoreBadges from './StoreBadges'
 import SiteFooter from './SiteFooter'
 import { formatINR } from '@/shared/utils/format'
 
@@ -253,7 +254,10 @@ export default function Landing() {
             <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-amber-300/20 blur-3xl" />
             <h2 className="font-[Cormorant_Garamond] text-4xl font-bold sm:text-5xl">{c.finalCta.title}</h2>
             <p className="mx-auto mt-3 max-w-md text-cream/70">{c.finalCta.text}</p>
-            <Link to="/user" className="mt-7 inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 px-8 py-3.5 font-bold text-indigo-950 transition-transform hover:scale-105">{c.finalCta.button}<ArrowRight className="h-4 w-4" /></Link>
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <Link to="/user" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 px-8 py-3.5 font-bold text-indigo-950 transition-transform hover:scale-105">{c.finalCta.button}<ArrowRight className="h-4 w-4" /></Link>
+              <StoreBadges apps={c.apps} />
+            </div>
           </Reveal>
         </section>
       )}

@@ -5,6 +5,7 @@ import { ApiError } from '../../utils/ApiError.js';
 import { sendResponse } from '../../utils/response.js';
 import { AstroService } from '../astrology/admin/models/astroContent.model.js';
 import { Astrologer } from '../astrology/admin/models/astrologer.model.js';
+import { holdersOf } from '../../core/services/entitlements.service.js';
 import { landingContent } from '../../core/settings/siteContent.js';
 import { ProductCategory, Product } from '../ecommerce/admin/models/catalog.model.js';
 
@@ -26,15 +27,28 @@ export const storeFacts = async () => {
   return cache.data;
 };
 
+const TOP = 4;
+
+/** The few shown on the website: astrologers with the "featured" plan first, then by rating and experience of work. */
+const bestOfAll = async () => {
+  const featured = new Set((await holdersOf('featured_home')).map(String));
+  const [astrologers, products] = await Promise.all([
+    Astrologer.find({ status: 'approved', accountType: { $ne: 'vendor' } }).select('name category experience rating totalConsultations imageUrl isOnline').sort({ rating: -1, totalConsultations: -1, experience: -1 }).limit(200).lean(),
+    Product.find({ active: true, approval: 'approved', stock: { $gt: 0 } }).select('name price mrp imageUrl category').populate('category', 'name').sort({ rating: -1, reviewCount: -1, createdAt: -1 }).limit(TOP).lean(),
+  ]);
+  astrologers.sort((a, b) => featured.has(String(b._id)) - featured.has(String(a._id))); // stable: the order above is kept
+  return { astrologers: astrologers.slice(0, TOP), products };
+};
+
 /** Public landing-page data: real services, astrologers, shop categories and products (no private fields). */
 export const landing = asyncHandler(async (_req, res) => {
-  const [f, content] = await Promise.all([storeFacts(), landingContent()]);
+  const [f, content, best] = await Promise.all([storeFacts(), landingContent(), bestOfAll()]);
   sendResponse(res, 200, 'OK', {
     content,
     services: f.services.filter((s) => s.type !== 'Other').slice(0, 8),
-    astrologers: f.astrologers.slice(0, 8).map((a) => ({ _id: a._id, name: a.name, category: a.category, experience: a.experience, rating: a.rating, imageUrl: a.imageUrl, isOnline: a.isOnline })),
+    astrologers: best.astrologers.map((a) => ({ _id: a._id, name: a.name, category: a.category, experience: a.experience, rating: a.rating, imageUrl: a.imageUrl, isOnline: a.isOnline })),
     categories: f.categories,
-    products: f.products.map((p) => ({ _id: p._id, name: p.name, price: p.price, mrp: p.mrp, imageUrl: p.imageUrl, category: p.category?.name })),
+    products: best.products.map((p) => ({ _id: p._id, name: p.name, price: p.price, mrp: p.mrp, imageUrl: p.imageUrl, category: p.category?.name })),
     assistantReady: Boolean(config.aiApiKey || config.ai2ApiKey || config.anthropicApiKey),
   });
 });
