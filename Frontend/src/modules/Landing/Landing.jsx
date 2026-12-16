@@ -234,30 +234,30 @@ export default function Landing() {
       </section>}
 
       {/* store */}
-      {show.store && <section id="store" className="bg-gradient-to-br from-[#2a0a17] via-[#4a1228] to-[#2a0a17] py-12 text-cream">
-        <div className="mx-auto max-w-6xl px-5">
+      {show.store && <section id="store" className="bg-gradient-to-br from-[#2a0a17] via-[#4a1228] to-[#2a0a17] py-16 text-cream">
+        <div className="mx-auto max-w-5xl px-5">
           <Reveal className="mx-auto max-w-2xl text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-300">{c.store.kicker}</p>
             <h2 className="mt-2 text-3xl font-semibold sm:text-4xl">{c.store.title}</h2>
-            <p className="mt-3 text-[15px] text-cream/70">{c.store.subtitle}</p>
+            <p className="mt-4 text-[15px] leading-relaxed text-cream/70">{c.store.subtitle}</p>
           </Reveal>
           {data?.categories?.length > 0 && (
-            <Reveal className="mt-8 flex flex-wrap justify-center gap-2.5">
+            <Reveal className="mt-8 flex flex-wrap justify-center gap-3">
               {data.categories.map((c) => <Link key={c._id} to={`/user/shop?category=${c._id}`} className="rounded-full bg-white/10 px-4 py-1.5 text-sm font-medium text-amber-100 ring-1 ring-amber-300/30 transition-colors hover:bg-amber-400 hover:text-indigo-950">{c.name}</Link>)}
             </Reveal>
           )}
-          <div className="mt-7 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div className="mt-10 grid grid-cols-2 gap-4 sm:gap-7 lg:grid-cols-4">
             {!data && <Skeleton n={4} className="h-64 !bg-white/10" />}
             {data?.products.slice(0, 4).map((p, i) => (
-              <Swing key={p._id} i={i}>
-                <Link to={`/user/shop/product/${p._id}`} className="group block overflow-hidden rounded-3xl bg-white text-slate-800 shadow-xl transition-transform hover:-translate-y-1.5">
-                  <div className="aspect-square overflow-hidden bg-amber-50">{p.imageUrl ? <img src={p.imageUrl} alt={p.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" /> : <span className="flex h-full items-center justify-center text-amber-400"><Gem className="h-10 w-10" /></span>}</div>
-                  <div className="p-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-amber-600">{p.category}</p><p className="line-clamp-1 font-semibold text-slate-900">{p.name}</p><p className="mt-1 font-semibold text-indigo-900">{formatINR(p.price)}{p.mrp > p.price && <span className="ml-2 text-xs font-normal text-slate-400 line-through">{formatINR(p.mrp)}</span>}</p></div>
+              <Swing key={p._id} i={i} orb="right-2 top-2 h-6 w-6">
+                <Link to={`/user/shop/product/${p._id}`} className="group block overflow-hidden rounded-2xl bg-white text-slate-800 shadow-xl transition-transform hover:-translate-y-1.5">
+                  <div className="aspect-[5/4] overflow-hidden bg-amber-50">{p.imageUrl ? <img src={p.imageUrl} alt={p.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" /> : <span className="flex h-full items-center justify-center text-amber-400"><Gem className="h-10 w-10" /></span>}</div>
+                  <div className="space-y-1.5 p-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-amber-600">{p.category}</p><p className="line-clamp-1 text-sm font-semibold text-slate-900">{p.name}</p><p className="pt-0.5 font-semibold text-indigo-900">{formatINR(p.price)}{p.mrp > p.price && <span className="ml-2 text-xs font-normal text-slate-400 line-through">{formatINR(p.mrp)}</span>}</p></div>
                 </Link>
               </Swing>
             ))}
           </div>
-          <Reveal className="mt-7 text-center"><Link to="/user/shop" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 px-7 py-3 font-semibold text-indigo-950 transition-transform hover:scale-105"><Store className="h-4 w-4" />Open the store</Link></Reveal>
+          <Reveal className="mt-10 text-center"><Link to="/user/shop" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 px-7 py-3 font-semibold text-indigo-950 transition-transform hover:scale-105"><Store className="h-4 w-4" />Open the store</Link></Reveal>
         </div>
       </section>}
 
