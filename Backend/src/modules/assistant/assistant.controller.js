@@ -18,7 +18,7 @@ let cache = { at: 0, data: null };
 export const storeFacts = async () => {
   if (cache.data && Date.now() - cache.at < 5 * 60_000) return cache.data;
   const [services, astrologers, categories, products] = await Promise.all([
-    AstroService.find({ active: true }).select('name tagline price type').sort({ sortOrder: 1 }).limit(20).lean(),
+    AstroService.find({ active: true }).select('name tagline price type imageUrl icon category').sort({ sortOrder: 1 }).limit(20).lean(),
     Astrologer.find({ status: 'approved', accountType: { $ne: 'vendor' } }).select('name category experience languages rating consultationCharge isOnline imageUrl').sort({ isOnline: -1, rating: -1 }).limit(12).lean(),
     ProductCategory.find({ active: true, parent: null }).select('name imageUrl').sort({ name: 1 }).limit(20).lean(),
     Product.find({ active: true, approval: 'approved', stock: { $gt: 0 } }).select('name price mrp imageUrl category').populate('category', 'name').sort({ createdAt: -1 }).limit(8).lean(),
@@ -45,7 +45,7 @@ export const landing = asyncHandler(async (_req, res) => {
   const [f, content, best] = await Promise.all([storeFacts(), landingContent(), bestOfAll()]);
   sendResponse(res, 200, 'OK', {
     content,
-    services: f.services.filter((s) => s.type !== 'Other').slice(0, 8),
+    services: f.services.filter((s) => s.type !== 'Other').slice(0, TOP),
     astrologers: best.astrologers.map((a) => ({ _id: a._id, name: a.name, category: a.category, experience: a.experience, rating: a.rating, imageUrl: a.imageUrl, isOnline: a.isOnline })),
     categories: f.categories,
     products: best.products.map((p) => ({ _id: p._id, name: p.name, price: p.price, mrp: p.mrp, imageUrl: p.imageUrl, category: p.category?.name })),

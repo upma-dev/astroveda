@@ -23,7 +23,7 @@ export default function SiteFooter({ footer = {} }) {
         <div>
           <Link to="/" className="flex items-center gap-2.5">
             <LogoEmblem size={44} className="!rounded-full" />
-            <span className="font-[Cormorant_Garamond] text-2xl font-bold leading-[0.95]"><span className="block text-cream">Astrology</span><span className="block text-gold">Samadhan</span></span>
+            <span className=" text-2xl font-semibold leading-[0.95]"><span className="block text-cream">Astrology</span><span className="block text-gold">Samadhan</span></span>
           </Link>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-cream/65">{f.about}</p>
           {socials.length > 0 && (
@@ -33,19 +33,19 @@ export default function SiteFooter({ footer = {} }) {
           )}
         </div>
         <div>
-          <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-amber-300">Explore</p>
+          <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-amber-300">Explore</p>
           <ul className="space-y-2.5 text-sm">
             {[['/user/astrology', 'Astrologers'], ['/user/shop', 'Spiritual store'], ['/user', 'Open the app'], ['/astrologer/login', 'Join as astrologer'], ['/vendor/login', 'Sell as vendor']].map(([to, l]) => <li key={to}><Link to={to} className="transition-colors hover:text-amber-300">{l}</Link></li>)}
           </ul>
         </div>
         <div>
-          <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-amber-300">Legal</p>
+          <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-amber-300">Legal</p>
           <ul className="space-y-2.5 text-sm">
             {legal.map((l) => <li key={l.slug}><Link to={`/${l.slug}`} className="transition-colors hover:text-amber-300">{l.title}</Link></li>)}
           </ul>
         </div>
         <div>
-          <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-amber-300">Contact</p>
+          <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-amber-300">Contact</p>
           {contact.length === 0 ? <p className="text-sm text-cream/50">Ask Samadhan AI any question using the chat bubble.</p> : (
             <ul className="space-y-3 text-sm">
               {contact.map(([Icon, text, href]) => (
