@@ -11,6 +11,8 @@ import { UPLOAD_DIR } from './modules/uploads/upload.controller.js';
 const app = express();
 
 app.disable('x-powered-by');
+// behind a host's proxy (Render, nginx) the visitor's own address is in X-Forwarded-For; without this everyone shares one rate limit
+if (config.nodeEnv === 'production') app.set('trust proxy', 1);
 app.use(helmet());
 app.use(cors({ origin: config.frontendUrl.split(',').map((s) => s.trim()), credentials: true }));
 app.use(express.json({ limit: '2mb' }));
