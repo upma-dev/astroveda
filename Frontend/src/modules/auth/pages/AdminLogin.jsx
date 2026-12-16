@@ -4,7 +4,6 @@ import { toast } from 'sonner'
 import { authAPI, apiError } from '@/services/api'
 import { isAuthenticated, setSession } from '@/core/auth/auth.store'
 import { Button, inputClass } from '@/shared/components/ui'
-import { LogoEmblem } from '@/shared/components/Logo'
 
 export default function AdminLogin() {
   const navigate = useNavigate()
@@ -30,16 +29,9 @@ export default function AdminLogin() {
 
   return (
     <div className="grid min-h-screen bg-brand-950 lg:grid-cols-2">
-      <div className="relative min-h-[16rem] overflow-hidden">
-        <img src="/seed/brand/person.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-brand-950 via-brand-950/30 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 flex items-center gap-4 p-6 lg:p-10">
-          <LogoEmblem size={64} className="!rounded-full" />
-          <div>
-            <p className="font-[Cormorant_Garamond] text-3xl font-bold text-cream">Astrology <span className="text-gold">Samadhan</span></p>
-            <p className="text-sm text-cream/80">Consult • Explore • Find Your Solution</p>
-          </div>
-        </div>
+      {/* the full logo (name and tag line included) as the cover picture */}
+      <div className="relative min-h-[20rem] overflow-hidden bg-[#0a0c26]">
+        <img src="/logo.png" alt="Astrology Samadhan: Consult, Explore, Find Your Solution" className="absolute inset-0 h-full w-full object-contain lg:object-cover" />
       </div>
 
       <div className="flex items-center justify-center bg-gradient-to-br from-brand-900 to-brand-950 p-6">
