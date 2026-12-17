@@ -34,6 +34,7 @@ const bookingSchema = new mongoose.Schema(
     endReason: { type: String, default: '' },
     endComment: { type: String, default: '' },
     cancelReason: { type: String, default: '' },
+    freeChat: { type: Boolean, default: false }, // the user's free first chat: the platform pays the astrologer
   },
   { timestamps: true }
 );

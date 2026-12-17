@@ -35,8 +35,9 @@ function TimeUpSheet({ chat, quotes, graceLeft, onExtend, onEnd, onClose, busy, 
   const [comment, setComment] = useState('')
   const q = quotes.find((x) => x.minutes === minutes)
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-900/60 sm:items-center" onMouseDown={closable ? onClose : undefined}>
-      <div className="w-full max-w-md rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl" onMouseDown={(e) => e.stopPropagation()}>
+    // Time over (not closable): only the bottom panel is active, so the past messages above stay readable and scrollable until the user pays or ends
+    <div className={cn('fixed inset-0 z-[80] flex items-end justify-center sm:items-center', closable ? 'bg-slate-900/60' : 'pointer-events-none')} onMouseDown={closable ? onClose : undefined}>
+      <div className="pointer-events-auto max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 shadow-[0_-12px_40px_-8px_rgba(15,23,42,.35)] sm:rounded-3xl" onMouseDown={(e) => e.stopPropagation()}>
         {step === 'choose' ? (
           <>
             <div className="mb-1 flex items-center gap-2 text-indigo-900"><Clock className="h-5 w-5" /><h2 className="font-[Outfit] text-lg font-semibold">{closable ? 'Add more time' : 'Your session time is over'}</h2></div>

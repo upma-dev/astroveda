@@ -42,10 +42,10 @@ export const LANDING_DEFAULTS = {
   },
   finalCta: { title: 'Ready for clarity?', text: 'Sign in with your mobile number and start in a minute. Questions? Ask Samadhan AI at the bottom right.', button: 'Open the App' },
   footer: {
-    about: 'Astrology Samadhan connects you with verified astrologers and a genuine spiritual store. Consult, explore and find your solution.',
+    about: 'Astro Samadhan connects you with verified astrologers and a genuine spiritual store. Consult, explore and find your solution.',
     email: '', phone: '', whatsapp: '', address: '',
     instagram: '', facebook: '', youtube: '', x: '',
-    copyright: 'Astrology Samadhan. All rights reserved.',
+    copyright: 'Astro Samadhan. All rights reserved.',
   },
 };
 
@@ -90,7 +90,7 @@ export const LEGAL_DEFAULTS = {
     title: 'Terms & Conditions',
     content: T(`
 # Acceptance of terms
-By creating an account or using Astrology Samadhan (the "App"), you agree to these Terms & Conditions. If you do not agree, please do not use the App.
+By creating an account or using Astro Samadhan (the "App"), you agree to these Terms & Conditions. If you do not agree, please do not use the App.
 
 # Our services
 - Astrology consultations with independent astrologers by chat, audio call or video call.

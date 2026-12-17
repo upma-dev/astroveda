@@ -37,7 +37,7 @@ function Chooser({ onPick }) {
       <motion.div className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-amber-400/15 blur-3xl" animate={{ x: [0, 70, 0], y: [0, 50, 0] }} transition={{ duration: 13, repeat: Infinity, ease: 'easeInOut' }} />
       <motion.div className="pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-indigo-500/25 blur-3xl" animate={{ x: [0, -60, 0], y: [0, -40, 0] }} transition={{ duration: 15, repeat: Infinity, ease: 'easeInOut' }} />
       <div className="relative mx-auto flex min-h-screen max-w-5xl flex-col items-center justify-center px-5 py-10">
-        <motion.p initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="glow-text font-[Outfit] text-xs font-semibold uppercase tracking-[0.4em] text-cream/90">Astrology Samadhan</motion.p>
+        <motion.p initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="glow-text font-[Outfit] text-xs font-semibold uppercase tracking-[0.4em] text-cream/90">Astro Samadhan</motion.p>
         <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} className="shine-text mt-4 text-center font-[Outfit] text-4xl font-bold sm:text-6xl">Who are you?</motion.h1>
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }} className="mt-3 text-center text-sm text-indigo-200/85">Choose how you want to continue and we will open the right login.</motion.p>
         <div className="mt-9 grid w-full gap-5 sm:grid-cols-2">
@@ -83,7 +83,7 @@ function PartnerLogin({ kind, onSwitchKind, onBack }) {
         </AnimatePresence>
         <div className="absolute inset-0 bg-gradient-to-b from-brand-950/75 via-brand-950/40 to-brand-950/90 lg:bg-gradient-to-br lg:from-brand-950/90 lg:via-brand-900/70 lg:to-brand-950/85" />
         <span className="pointer-events-none absolute inset-0 overflow-hidden"><span className="light-sweep absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/15 to-transparent" /></span>
-        <p className="glow-text relative font-[Outfit] text-xs font-semibold uppercase tracking-[0.35em] text-cream/90 lg:text-sm">Astrology Samadhan</p>
+        <p className="glow-text relative font-[Outfit] text-xs font-semibold uppercase tracking-[0.35em] text-cream/90 lg:text-sm">Astro Samadhan</p>
         <div className="relative">
           <motion.p key={`e-${kind}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="glow-text text-[11px] font-bold uppercase tracking-[0.25em] text-amber-300 lg:text-xs">{c.eyebrow}</motion.p>
           <motion.h2 key={`h-${kind}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.5 }} className="shine-text mt-2 max-w-lg font-[Outfit] text-[28px] font-bold leading-tight lg:mt-3 lg:text-5xl">{c.headline}</motion.h2>

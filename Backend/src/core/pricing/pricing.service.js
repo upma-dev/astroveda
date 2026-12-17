@@ -14,12 +14,17 @@ export const PRICING_DEFAULTS = {
   },
   // delivery: `baseCharge` covers the first `baseKm`; after that `perKm` for every started km (0 = one flat charge)
   shop: { gstPercent: 0, gstInclusive: true, baseKm: 3, perKm: 0, storeLat: null, storeLng: null, baseCharge: 50, freeShippingAbove: 999, codCharge: 0, codEnabled: true, platformFee: 0, returnWindowDays: 7, riderPay: 30, riderMinWithdrawal: 100 },
-  business: { name: 'Astrology Samadhan', gstin: '', address: '', phone: '', email: '', invoicePrefix: 'AS' },
+  // a new user's first chat is free for this many minutes (the platform pays the astrologer); the AI answers this many questions free per day
+  freeChat: { enabled: true, minutes: 5, until: '' }, // until: last day of the offer (YYYY-MM-DD), blank = always
+  // Kundli tools: price 0 = free; if a price is set it is charged from the wallet, except until the `freeUntil` date
+  tools: { kundli: { enabled: true, price: 0, freeUntil: '' }, milan: { enabled: true, price: 0, freeUntil: '' } },
+  ai: { enabled: true, dailyFree: 5, freeMinutes: 10 }, // freeMinutes: how long the free AI chat stays open each day once the first question is asked (0 = no time limit)
+  business: { name: 'Astro Samadhan', gstin: '', address: '', phone: '', email: '', invoicePrefix: 'AS' },
   email: { enabled: true },
   // Automatic e-mails. Each one carries the bill / earning statement for that person; the admin writes the message above it.
   messages: {
-    sessionUser: { enabled: true, subject: 'Thank you for your consultation with {astrologer}', body: 'Namaste {name},\n\nThank you for consulting {astrologer} on Astrology Samadhan. We hope your session ({code}) was helpful.\n\nYour bill for {minutes} minutes ({amount}) is attached.\n\nWith blessings,\nTeam Astrology Samadhan', suggestions: ['Thank you for trusting us. We hope the guidance helps you. 🙏', 'We would love your feedback. Please rate your session in the app.', 'Need more guidance? Book your next session anytime from the app.', 'Your kundli report and remedies are available in the Reports section.'] },
-    sessionAstrologer: { enabled: true, subject: 'Session {code} completed: you earned {earning}', body: 'Namaste {name},\n\nYour {mode} session {code} with {customer} ({minutes} min) is complete.\n\nThe statement below shows your earning after the platform commission. It will be added to your next payout.\n\nThank you for your service.\nTeam Astrology Samadhan', suggestions: ['Thank you for giving your best to our users.', 'Keep your profile and timings updated to get more bookings.', 'Withdraw your earnings from the Earnings page whenever you wish.'] },
+    sessionUser: { enabled: true, subject: 'Thank you for your consultation with {astrologer}', body: 'Namaste {name},\n\nThank you for consulting {astrologer} on Astro Samadhan. We hope your session ({code}) was helpful.\n\nYour bill for {minutes} minutes ({amount}) is attached.\n\nWith blessings,\nTeam Astro Samadhan', suggestions: ['Thank you for trusting us. We hope the guidance helps you. 🙏', 'We would love your feedback. Please rate your session in the app.', 'Need more guidance? Book your next session anytime from the app.', 'Your kundli report and remedies are available in the Reports section.'] },
+    sessionAstrologer: { enabled: true, subject: 'Session {code} completed: you earned {earning}', body: 'Namaste {name},\n\nYour {mode} session {code} with {customer} ({minutes} min) is complete.\n\nThe statement below shows your earning after the platform commission. It will be added to your next payout.\n\nThank you for your service.\nTeam Astro Samadhan', suggestions: ['Thank you for giving your best to our users.', 'Keep your profile and timings updated to get more bookings.', 'Withdraw your earnings from the Earnings page whenever you wish.'] },
     orderPlacedUser: { enabled: true, subject: 'Your order {orderId} is confirmed', body: 'Namaste {name},\n\nThank you for shopping with us. Your order {orderId} of {total} is placed. The bill is attached.\n\nWe will update you as soon as it ships.', suggestions: ['You can track your order from My Orders in the app.', 'Need help? Reply to this e-mail and we will assist you.'] },
     orderPlacedVendor: { enabled: true, subject: 'New order {orderId}: please process it', body: 'Hello {name},\n\nYou have a new order {orderId} from {customer} worth {total}.\n\nPlease confirm and ship it soon. Your earning after commission is shown below.', suggestions: ['Please pack the product safely and add the AWB when shipping.', 'Quick shipping keeps your rating high.'] },
     orderDeliveredUser: { enabled: true, subject: 'Order {orderId} delivered', body: 'Namaste {name},\n\nYour order {orderId} has been delivered. We hope you love it! Your final bill is attached.\n\nPlease rate the product in the app.', suggestions: ['Your review helps other customers choose better.', 'Something not right? Raise a return from My Orders.'] },
@@ -33,6 +38,7 @@ const num = (v, fallback, min = 0, max = 1e7) => {
 };
 const bool = (v, fallback) => (typeof v === 'boolean' ? v : v === 'true' ? true : v === 'false' ? false : fallback);
 const text = (v, fallback = '', len = 2000) => (typeof v === 'string' ? v.slice(0, len) : fallback);
+const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
 const list = (v, fallback, len = 200) => (Array.isArray(v) ? v.map((x) => text(x, '', len).trim()).filter(Boolean).slice(0, 30) : fallback);
 
 /** Merges whatever was saved with the defaults and forces every value to the right type, so a bad save can never break pricing. */
@@ -67,7 +73,10 @@ export const normalizePricing = (raw = {}, legacyShipping = {}) => {
       riderPay: num(s.riderPay, d.shop.riderPay, 0, 10000), // what a delivery boy earns for one delivery
       riderMinWithdrawal: num(s.riderMinWithdrawal, d.shop.riderMinWithdrawal, 1, 100000),
     },
-    business: { name: text(b.name, d.business.name, 80) || d.business.name, gstin: text(b.gstin, '', 20).toUpperCase(), address: text(b.address, '', 300), phone: text(b.phone, '', 20), email: text(b.email, '', 80), invoicePrefix: text(b.invoicePrefix, 'AS', 8).toUpperCase() || 'AS' },
+    freeChat: { enabled: bool(raw.freeChat?.enabled, true), minutes: Math.floor(num(raw.freeChat?.minutes, 5, 1, 60)), until: day(raw.freeChat?.until) },
+    tools: Object.fromEntries(['kundli', 'milan'].map((k) => [k, { enabled: bool(raw.tools?.[k]?.enabled, true), price: num(raw.tools?.[k]?.price, 0, 0, 100000), freeUntil: day(raw.tools?.[k]?.freeUntil) }])),
+    ai: { enabled: bool(raw.ai?.enabled, true), dailyFree: Math.floor(num(raw.ai?.dailyFree, 5, 0, 200)), freeMinutes: Math.floor(num(raw.ai?.freeMinutes, 10, 0, 600)) },
+    business: { name: (b.name === 'Astrology Samadhan' ? '' : text(b.name, d.business.name, 80)) || d.business.name, gstin: text(b.gstin, '', 20).toUpperCase(), address: text(b.address, '', 300), phone: text(b.phone, '', 20), email: text(b.email, '', 80), invoicePrefix: text(b.invoicePrefix, 'AS', 8).toUpperCase() || 'AS' },
     email: { enabled: bool(raw.email?.enabled, true) },
     messages: Object.fromEntries(Object.keys(d.messages).map((k) => { const t = raw.messages?.[k] || {}; const df = d.messages[k]; return [k, { enabled: bool(t.enabled, df.enabled), subject: text(t.subject, df.subject, 150), body: text(t.body, df.body, 3000), suggestions: Array.isArray(t.suggestions) ? list(t.suggestions, [], 300) : df.suggestions }]; })),
   };
@@ -122,4 +131,11 @@ export const quoteConsultation = (pricing, astrologer, modeKey, minutes, discoun
   const q = withGst(rate * minutes, gstPercent, gstInclusive);
   const discountNet = round2(withGst(full * minutes, gstPercent, gstInclusive).net - q.net);
   return { rate, minutes, gstPercent, gstInclusive, discountNet, ...q };
+};
+
+export const istToday = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+/** What a Kundli tool costs right now: 0 while it is free (no price, or before its "free until" date). */
+export const toolPrice = (pricing, key) => {
+  const t = pricing.tools[key];
+  return t.price > 0 && !(t.freeUntil && istToday() <= t.freeUntil) ? t.price : 0;
 };

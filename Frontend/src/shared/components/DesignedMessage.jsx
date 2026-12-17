@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react'
+import { Star } from 'lucide-react'
 import { cn } from '@/shared/utils/cn'
 
 export const MESSAGE_THEMES = {
@@ -24,7 +24,7 @@ export default function DesignedMessage({ message, onAction, className }) {
       <div className="relative px-6 py-9">
         {message.emoji
           ? <p aria-hidden className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-white/25 text-4xl ring-2 ring-white/40">{message.emoji}</p>
-          : <Sparkles className={cn('mx-auto mb-2 h-6 w-6', t.accent)} />}
+          : <Star className={cn('mx-auto mb-2 h-6 w-6', t.accent)} />}
         <p className="break-words font-[Cormorant_Garamond] text-[28px] font-bold leading-tight">{message.title || 'Title'}</p>
         {t.poetry
           ? <div className="mt-4 border-y border-amber-200/40 py-4"><p className="whitespace-pre-line break-words font-[Cormorant_Garamond] text-xl font-semibold italic leading-relaxed">{message.body || 'Your message'}</p></div>

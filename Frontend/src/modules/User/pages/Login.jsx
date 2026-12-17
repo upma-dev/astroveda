@@ -46,7 +46,7 @@ export default function UserLogin() {
         <div className="absolute inset-0 bg-gradient-to-b from-brand-950/70 via-brand-950/30 to-brand-950/90" />
 
         <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden p-7 pt-10 text-white">
-          <motion.p initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="font-[Outfit] text-sm font-semibold uppercase tracking-[0.35em] text-cream/90">Astrology Samadhan</motion.p>
+          <motion.p initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="font-[Outfit] text-sm font-semibold uppercase tracking-[0.35em] text-cream/90">Astro Samadhan</motion.p>
           <AnimatePresence initial={false}>
           {!kb && <motion.div key="pitch" exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.2 }}>
             <motion.h2 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.6 }} className="font-[Outfit] text-3xl font-semibold leading-tight">

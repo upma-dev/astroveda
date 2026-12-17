@@ -34,7 +34,7 @@ export default function AdminNavbar({ onMenuClick }) {
           </button>
           <LogoEmblem size={32} className="hidden sm:block" />
           <div>
-            <p className="font-[Cormorant_Garamond] text-lg font-bold leading-tight text-indigo-950">Astrology Samadhan</p>
+            <p className="font-[Cormorant_Garamond] text-lg font-bold leading-tight text-indigo-950">Astro Samadhan</p>
             <p className="text-xs text-neutral-500">Master Admin · {section}</p>
           </div>
         </div>

@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Link, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Home, Sparkles, ShoppingBag, CalendarClock, User, ShoppingCart, Wallet, Loader2, Package, Users, Menu, Bell, Moon, Sun, X, FileText, Crown } from 'lucide-react'
+import { Home, MoonStar, ShoppingBag, CalendarClock, User, ShoppingCart, Wallet, Loader2, Package, Users, Menu, Bell, Moon, Sun, X, FileText, Crown } from 'lucide-react'
 import { LogoEmblem } from '@/shared/components/Logo'
 import { ThemeProvider, useTheme } from '@user/context/ThemeContext'
 import useAppConfig from '@/modules/auth/useAppConfig'
@@ -19,7 +19,7 @@ import AssistantChat from '@/shared/components/AssistantChat'
 const SECTIONS = {
   astrology: {
     label: 'Astrology',
-    icon: Sparkles,
+    icon: MoonStar,
     home: '/user/astrology',
     tabs: [
       { to: '/user/astrology', label: 'Home', icon: Home, end: true },
@@ -155,7 +155,7 @@ function Shell() {
           <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="flex items-center justify-between">
             <button onClick={() => setMenu(true)} className={iconBtn} aria-label="Open menu"><Menu className="h-6 w-6" /></button>
 
-            <Link to={section.home} className="flex flex-col items-center leading-none" aria-label="Astrology Samadhan home">
+            <Link to={section.home} className="flex flex-col items-center leading-none" aria-label="Astro Samadhan home">
               <span className="flex items-center gap-2">
                 <LogoEmblem size={38} className="!rounded-full" />
                 <span className="text-left font-[Cormorant_Garamond] text-[21px] font-bold leading-[0.95]">

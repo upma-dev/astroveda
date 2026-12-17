@@ -3,12 +3,13 @@ import AutoScrollRow from '@/shared/components/AutoScrollRow'
 import AstrologerSeller from '@/shared/components/AstrologerSeller'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ChevronRight, Phone, Star, BadgeCheck } from 'lucide-react'
+import { ChevronRight, Phone, Star, BadgeCheck, MoonStar, Gift, Heart, Scale, Orbit, Briefcase, Gem, TrendingUp, CalendarDays, Baby, Home as HomeIcon } from 'lucide-react'
 import useApi from '@/shared/hooks/useApi'
 import usePresence from '@/shared/hooks/usePresence'
 import { formatINR } from '@/shared/utils/format'
 import { cn } from '@/shared/utils/cn'
 import Posters from '@user/components/Posters'
+import KundliIcon from '@user/components/KundliIcon'
 import ServiceIcon from '@user/components/ServiceIcon'
 import { Section, SeeAll, Spinner, ErrorNote, Avatar, ZODIAC, StaggerList, Item } from '@user/components/common'
 
@@ -113,15 +114,97 @@ function ExpertRow({ a }) {
   )
 }
 
+
+/** AstroSage-style shortcuts: the four free tools first, then topics that open the matching astrologers. */
+const TOOLS = [
+  { label: 'Kundli AI', tool: 'kundli', to: '/user/astrology/kundli', icon: KundliIcon },
+  { label: 'Kundli Milan', tool: 'milan', to: '/user/astrology/kundli-milan', icon: Heart },
+  { label: 'Rashifal', badge: 'Free', to: '/user/astrology/rashifal', icon: Scale },
+  { label: 'Predictions', to: '/user/astrology/astrologers', icon: Orbit },
+]
+const TOPICS = [
+  { label: 'Career', match: /career|job/i, icon: Briefcase },
+  { label: 'Marriage', match: /marri|vivah|love/i, icon: Gem },
+  { label: 'Finance', match: /share|stock|financ|money|business/i, icon: TrendingUp },
+  { label: 'Today', to: '/user/astrology/rashifal', icon: CalendarDays },
+  { label: 'Children', match: /child|santaan|baby/i, icon: Baby },
+  { label: 'Vastu', match: /vastu/i, icon: HomeIcon },
+]
+
+function QuickActions({ categories, ai, tools }) {
+  const navigate = useNavigate()
+  const topicTo = (t) => {
+    if (t.to) return t.to
+    const c = categories.find((x) => t.match.test(x.name))
+    return `/user/astrology/astrologers${c ? `?category=${encodeURIComponent(c.name)}` : ''}`
+  }
+  return (
+    <div className="px-4 pt-3">
+      <div className="grid grid-cols-4 gap-2">
+        {TOOLS.map(({ label, badge: fixed, tool, to, icon: Icon }) => {
+          const t = tool ? tools?.[tool] : null
+          const badge = fixed || (t ? (t.charge > 0 ? `₹${t.charge}` : 'Free') : '')
+          return (
+          <motion.button key={label} whileTap={{ scale: 0.94 }} onClick={() => navigate(to)} className="relative flex flex-col items-center gap-1.5 rounded-2xl bg-white px-1 pb-2 pt-3 shadow-[0_6px_18px_-12px_rgba(120,80,20,.5)] ring-1 ring-amber-200/80">
+            {badge && <span className="absolute -top-1.5 right-1 rounded-full bg-emerald-500 px-1.5 py-px text-[8px] font-bold uppercase text-white shadow">{badge}</span>}
+            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-amber-100 to-amber-200 text-amber-700"><Icon className="h-6 w-6" /></span>
+            <span className="text-[11px] font-semibold leading-tight text-indigo-950">{label}</span>
+          </motion.button>
+          )
+        })}
+      </div>
+      {ai?.enabled && (
+        <motion.button whileTap={{ scale: 0.98 }} onClick={() => navigate('/user/astrology/ai')} className="mt-3 flex w-full items-center gap-3 rounded-2xl bg-gradient-to-r from-indigo-950 to-indigo-800 p-3 text-left shadow-lg ring-1 ring-amber-300/60">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-300 text-indigo-950"><MoonStar className="h-5 w-5" /></span>
+          <span className="min-w-0 flex-1"><b className="block text-[14px] text-white">Ask the AI Astrologer</b><span className="text-[11.5px] text-indigo-200">Answers from your own birth chart · {ai.dailyFree} free questions a day</span></span>
+          <ChevronRight className="h-5 w-5 text-amber-300" />
+        </motion.button>
+      )}
+      <div className="no-scrollbar -mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-1">
+        {TOPICS.map((t) => (
+          <motion.button key={t.label} whileTap={{ scale: 0.94 }} onClick={() => navigate(topicTo(t))} className="flex w-16 shrink-0 flex-col items-center gap-1">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-amber-50 text-amber-600 ring-1 ring-amber-200"><t.icon className="h-6 w-6" /></span>
+            <span className="text-[11px] font-medium text-slate-700">{t.label}</span>
+          </motion.button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Call and chat: astrologers with an online dot, one tap to their profile. */
+function CallChatRow({ astrologers }) {
+  const list = [...astrologers].sort((a, b) => Number(b.isOnline) - Number(a.isOnline)).slice(0, 8)
+  if (!list.length) return null
+  return (
+    <Section title="Call & Chat" action={<SeeAll to="/user/astrology/astrologers">View all</SeeAll>}>
+      <div className="no-scrollbar -mx-4 flex gap-3.5 overflow-x-auto px-4 pb-1">
+        {list.map((a) => (
+          <Link key={a._id} to={`/user/astrology/astrologers/${a._id}`} className="flex w-[74px] shrink-0 flex-col items-center gap-1 text-center">
+            <span className="relative">
+              <Avatar src={a.imageUrl} name={a.name} size={64} className="!rounded-full ring-2 ring-amber-300/70" />
+              {a.isOnline && <span className="absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-500" />}
+            </span>
+            <span className="w-full truncate text-[11.5px] font-semibold text-slate-800">{a.name}</span>
+            <span className={cn('text-[10px] font-medium', a.isOnline ? 'text-emerald-600' : 'text-slate-400')}>{a.isOnline ? 'Online' : 'Offline'}</span>
+          </Link>
+        ))}
+      </div>
+    </Section>
+  )
+}
+
 export default function Home() {
   const navigate = useNavigate()
   const { data, loading, error, reload, setData } = useApi('/user/home')
+  const toolsApi = useApi('/user/tools')
   usePresence((id, isOnline) => setData((d) => (d ? { ...d, topAstrologers: (d.topAstrologers || []).map((a) => (a._id === id ? { ...a, isOnline } : a)) } : d)))
   const [showHoro, setShowHoro] = useState(false)
 
   if (loading) return <Spinner />
   if (error) return <ErrorNote message={error} onRetry={reload} />
-  const { services = [], banners = [], topAstrologers = [], myHoroscope = null, needsDob = false, featuredProducts = [], homeConfig: cfg = {} } = data
+  const { services = [], banners = [], topAstrologers = [], myHoroscope = null, needsDob = false, featuredProducts = [], homeConfig: cfg = {}, freeChat = null, ai = null } = data
+  const { data: tools } = toolsApi
 
   const readDaily = () => {
     if (cfg.dailyLink) return /^https?:/.test(cfg.dailyLink) ? window.open(cfg.dailyLink, '_blank', 'noopener') : navigate(cfg.dailyLink)
@@ -130,6 +213,11 @@ export default function Home() {
 
   return (
     <div className="pb-6 pt-1">
+      {freeChat?.available && (
+        <Link to="/user/astrology/astrologers" className="mx-4 mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-[12.5px] font-semibold text-emerald-800 ring-1 ring-emerald-200"><Gift className="h-4 w-4 shrink-0" />Your first chat is FREE ({freeChat.minutes} min). Start with any astrologer<ChevronRight className="ml-auto h-4 w-4" /></Link>
+      )}
+      <QuickActions categories={data.categories || []} ai={ai} tools={tools} />
+
       {/* Hero slider: managed in Admin > Banners */}
       <Posters banners={banners.filter((b) => ['astrology', 'home'].includes(b.placement))} />
 
@@ -158,6 +246,8 @@ export default function Home() {
           </AnimatePresence>
         </div>
       )}
+
+      <CallChatRow astrologers={topAstrologers} />
 
       {/* Experts: the admin approves astrologers and sets their photo, rating, services and online status */}
       {cfg.showExperts !== false && (

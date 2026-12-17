@@ -38,13 +38,15 @@ export default function AstrologerDetail() {
   const rate = a?.rates?.[mode]?.perMinute ?? a?.consultationCharge ?? 0
   const minMinutes = a?.rates?.[mode]?.minMinutes ?? 5
   const durations = [5, 10, 15, 20, 30, 45, 60].filter((m) => m >= minMinutes)
-  const dur = durations.find((m) => m >= duration) ?? durations[durations.length - 1] ?? duration // never below the admin's minimum
+  const free = mode === 'chat' && Boolean(a?.freeChat?.available) // a new user's first chat: free, for a time the admin sets
+  const dur = free ? a.freeChat.minutes : durations.find((m) => m >= duration) ?? durations[durations.length - 1] ?? duration // never below the admin's minimum
   const { price, gst } = useMemo(() => {
+    if (free) return { price: 0, gst: 0 }
     const base = rate * dur
     const pct = a?.gstPercent || 0
     if (!pct) return { price: base, gst: 0 }
     return a.gstInclusive ? { price: base, gst: Math.round((base * pct) / (100 + pct) * 100) / 100 } : { price: Math.round(base * (1 + pct / 100) * 100) / 100, gst: Math.round(base * pct) / 100 }
-  }, [a, rate, dur])
+  }, [a, rate, dur, free])
   const balance = wallet.data?.balance ?? 0
 
   if (loading) return <Spinner />
@@ -107,19 +109,25 @@ export default function AstrologerDetail() {
             <button type="button" onClick={() => setChoice(false)} className={cn('rounded-xl border py-2.5 text-sm font-medium', !asap ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600')}>Schedule later</button>
           </div>
           {!asap && <input id="when" aria-label="Date and time" type="datetime-local" className={`${inputClass} mt-2`} min={localInput(new Date())} value={when} onChange={(e) => setWhen(e.target.value)} />}
-          <label htmlFor="dur" className="mb-1.5 mt-3 block text-sm font-semibold text-slate-700">Duration</label>
-          <select id="dur" className={inputClass} value={dur} onChange={(e) => setDuration(Number(e.target.value))}>
-            {durations.map((m) => <option key={m} value={m}>{m} minutes</option>)}
-          </select>
+          {free ? (
+            <p className="mt-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">Your first chat is FREE · {dur} minutes</p>
+          ) : (
+            <>
+              <label htmlFor="dur" className="mb-1.5 mt-3 block text-sm font-semibold text-slate-700">Duration</label>
+              <select id="dur" className={inputClass} value={dur} onChange={(e) => setDuration(Number(e.target.value))}>
+                {durations.map((m) => <option key={m} value={m}>{m} minutes</option>)}
+              </select>
+            </>
+          )}
 
           <div className="mt-4 flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-sm">
-            <span className="text-slate-600">{formatINR(rate)} × {dur} min{gst > 0 && <span className="block text-[11px] text-slate-500">incl. GST {formatINR(gst)} ({a.gstPercent}%){!a.gstInclusive && ' added on top'}</span>}</span>
-            <b className="text-lg text-indigo-800">{formatINR(price)}</b>
+            <span className="text-slate-600">{free ? `${dur} min free chat` : `${formatINR(rate)} × ${dur} min`}{gst > 0 && <span className="block text-[11px] text-slate-500">incl. GST {formatINR(gst)} ({a.gstPercent}%){!a.gstInclusive && ' added on top'}</span>}</span>
+            <b className="text-lg text-indigo-800">{free ? 'FREE' : formatINR(price)}</b>
           </div>
           <p className={cn('mt-2 text-xs', balance >= price ? 'text-slate-500' : 'text-rose-600')}>
             Wallet balance {formatINR(balance)}{balance < price && <> · <Link to="/user/wallet" className="font-semibold underline">Add money</Link></>}
           </p>
-          <Button variant="gold" className="mt-4 w-full" loading={busy} disabled={(!asap && !when) || balance < price} onClick={book}>Pay from wallet &amp; book</Button>
+          <Button variant="gold" className="mt-4 w-full" loading={busy} disabled={(!asap && !when) || balance < price} onClick={book}>{free ? 'Start free chat' : 'Pay from wallet & book'}</Button>
         </div>
 
         {a.reviews?.length > 0 && (

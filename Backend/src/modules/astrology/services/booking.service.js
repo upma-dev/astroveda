@@ -3,7 +3,7 @@ import { Astrologer } from '../admin/models/astrologer.model.js';
 import { Customer } from '../admin/models/customer.model.js';
 import { ApiError } from '../../../utils/ApiError.js';
 import { creditWallet, debitWallet, logTransaction } from '../../../core/services/wallet.service.js';
-import { getPricing, quoteConsultation } from '../../../core/pricing/pricing.service.js';
+import { getPricing, quoteConsultation, istToday } from '../../../core/pricing/pricing.service.js';
 import { sendMail } from '../../../core/mail/mail.service.js';
 import { consultationBill, money } from '../../../core/mail/templates.js';
 import { finishSession } from './session.service.js';
@@ -17,20 +17,42 @@ export const MODES = ['chat', 'audio', 'video'];
 export const INSTANT_WINDOW_MS = 10 * 60 * 1000;
 export const isInstant = (booking) => new Date(booking.scheduledAt).getTime() - Date.now() <= INSTANT_WINDOW_MS;
 
+/** A new user's first chat is free: nothing paid or booked before, and the admin has the offer switched on. */
+export const freeChatOffer = async (customerId) => {
+  const { freeChat } = await getPricing();
+  const over = freeChat.until && istToday() > freeChat.until;
+  if (!freeChat.enabled || over) return { available: false, minutes: freeChat.minutes, until: freeChat.until };
+  const c = await Customer.findById(customerId).select('freeChatUsed').lean();
+  if (!c || c.freeChatUsed) return { available: false, minutes: freeChat.minutes, until: freeChat.until };
+  const before = await Booking.countDocuments({ customer: customerId, status: { $ne: 'cancelled' } });
+  return { available: before === 0, minutes: freeChat.minutes, until: freeChat.until };
+};
+
 export const createBooking = async ({ customerId, astrologerId, mode, scheduledAt, durationMinutes }) => {
   if (!MODES.includes(mode)) throw new ApiError(400, 'mode must be chat, audio or video');
   const pricing = await getPricing();
   if (!pricing.consultation[mode].enabled) throw new ApiError(400, `${mode[0].toUpperCase()}${mode.slice(1)} consultation is not available right now`);
   const when = new Date(scheduledAt);
   if (Number.isNaN(when.getTime()) || when.getTime() < Date.now() - 60_000) throw new ApiError(400, 'Choose a time slot in the future');
-  const minutes = Math.floor(Number(durationMinutes));
+  // first chat free: the time is fixed by the admin, the user pays nothing, the platform pays the astrologer's share
+  let free = false;
+  if (mode === 'chat' && (await freeChatOffer(customerId)).available) {
+    const taken = await Customer.findOneAndUpdate({ _id: customerId, freeChatUsed: { $ne: true } }, { $set: { freeChatUsed: true } });
+    free = Boolean(taken); // atomic: two taps at once cannot both get it
+  }
+  const minutes = free ? pricing.freeChat.minutes : Math.floor(Number(durationMinutes));
   const min = Math.max(1, pricing.consultation[mode].minMinutes);
-  if (!(minutes >= min && minutes <= 120)) throw new ApiError(400, `Duration must be between ${min} and 120 minutes`);
+  if (!free && !(minutes >= min && minutes <= 120)) throw new ApiError(400, `Duration must be between ${min} and 120 minutes`);
 
+  const giveBack = () => (free ? Customer.updateOne({ _id: customerId }, { $set: { freeChatUsed: false } }) : null);
   const astrologer = await Astrologer.findOne({ _id: astrologerId, status: 'approved', accountType: { $ne: 'vendor' } });
-  if (!astrologer) throw new ApiError(404, 'Astrologer not available');
+  if (!astrologer) { await giveBack(); throw new ApiError(404, 'Astrologer not available'); }
   const perks = await perksFor('user', customerId);
-  const quote = quoteConsultation(pricing, astrologer, mode, minutes, perks.consultation_discount);
+  let quote = quoteConsultation(pricing, astrologer, mode, minutes, perks.consultation_discount);
+  if (free) {
+    const full = quoteConsultation(pricing, astrologer, mode, minutes, 0);
+    quote = { ...quote, total: 0, net: 0, gst: 0, discountNet: full.net }; // the astrologer still earns on the full price
+  }
   const amount = quote.total;
 
   const customer = await Customer.findById(customerId);
@@ -38,7 +60,7 @@ export const createBooking = async ({ customerId, astrologerId, mode, scheduledA
   try {
     const booking = await Booking.create({
       customer: customerId, astrologer: astrologerId, mode, scheduledAt: when, durationMinutes: minutes, amount, paid: true,
-      ratePerMin: quote.rate, baseAmount: quote.net, gst: quote.gst, gstPercent: quote.gstPercent, gstInclusive: quote.gstInclusive, discountNet: quote.discountNet,
+      freeChat: free, ratePerMin: quote.rate, baseAmount: quote.net, gst: quote.gst, gstPercent: quote.gstPercent, gstInclusive: quote.gstInclusive, discountNet: quote.discountNet,
     });
     await Customer.updateOne({ _id: customerId }, { $inc: { bookingsCount: 1 } });
     if (isInstant(booking)) {
@@ -53,6 +75,7 @@ export const createBooking = async ({ customerId, astrologerId, mode, scheduledA
     return booking;
   } catch (e) {
     if (amount > 0) await creditWallet(customerId, amount); // never keep money for a failed booking
+    await giveBack();
     throw e;
   }
 };
@@ -61,6 +84,7 @@ export const createBooking = async ({ customerId, astrologerId, mode, scheduledA
 export const cancelBooking = async (bookingId, filter, fromStatuses = ['pending', 'accepted'], reason = '') => {
   const booking = await Booking.findOneAndUpdate({ _id: bookingId, ...filter, status: { $in: fromStatuses } }, { $set: { status: 'cancelled', cancelReason: String(reason || '').slice(0, 200) } }, { new: true }).populate('customer', 'name').populate('astrologer', 'name');
   if (!booking) throw new ApiError(409, 'Booking not found or cannot be cancelled now');
+  if (booking.freeChat) await Customer.updateOne({ _id: booking.customer._id }, { $set: { freeChatUsed: false } }); // a cancelled or declined free chat can be tried again
   if (booking.paid && booking.amount > 0) {
     await creditWallet(booking.customer._id, booking.amount);
     await logTransaction({ module: 'astrology', customer: booking.customer._id, customerName: booking.customer.name, type: 'refund', method: 'wallet', amount: booking.amount, status: 'refunded', reference: booking.bookingId });

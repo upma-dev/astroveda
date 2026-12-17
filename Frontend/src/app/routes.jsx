@@ -70,6 +70,10 @@ const userPages = import.meta.glob('../modules/User/pages/**/*.jsx')
 const U = (path) => lazy(userPages[`../modules/User/pages/${path}.jsx`])
 const UHome = U('astrology/Home')
 const UAstrologers = U('astrology/Astrologers')
+const UAiConsult = U('astrology/AiConsult')
+const UKundli = U('astrology/Kundli')
+const UKundliMilan = U('astrology/KundliMilan')
+const URashifal = U('astrology/Rashifal')
 const UAstrologer = U('astrology/AstrologerDetail')
 const USessions = U('astrology/Sessions')
 const UShop = U('shop/ShopHome')
@@ -215,6 +219,10 @@ export default function AppRoutes() {
             <Route index element={<UHome />} />
             <Route path="astrologers" element={<UAstrologers />} />
             <Route path="astrologers/:id" element={<UAstrologer />} />
+            <Route path="ai" element={<UAiConsult />} />
+            <Route path="kundli" element={<UKundli />} />
+            <Route path="kundli-milan" element={<UKundliMilan />} />
+            <Route path="rashifal" element={<URashifal />} />
             <Route path="sessions" element={<USessions />} />
           </Route>
           <Route path="shop">

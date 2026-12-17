@@ -27,7 +27,7 @@ export default function Settings() {
             <SettingsForm
               settingKey="astrology.app"
               fields={[
-                { name: 'appName', label: 'App name', defaultValue: 'Astrology Samadhan' },
+                { name: 'appName', label: 'App name', defaultValue: 'Astro Samadhan' },
                 { name: 'supportEmail', label: 'Support email', type: 'email' },
                 { name: 'supportPhone', label: 'Support phone' },
                 { name: 'minAppVersion', label: 'Minimum app version', placeholder: '1.0.0' },

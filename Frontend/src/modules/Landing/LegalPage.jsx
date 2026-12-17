@@ -19,7 +19,7 @@ export default function LegalPage({ slug: fixed }) {
   useEffect(() => {
     let alive = true
     setPage(null); setError('')
-    publicAPI.legalPage(slug).then((p) => { if (alive) { setPage(p); document.title = `${p.title} · Astrology Samadhan` } }).catch(() => alive && setError('This page could not be found.'))
+    publicAPI.legalPage(slug).then((p) => { if (alive) { setPage(p); document.title = `${p.title} · Astro Samadhan` } }).catch(() => alive && setError('This page could not be found.'))
     publicAPI.landing().then((d) => alive && setFooter(d.content?.footer || {})).catch(() => {})
     window.scrollTo(0, 0)
     return () => { alive = false }

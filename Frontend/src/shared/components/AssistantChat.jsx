@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Send, X, Bot, RotateCcw } from 'lucide-react'
+import { Send, X, MoonStar, RotateCcw } from 'lucide-react'
 import { cn } from '@/shared/utils/cn'
 
 const NAME = 'Samadhan AI'
@@ -11,7 +11,7 @@ const STARTERS = {
   astrology: ['How do I book a consultation?', 'Which astrologer is online now?', 'How do I add money to my wallet?', 'What if the astrologer rejects my booking?'],
   shop: ['What products do you have?', 'How do I track my order?', 'How do I return an item?', 'What does Verified Astrologer mean?'],
   partner: ['How do I get my profile approved?', 'How do I sell products?', 'How do subscriptions work?', 'How do I withdraw my earnings?'],
-  landing: ['What is Astrology Samadhan?', 'How do I talk to an astrologer?', 'I am an astrologer. How do I join?', 'Do you sell gemstones and rudraksha?'],
+  landing: ['What is Astro Samadhan?', 'How do I talk to an astrologer?', 'I am an astrologer. How do I join?', 'Do you sell gemstones and rudraksha?'],
 }
 
 /** **bold** only; everything else stays plain text. */
@@ -88,7 +88,7 @@ export default function AssistantChat({ section = 'landing', contained = false, 
               <span className="hidden rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-indigo-950 shadow-lg ring-1 ring-amber-300/70 min-[380px]:block">Ask {NAME}</span>
               <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-indigo-950 via-indigo-800 to-indigo-700 text-amber-300 shadow-[0_10px_28px_-6px_rgba(30,27,75,.8)] ring-2 ring-amber-300">
                 <span className="absolute inset-0 animate-ping rounded-full bg-amber-300/30" />
-                <Bot className="relative h-6 w-6" />
+                <MoonStar className="relative h-6 w-6" />
               </span>
             </motion.span>
           </motion.button>
@@ -99,7 +99,7 @@ export default function AssistantChat({ section = 'landing', contained = false, 
         {open && (
           <motion.section key="panel" role="dialog" aria-label={NAME} initial={{ opacity: 0, y: 30, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 30, scale: 0.96 }} transition={{ type: 'spring', stiffness: 320, damping: 28 }} className={cn(panel, 'z-[60] flex flex-col overflow-hidden rounded-3xl bg-white shadow-2xl shadow-black/40 ring-1 ring-amber-300/60')}>
             <header className="flex items-center gap-3 bg-gradient-to-r from-indigo-950 to-indigo-800 px-4 py-3 text-white">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-400 text-indigo-950"><Bot className="h-5 w-5" /></span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-400 text-indigo-950"><MoonStar className="h-5 w-5" /></span>
               <div className="min-w-0 flex-1 leading-tight">
                 <p className="font-[Outfit] text-[15px] font-semibold">{NAME}</p>
                 <p className="flex items-center gap-1.5 text-[11px] text-amber-200"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />Online · replies instantly</p>
@@ -110,13 +110,13 @@ export default function AssistantChat({ section = 'landing', contained = false, 
 
             <div ref={scroller} className="flex-1 space-y-3 overflow-y-auto bg-gradient-to-b from-[#f4f7fd] to-[#fdf8ee] px-3.5 py-4">
               <div className="flex gap-2">
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-950 text-amber-300"><Bot className="h-3.5 w-3.5" /></span>
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-950 text-amber-300"><MoonStar className="h-3.5 w-3.5" /></span>
                 <p className="max-w-[85%] rounded-2xl rounded-tl-sm bg-white px-3.5 py-2.5 text-[13.5px] leading-relaxed text-slate-800 shadow-sm">Namaste! 🙏 I am {NAME}. Ask me about consultations, astrologers, the store, orders or your account. You can write in English or Hindi.</p>
               </div>
 
               {msgs.map((m, i) => (
                 <div key={i} className={cn('flex gap-2', m.role === 'user' && 'justify-end')}>
-                  {m.role === 'assistant' && <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-950 text-amber-300"><Bot className="h-3.5 w-3.5" /></span>}
+                  {m.role === 'assistant' && <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-950 text-amber-300"><MoonStar className="h-3.5 w-3.5" /></span>}
                   <p className={cn('max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed shadow-sm', m.role === 'user' ? 'rounded-tr-sm bg-gradient-to-br from-amber-300 to-amber-400 text-indigo-950' : cn('rounded-tl-sm bg-white text-slate-800', m.failed && 'text-rose-700'))}>
                     {m.content ? <Rich text={m.content} /> : null}
                     {m.pending && !m.content && <span className="flex gap-1 py-1">{[0, 1, 2].map((d) => <motion.span key={d} animate={{ opacity: [0.3, 1, 0.3], y: [0, -3, 0] }} transition={{ duration: 0.9, repeat: Infinity, delay: d * 0.15 }} className="h-1.5 w-1.5 rounded-full bg-slate-400" />)}</span>}

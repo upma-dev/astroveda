@@ -3,7 +3,7 @@ export function LogoEmblem({ size = 40, className = '' }) {
   return (
     <div
       role="img"
-      aria-label="Astrology Samadhan"
+      aria-label="Astro Samadhan"
       className={`shrink-0 rounded-xl ring-1 ring-amber-400/40 shadow-lg shadow-black/30 ${className}`}
       style={{ width: size, height: size, backgroundImage: 'url(/logo.png)', backgroundSize: '235%', backgroundPosition: '50% 12%', backgroundColor: '#0b0924' }}
     />

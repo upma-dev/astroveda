@@ -34,7 +34,7 @@ const startServer = async () => {
   server.listen(config.port, () => {
     startSessionSweeper();
     startDailyMessages();
-    console.log(`Astrology Samadhan API running on port ${config.port} (${config.nodeEnv})`);
+    console.log(`Astro Samadhan API running on port ${config.port} (${config.nodeEnv})`);
   });
 };
 

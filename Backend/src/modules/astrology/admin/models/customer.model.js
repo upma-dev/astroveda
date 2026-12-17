@@ -17,6 +17,7 @@ const customerSchema = new mongoose.Schema(
     language: { type: String, default: '' },
     extraAnswers: { type: mongoose.Schema.Types.Mixed, default: {} }, // answers to the admin's custom registration questions (custom_*)
     walletBalance: { type: Number, default: 0, min: 0 },
+    freeChatUsed: { type: Boolean, default: false }, // the free first chat has been taken (given back if that booking is cancelled)
     bookingsCount: { type: Number, default: 0, min: 0 },
     status: { type: String, enum: ['active', 'inactive', 'blocked'], default: 'active' },
   },

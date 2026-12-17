@@ -61,7 +61,7 @@ const SIDE_HINT = {
   landing: 'The person is on the public website and may not have an account yet.',
 };
 
-const buildSystem = (facts, section) => `You are ${NAME}, the friendly assistant of the "Astrology Samadhan" app. Answer questions about the app, astrology consultations and the spiritual store.
+const buildSystem = (facts, section) => `You are ${NAME}, the friendly assistant of the "Astro Samadhan" app. Answer questions about the app, astrology consultations and the spiritual store.
 
 How the app works
 - Users sign in with a mobile OTP at /user. The app has two sides, switched at the top: Astrologer (consultations) and E-commerce (store).
@@ -156,28 +156,24 @@ const providers = () => [
   config.anthropicApiKey && claude(),
 ].filter(Boolean);
 
-/** Streams the answer as server-sent events: {t: "text piece"} ... then {done:true}. */
-export const ask = asyncHandler(async (req, res) => {
+/** Streams the answer as server-sent events: {t: "text piece"} ... then {done:true}. Returns the answer text (or false when nothing was sent). */
+export const streamAnswer = async (res, { system, messages }) => {
   const chain = providers();
-  if (!chain.length) throw new ApiError(503, `${NAME} is not switched on yet. Please try again later.`);
-  const messages = cleanHistory(req.body?.messages);
-  const section = ['astrology', 'shop', 'partner', 'landing'].includes(req.body?.section) ? req.body.section : 'landing';
-  const system = buildSystem(await storeFacts(), section);
-
   res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
   const ctrl = new AbortController();
   res.on('close', () => ctrl.abort());
   let sent = false;
-  const send = (t) => { sent = true; res.write(`data: ${JSON.stringify({ t })}\n\n`); };
+  let text = '';
+  const send = (t) => { sent = true; text += t; res.write(`data: ${JSON.stringify({ t })}\n\n`); };
 
   let lastError = null;
   for (const p of chain) {
     try {
       await p.run({ system, messages, send, signal: ctrl.signal });
-      if (sent) { res.write(`data: ${JSON.stringify({ done: true })}\n\n`); return res.end(); }
+      if (sent) { res.write(`data: ${JSON.stringify({ done: true })}\n\n`); res.end(); return text || true; }
       lastError = new Error(`${p.label} returned nothing`); // empty answer: let the next AI try
     } catch (e) {
-      if (ctrl.signal.aborted) return res.end();
+      if (ctrl.signal.aborted) { res.end(); return sent ? text || true : false; }
       lastError = e;
       console.error(`assistant: ${p.label} failed:`, e?.status, e?.message);
       if (sent) break; // it already started answering; do not mix two answers
@@ -187,4 +183,15 @@ export const ask = asyncHandler(async (req, res) => {
   const error = status === 401 || status === 403 ? `${NAME} is not set up correctly yet.` : status === 429 ? `${NAME} is busy right now. Please try again in a minute.` : `${NAME} could not answer just now. Please try again.`;
   res.write(`data: ${JSON.stringify({ error })}\n\n`);
   res.end();
+  return sent ? text || true : false;
+};
+
+export const aiReady = () => providers().length > 0;
+export { cleanHistory };
+
+export const ask = asyncHandler(async (req, res) => {
+  if (!providers().length) throw new ApiError(503, `${NAME} is not switched on yet. Please try again later.`);
+  const messages = cleanHistory(req.body?.messages);
+  const section = ['astrology', 'shop', 'partner', 'landing'].includes(req.body?.section) ? req.body.section : 'landing';
+  await streamAnswer(res, { system: buildSystem(await storeFacts(), section), messages });
 });

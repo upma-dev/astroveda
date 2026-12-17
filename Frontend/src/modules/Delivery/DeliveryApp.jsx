@@ -116,7 +116,7 @@
 //         <img src={look.photo} alt="" className="h-full w-full scale-110 object-cover" />
 //         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/55" />
 //         <div className="absolute inset-x-5 top-5 flex items-center justify-between text-white">
-//           <span className="flex items-center gap-2.5"><LogoEmblem size={38} className="!rounded-full" /><span className="text-sm font-semibold">Astrology Samadhan</span></span>
+//           <span className="flex items-center gap-2.5"><LogoEmblem size={38} className="!rounded-full" /><span className="text-sm font-semibold">Astro Samadhan</span></span>
 //           <span className="rounded-md bg-amber-400 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-indigo-950">{look.badge}</span>
 //         </div>
 //         <h1 className="absolute inset-x-6 bottom-10 font-[Outfit] text-[28px] font-bold leading-[1.15] text-white">{look.headingTop}<span className="block text-amber-300">{look.headingGold}</span></h1>

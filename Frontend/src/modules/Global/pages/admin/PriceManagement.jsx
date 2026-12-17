@@ -102,6 +102,29 @@ function Session({ cfg, set }) {
           <input className={inputClass} value={s.extendOptions.join(', ')} onChange={(e) => upd({ extendOptions: e.target.value.split(',').map((x) => Number(x.trim())).filter((x) => x > 0) })} />
         </L>
       </Card>
+      <Card title="Free offers for new users">
+        <p className="mb-4 text-sm text-slate-600">A new user's first chat is free. The user pays nothing and the astrologer is still paid their usual share from the platform.</p>
+        <label className="flex items-center gap-3 text-sm font-medium text-slate-700"><Switch checked={cfg.freeChat.enabled} onChange={(v) => set((c) => ({ ...c, freeChat: { ...c.freeChat, enabled: v } }))} />First chat free</label>
+        <L className="mt-3" label="Free chat length (minutes)"><Num value={cfg.freeChat.minutes} min="1" onChange={(v) => set((c) => ({ ...c, freeChat: { ...c.freeChat, minutes: v } }))} /></L>
+        <L className="mt-3" label="Offer valid until (date)" hint="After this date new users pay normally. Leave empty for no end date."><input type="date" className={inputClass} value={cfg.freeChat.until || ''} onChange={(e) => set((c) => ({ ...c, freeChat: { ...c.freeChat, until: e.target.value } }))} /></L>
+        <hr className="my-4 border-slate-100" />
+        <label className="flex items-center gap-3 text-sm font-medium text-slate-700"><Switch checked={cfg.ai.enabled} onChange={(v) => set((c) => ({ ...c, ai: { ...c.ai, enabled: v } }))} />AI consultation on</label>
+        <L className="mt-3" label="Free AI chat time per day (minutes)" hint="A timer starts at the user's first question; the AI chat locks when it ends. 0 = no time limit"><Num value={cfg.ai.freeMinutes} min="0" onChange={(v) => set((c) => ({ ...c, ai: { ...c.ai, freeMinutes: v } }))} /></L>
+        <L className="mt-3" label="Free AI questions per user per day" hint="0 turns the free questions off"><Num value={cfg.ai.dailyFree} min="0" onChange={(v) => set((c) => ({ ...c, ai: { ...c.ai, dailyFree: v } }))} /></L>
+      </Card>
+      <Card title="Kundli tools: price and free period">
+        <p className="mb-4 text-sm text-slate-600">Set a price of 0 to keep a tool free. With a price, users pay from their wallet, except until the "free until" date.</p>
+        {[['kundli', 'Kundli AI'], ['milan', 'Kundli Milan']].map(([k, name]) => (
+          <div key={k} className="mb-4 rounded-xl border border-slate-200 p-3">
+            <label className="flex items-center gap-3 text-sm font-semibold text-slate-800"><Switch checked={cfg.tools[k].enabled} onChange={(v) => set((c) => ({ ...c, tools: { ...c.tools, [k]: { ...c.tools[k], enabled: v } } }))} />{name} on</label>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <L label="Price per use (₹)"><Num value={cfg.tools[k].price} min="0" onChange={(v) => set((c) => ({ ...c, tools: { ...c.tools, [k]: { ...c.tools[k], price: v } } }))} /></L>
+              <L label="Free until (date)"><input type="date" className={inputClass} value={cfg.tools[k].freeUntil || ''} onChange={(e) => set((c) => ({ ...c, tools: { ...c.tools, [k]: { ...c.tools[k], freeUntil: e.target.value } } }))} /></L>
+            </div>
+          </div>
+        ))}
+        <p className="text-xs text-slate-500">Rashifal stays free for everyone.</p>
+      </Card>
       <Card title="Reasons shown when the user ends or cancels">
         <p className="mb-3 text-sm text-slate-600">Every answer reaches you as a notification and is saved with the booking.</p>
         <ListEditor items={s.endReasons} onChange={(v) => upd({ endReasons: v })} placeholder="Add a reason…" />

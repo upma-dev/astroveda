@@ -14,7 +14,7 @@ import { Transaction } from '../../astrology/admin/models/finance.model.js';
 import { Banner } from '../../astrology/admin/models/marketing.model.js';
 import { ProductCategory, Product } from '../../ecommerce/admin/models/catalog.model.js';
 import { Order } from '../../ecommerce/admin/models/order.model.js';
-import { createBooking, cancelBooking, reviewBooking } from '../../astrology/services/booking.service.js';
+import { createBooking, cancelBooking, reviewBooking, freeChatOffer } from '../../astrology/services/booking.service.js';
 import { extendSession, finishSession } from '../../astrology/services/session.service.js';
 import { getPricing, ratePerMinute, discountedRate } from '../../../core/pricing/pricing.service.js';
 import mongoose from 'mongoose';
@@ -77,6 +77,7 @@ const publicHomeConfig = (v = {}) => {
 export const home = asyncHandler(async (req, res) => {
   const me = await Customer.findById(req.user.sub).select('dob birthTime').lean();
   const sign = moonSign(me?.dob, me?.birthTime);
+  const [freeChat, { ai }] = await Promise.all([freeChatOffer(req.user.sub), getPricing()]);
   const [services, banners, categories, topAstrologers, shopCategories, myHoroscopes, featuredProducts, reports, homeSetting] = await Promise.all([
     AstroService.find({ active: true, type: 'Consultation' }).select('name tagline imageUrl icon category price').sort({ sortOrder: 1, name: 1 }).limit(12).lean(),
     Banner.find({ active: true }).sort({ sortOrder: 1 }).limit(10).lean(),
@@ -91,7 +92,7 @@ export const home = asyncHandler(async (req, res) => {
   ]);
   const pick = (period) => myHoroscopes.find((h) => h.period === period)?.content || '';
   const myHoroscope = sign ? { sign, daily: pick('daily'), weekly: pick('weekly'), monthly: pick('monthly') } : null;
-  sendResponse(res, 200, 'OK', { services, banners, categories, topAstrologers, shopCategories, myHoroscope, needsDob: !sign, featuredProducts: featuredProducts.map(publicSeller), reports, homeConfig: publicHomeConfig(homeSetting?.value) });
+  sendResponse(res, 200, 'OK', { services, banners, categories, topAstrologers, shopCategories, myHoroscope, needsDob: !sign, featuredProducts: featuredProducts.map(publicSeller), reports, homeConfig: publicHomeConfig(homeSetting?.value), freeChat, ai: { enabled: ai.enabled, dailyFree: ai.dailyFree, freeMinutes: ai.freeMinutes } });
 });
 
 /** Six experts for the home screen: those whose plan features them come first. */
@@ -138,6 +139,7 @@ export const getAstrologer = asyncHandler(async (req, res) => {
   // the price the user will really pay per minute, in each mode (the admin's rate wins over the astrologer's own)
   const pricing = await getPricing();
   const off = (await perksFor('user', req.user.sub)).consultation_discount || 0;
+  a.freeChat = await freeChatOffer(req.user.sub);
   a.rates = Object.fromEntries(['chat', 'audio', 'video'].map((m) => [m, { enabled: pricing.consultation[m].enabled, perMinute: discountedRate(ratePerMinute(pricing, a, m), off), fullPerMinute: ratePerMinute(pricing, a, m), minMinutes: pricing.consultation[m].minMinutes }]));
   a.memberDiscount = off;
   await markPremium([a]);

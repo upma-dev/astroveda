@@ -125,7 +125,7 @@ function LoginScreen({ cfg }) {
       <img key={list[i]} src={list[i]} alt="" className="absolute inset-0 h-full w-full object-cover" />
       <div className="absolute inset-0 bg-gradient-to-b from-brand-950/70 via-brand-950/30 to-brand-950/90" />
       <div className="relative flex flex-1 flex-col justify-between p-4 pt-6 text-white">
-        <p className="text-[8px] font-semibold uppercase tracking-[0.3em] text-cream/90">Astrology Samadhan</p>
+        <p className="text-[8px] font-semibold uppercase tracking-[0.3em] text-cream/90">Astro Samadhan</p>
         <p className="text-[17px] font-semibold leading-tight">Clarity in your<br /><span className="text-gold">Career, Marriage, Health</span></p>
       </div>
       <div className="relative rounded-t-2xl bg-white/95 p-4">
@@ -147,7 +147,7 @@ function PartnerLoginScreen({ cfg, kind }) {
         <img src={img} alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-b from-brand-950/70 to-brand-950/85" />
         <div className="relative flex h-full flex-col justify-between p-4 text-white">
-          <p className="text-[8px] font-semibold uppercase tracking-[0.3em] text-cream/90">Astrology Samadhan</p>
+          <p className="text-[8px] font-semibold uppercase tracking-[0.3em] text-cream/90">Astro Samadhan</p>
           <div><p className="text-[8px] font-bold uppercase tracking-widest text-amber-300">{vendor ? 'Vendor partner' : 'Astrologer partner'}</p><p className="mt-1 text-[15px] font-bold leading-tight">{vendor ? 'Sell to thousands of spiritual seekers.' : 'Share your wisdom. Grow your practice.'}</p></div>
         </div>
       </div>

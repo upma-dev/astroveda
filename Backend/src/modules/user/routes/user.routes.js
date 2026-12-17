@@ -3,6 +3,8 @@ import { uploadImage } from '../../uploads/upload.controller.js';
 import { supportUser } from '../../ecommerce/support/support.js';
 import express from 'express';
 import * as c from '../controllers/user.controller.js';
+import * as kd from '../controllers/kundli.controller.js';
+import * as ai from '../controllers/aiConsult.controller.js';
 
 const router = express.Router();
 
@@ -10,6 +12,19 @@ router.get('/me', c.getMe);
 router.patch('/me', c.updateMe);
 
 router.get('/home', c.home);
+
+// Kundli, Kundli Milan and Rashifal: free for everyone signed in, for anyone's birth details. Limited per account (the AI reading costs money).
+const kundliLimit = rateLimit({ windowMs: 10 * 60_000, max: 20, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Too many requests. Please try again in a few minutes.' } });
+router.get('/kundli/cities', kd.cities);
+router.get('/tools', kd.tools);
+router.post('/kundli', kundliLimit, kd.kundli);
+router.post('/kundli/match', kundliLimit, kd.milan);
+router.get('/rashifal/:sign', kd.rashifal);
+
+// AI consultation: free up to the admin's daily limit (Price Management), answered from the person's birth chart
+router.get('/ai-consult/status', ai.aiStatus);
+router.get('/ai-consult/history', ai.aiHistory);
+router.post('/ai-consult', rateLimit({ windowMs: 60_000, max: 10, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Please wait a moment before asking again.' } }), ai.aiConsult);
 router.get('/meta', c.meta);
 router.get('/banners', c.banners);
 router.get('/astrologers', c.listAstrologers);

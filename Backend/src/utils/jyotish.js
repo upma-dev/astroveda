@@ -7,7 +7,7 @@ import * as Astronomy from 'astronomy-engine';
 export const SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
 
 /** How far the sidereal zodiac sits behind the tropical one (Lahiri), in degrees. */
-const ayanamsa = (date) => 23.853 + 0.013969 * ((date.getTime() - Date.UTC(2000, 0, 1, 12)) / (365.25 * 86_400_000));
+export const ayanamsa = (date) => 23.853 + 0.013969 * ((date.getTime() - Date.UTC(2000, 0, 1, 12)) / (365.25 * 86_400_000));
 const signIndex = (tropicalLongitude, date) => Math.floor((((tropicalLongitude - ayanamsa(date)) % 360) + 360) % 360 / 30);
 
 export const moonSignAt = (date) => SIGNS[signIndex(Astronomy.EclipticGeoMoon(date).lon, date)];
