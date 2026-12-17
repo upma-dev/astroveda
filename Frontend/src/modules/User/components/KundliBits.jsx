@@ -50,7 +50,8 @@ export function TimeField({ value, onChange }) {
 
 /** Name, date of birth, time of birth (and optionally place of birth) of one person. `value` is { name, dob, time, place }. */
 export function BirthFields({ value, onChange, withPlace = false, label }) {
-  const { data: cities = [] } = useApi('/user/kundli/cities', undefined, { enabled: withPlace })
+  const { data } = useApi('/user/kundli/cities', undefined, { enabled: withPlace })
+  const cities = data || [] // null until the list has loaded
   const set = (k) => (e) => onChange({ ...value, [k]: e.target.value })
   const today = new Date().toISOString().slice(0, 10)
   return (
