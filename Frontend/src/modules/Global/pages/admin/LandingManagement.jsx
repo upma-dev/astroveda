@@ -81,7 +81,7 @@ export default function LandingManagement() {
             <>
               <Card title="Show or hide sections">
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {[['how', 'How it works'], ['services', 'Services'], ['astrologers', 'Astrologers'], ['store', 'Store'], ['partners', 'For astrologers & vendors'], ['finalCta', 'Last call-to-action box']].map(([k, l]) => (
+                  {[['how', 'How it works'], ['tools', 'Free tools (Kundli, Milan, AI)'], ['services', 'Services'], ['astrologers', 'Astrologers'], ['store', 'Store'], ['partners', 'For astrologers & vendors'], ['finalCta', 'Last call-to-action box']].map(([k, l]) => (
                     <div key={k} className="flex items-center justify-between rounded-lg border border-slate-200 px-4 py-2.5"><span className="text-sm font-medium text-slate-800">{l}</span><Switch checked={cfg.show[k]} onChange={(v) => set(['show', k], v)} /></div>
                   ))}
                 </div>
@@ -91,6 +91,13 @@ export default function LandingManagement() {
                 <Grid>{T(['how', 'kicker'], 'Small heading above')}{T(['how', 'title'], 'Heading')}</Grid>
                 {cfg.how.steps.map((st, i) => (
                   <div key={i} className="mt-4 rounded-xl border border-slate-200 p-4"><p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Step {i + 1}</p><Grid>{T(['how', 'steps', i, 'title'], 'Title')}{T(['how', 'steps', i, 'text'], 'Text', { rows: 2 })}</Grid></div>
+                ))}
+              </Card>
+              <Card title="Free tools (Kundli, Milan, AI, first chat)">
+                <Grid>{T(['tools', 'kicker'], 'Small heading above')}{T(['tools', 'title'], 'Heading')}</Grid>
+                <div className="mt-4">{T(['tools', 'subtitle'], 'Text below the heading', { rows: 2 })}</div>
+                {cfg.tools.items.map((it, i) => (
+                  <div key={i} className="mt-4 rounded-xl border border-slate-200 p-4"><p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Card {i + 1}</p><Grid>{T(['tools', 'items', i, 'title'], 'Title')}{T(['tools', 'items', i, 'text'], 'Text', { rows: 2 })}</Grid></div>
                 ))}
               </Card>
               {sectionBlock('services', 'Services')}

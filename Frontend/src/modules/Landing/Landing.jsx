@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { ArrowRight, BadgeCheck, CalendarClock, Crown, Gem, Menu, MessageCircle, PackageCheck, Phone, ShieldCheck, Sparkles, Star, Store, Video, Wallet, X } from 'lucide-react'
+import { ArrowRight, BadgeCheck, CalendarClock, Crown, Gem, Gift, Heart, Menu, MoonStar, MessageCircle, PackageCheck, Phone, ShieldCheck, Sparkles, Star, Store, Video, Wallet, X } from 'lucide-react'
 import { LogoEmblem } from '@/shared/components/Logo'
 import ServiceIcon from '@user/components/ServiceIcon'
 import AssistantChat from '@/shared/components/AssistantChat'
 import { PageLoader } from '@/shared/components/Loader'
 import { publicAPI } from '@/services/api'
+import KundliIcon from '@user/components/KundliIcon'
 import StoreBadges from './StoreBadges'
 import SiteFooter from './SiteFooter'
 import { formatINR } from '@/shared/utils/format'
@@ -43,6 +44,8 @@ const Heading = ({ kicker, title, sub, center = true }) => (
   </Reveal>
 )
 
+const TOOL_ICONS = [KundliIcon, Heart, MoonStar, Gift]
+const TOOL_LINKS = ['/user/astrology/kundli', '/user/astrology/kundli-milan', '/user/astrology/ai', '/user/astrology/astrologers']
 const NAV = [['#services', 'Services'], ['#astrologers', 'Astrologers'], ['#store', 'Store'], ['#partners', 'For Astrologers']]
 
 function Nav({ show }) {
@@ -171,6 +174,25 @@ export default function Landing() {
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-950 to-indigo-700 text-amber-300"><Icon className="h-6 w-6" /></span>
                 <h3 className="mt-5 text-lg font-semibold text-indigo-950">{st.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">{st.text}</p>
+              </Swing>
+            ) })}
+          </div>
+        </section>
+      )}
+
+      {/* free tools */}
+      {show.tools && (
+        <section id="tools" className="mx-auto max-w-6xl px-5 py-12">
+          <Heading kicker={c.tools.kicker} title={c.tools.title} sub={c.tools.subtitle} />
+          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {c.tools.items.map((t, i) => { const Icon = TOOL_ICONS[i]; return (
+              <Swing key={i} i={i} orb="right-3 top-3 h-10 w-10" className="rounded-3xl bg-white p-6 shadow-[0_14px_40px_-24px_rgba(120,80,20,.6)] ring-1 ring-amber-200/70">
+                <Link to={TOOL_LINKS[i]} className="block">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-200 to-amber-400 text-indigo-950"><Icon className="h-6 w-6" /></span>
+                  <h3 className="mt-4 text-lg font-semibold text-indigo-950">{t.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">{t.text}</p>
+                  <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-amber-700">Try it <ArrowRight className="h-4 w-4" /></span>
+                </Link>
               </Swing>
             ) })}
           </div>

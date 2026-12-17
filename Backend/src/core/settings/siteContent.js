@@ -15,10 +15,10 @@ export const LANDING_DEFAULTS = {
   hero: {
     badge: 'Verified astrologers · Genuine spiritual store',
     titleLead: 'Find your', titleHighlight: 'Samadhan', titleTail: 'in the stars',
-    subtitle: 'Talk to experienced astrologers by chat, call or video, and shop energised gemstones, rudraksha and puja essentials, all in one app.',
+    subtitle: 'Talk to experienced astrologers by chat, call or video, get your Kundli and AI guidance, and shop energised gemstones, rudraksha and puja essentials, all in one app.',
     primaryCta: 'Talk to an Astrologer', secondaryCta: 'Visit the Store', image: '',
   },
-  show: { how: true, services: true, astrologers: true, store: true, partners: true, finalCta: true },
+  show: { how: true, tools: true, services: true, astrologers: true, store: true, partners: true, finalCta: true },
   apps: { playStore: '', appStore: '' }, // store links of the mobile app; empty = "Coming soon"
   how: {
     kicker: 'How it works', title: 'Guidance in three simple steps',
@@ -26,6 +26,15 @@ export const LANDING_DEFAULTS = {
       { title: 'Choose & book', text: 'Pick an astrologer by speciality, rating and price, then book chat, audio or video now or for later.' },
       { title: 'Pay from your wallet', text: 'Add money once and pay per minute. If an astrologer declines, you are refunded automatically.' },
       { title: 'Get your guidance', text: 'Talk it through in a private session and revisit your history any time from the app.' },
+    ],
+  },
+  tools: {
+    kicker: 'Start free', title: 'Explore your chart, no cost to begin', subtitle: 'Create a birth chart for anyone, check marriage compatibility and ask our AI astrologer. Your first chat with an astrologer is on us.',
+    items: [
+      { title: 'Kundli AI', text: 'A complete birth chart with planets, Dasha and Mangal Dosha, for you or anyone you choose.' },
+      { title: 'Kundli Milan', text: 'Ashtakoota matching out of 36 Gunas, with Nadi, Bhakoot and Mangal Dosha checks.' },
+      { title: 'AI Astrologer', text: 'Ask questions and get answers based on your own date, time and place of birth.' },
+      { title: 'First chat free', text: 'New to the app? Your first chat with any astrologer is free, so you can experience the service first.' },
     ],
   },
   services: { kicker: 'Our services', title: 'Answers for every part of life', subtitle: 'Kundli, horoscope, marriage, career, numerology, vastu and more.' },
@@ -63,6 +72,7 @@ export const cleanLanding = (raw = {}) => {
     hero: { ...pick(raw.hero, d.hero, ['badge', 'titleLead', 'titleHighlight', 'titleTail', 'subtitle', 'primaryCta', 'secondaryCta'], 400), image: isUrl(raw.hero?.image) ? raw.hero.image.trim() : '' },
     show: Object.fromEntries(Object.keys(d.show).map((k) => [k, flag(raw.show?.[k], d.show[k])])),
     how: { ...pick(raw.how, d.how, ['kicker', 'title']), steps: cleanList(raw.how?.steps, d.how.steps) },
+    tools: { ...pick(raw.tools, d.tools, ['kicker', 'title', 'subtitle']), items: cleanList(raw.tools?.items, d.tools.items, 4) },
     services: pick(raw.services, d.services, ['kicker', 'title', 'subtitle']),
     astrologers: pick(raw.astrologers, d.astrologers, ['kicker', 'title', 'subtitle']),
     store: pick(raw.store, d.store, ['kicker', 'title', 'subtitle']),
