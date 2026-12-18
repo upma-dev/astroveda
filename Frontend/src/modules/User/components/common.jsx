@@ -1,3 +1,4 @@
+import useAutoRetry from '@/shared/hooks/useAutoRetry'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -65,11 +66,14 @@ export const SeeAll = ({ to, children = 'See all' }) => (
 
 export const Spinner = () => <PageLoader className="!min-h-[190px]" />
 
-export const ErrorNote = ({ message, onRetry }) => (
-  <div className="m-4 rounded-xl bg-rose-50 p-4 text-center text-sm text-rose-700">
-    {message}{onRetry && <button onClick={onRetry} className="ml-2 font-semibold underline">Retry</button>}
-  </div>
-)
+export function ErrorNote({ message, onRetry }) {
+  useAutoRetry(message, onRetry)
+  return (
+    <div className="m-4 rounded-xl bg-rose-50 p-4 text-center text-sm text-rose-700">
+      {message}{onRetry && <button onClick={onRetry} className="ml-2 font-semibold underline">Retry</button>}
+    </div>
+  )
+}
 
 export const Empty = ({ children }) => <p className="px-4 py-10 text-center text-sm text-slate-500">{children}</p>
 
@@ -85,10 +89,10 @@ export function Avatar({ src, name, size = 64, className, ring }) {
   )
 }
 
-export function AstrologerCard({ a }) {
+export function AstrologerCard({ a, service }) {
   return (
     <motion.div whileTap={{ scale: 0.98 }} whileHover={{ y: -2 }} transition={{ type: 'spring', stiffness: 400, damping: 25 }}>
-      <Link to={`/user/astrology/astrologers/${a._id}`} className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+      <Link to={`/user/astrology/astrologers/${a._id}${service && a.serviceTotal ? `?service=${encodeURIComponent(service)}` : ''}`} className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         <div className="relative">
           <Avatar src={a.imageUrl} name={a.name} size={72} />
           {a.isOnline && <span className="absolute -bottom-1 -right-1 flex h-4 w-4"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-4 w-4 rounded-full border-2 border-white bg-emerald-500" /></span>}
@@ -101,7 +105,7 @@ export function AstrologerCard({ a }) {
           <p className="truncate text-xs text-slate-500">{a.category || 'Astrologer'} · {a.experience} yrs · {a.totalConsultations?.toLocaleString('en-IN')} sessions</p>
           <p className="truncate text-xs text-slate-400">{a.languages}</p>
           <div className="mt-1.5 flex items-center justify-between">
-            <p className="text-sm font-bold text-indigo-700">{formatINR(a.consultationCharge)}<span className="text-xs font-normal text-slate-500"> / min</span></p>
+            <p className="text-sm font-bold text-indigo-700">{a.offerRate != null && a.serviceTotal == null && <s className="mr-1 text-xs font-normal text-slate-400">{formatINR(a.consultationCharge)}</s>}{formatINR(a.serviceTotal ?? a.offerRate ?? a.consultationCharge)}<span className="text-xs font-normal text-slate-500">{a.serviceTotal ? ' for this service' : ' / min'}</span></p>
             <span className={cn('rounded-full px-3 py-1 text-xs font-semibold', a.isOnline ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-slate-100 text-slate-500')}>{a.isOnline ? 'Online · Book' : 'Schedule'}</span>
           </div>
         </div>

@@ -8,9 +8,8 @@ export function BrandLoader({ size = 64, label, className, tone = 'light' }) {
   return (
     <div role="status" aria-live="polite" className={cn('flex flex-col items-center gap-3', className)}>
       <div className="relative" style={{ width: size, height: size }}>
-        <motion.span aria-hidden animate={{ rotate: 360 }} transition={{ duration: 1.1, repeat: Infinity, ease: 'linear' }} className="absolute inset-0 rounded-full border-[3px] border-amber-300/25 border-t-amber-400" />
-        <motion.span aria-hidden animate={{ rotate: -360 }} transition={{ duration: 2.4, repeat: Infinity, ease: 'linear' }} className="absolute inset-[7%] rounded-full border border-dashed border-amber-300/50" />
-        <motion.div animate={{ scale: [1, 1.07, 1] }} transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }} className="absolute inset-[16%] overflow-hidden rounded-full ring-1 ring-amber-300/60">
+        <motion.span aria-hidden animate={{ rotate: 360 }} transition={{ duration: 6, repeat: Infinity, ease: 'linear' }} className="absolute -inset-[14%] rounded-full" style={{ background: 'repeating-conic-gradient(rgba(245,158,11,.55) 0deg 9deg, transparent 9deg 30deg)', maskImage: 'radial-gradient(circle, transparent 52%, black 56%, transparent 72%)', WebkitMaskImage: 'radial-gradient(circle, transparent 52%, black 56%, transparent 72%)' }} />
+        <motion.div animate={{ scale: [1, 1.08, 1] }} transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }} className="absolute inset-[8%] overflow-hidden rounded-full bg-white ring-2 ring-amber-300">
           <LogoEmblem size={size} className="!h-full !w-full !rounded-full !shadow-none !ring-0" />
         </motion.div>
       </div>

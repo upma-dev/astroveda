@@ -20,6 +20,7 @@ const astrologerSchema = new mongoose.Schema(
     isOnline: { type: Boolean, default: false },
     requestedCharge: { type: Number, default: null, min: 0 }, // vendor-requested price, applied after admin approval
     servicesOffered: [{ type: String }],
+    servicePrices: [{ _id: false, name: String, price: { type: Number, min: 0 } }], // the astrologer's own price per service, shown to customers
     // KYC and bank details, submitted at registration and checked by the admin. Never sent to customers.
     kyc: {
       panNumber: { type: String, default: '' },
@@ -46,7 +47,7 @@ const astrologerSchema = new mongoose.Schema(
     lat: { type: Number, default: null },
     lng: { type: Number, default: null },
     availability: [{ day: String, from: String, to: String }],
-    status: { type: String, enum: ['pending', 'approved', 'rejected', 'suspended'], default: 'pending' },
+    status: { type: String, enum: ['pending', 'approved', 'rejected', 'suspended', 'deleted'], default: 'pending' },
   },
   { timestamps: true }
 );

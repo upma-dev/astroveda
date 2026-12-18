@@ -63,7 +63,7 @@ function Nav({ show }) {
       <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
         <a href="#top" className="flex items-center gap-2.5">
           <LogoEmblem size={40} className="!rounded-full" />
-          <span className=" text-xl font-semibold leading-[0.95]"><span className="block text-cream">Astrology</span><span className="block text-gold">Samadhan</span></span>
+          <span className=" text-xl font-semibold leading-[0.95]"><span className="block text-cream">Astro</span><span className="block text-gold">Samadhan</span></span>
         </a>
         <nav className="hidden items-center gap-7 md:flex">
           {links.map(([h, l]) => <a key={h} href={h} className="text-sm font-medium text-cream/80 transition-colors hover:text-gold">{l}</a>)}

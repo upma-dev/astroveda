@@ -1,3 +1,4 @@
+import ServicePicker from '@vendor/components/ServicePicker'
 import { useRef, useState } from 'react'
 import { Camera, FileUp, Loader2, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -103,10 +104,9 @@ export default function VendorOnboarding({ name, accountType = 'astrologer', reg
   const rules = useApi('/public/partner-signup')
   const [saving, setSaving] = useState(false)
   const me = registration ? {} : getProfile('vendor') || {}
-  const [f, setF] = useState({ name: me.name || name || '', email: me.email || '', city: me.city || '', imageUrl: me.imageUrl || '', category: me.category || '', experience: me.experience ?? '', languages: me.languages || '', bio: me.bio || '', servicesOffered: me.servicesOffered || [], requestedCharge: '', certifications: me.certifications || [], documents: me.documents || [], kyc: { ...(me.kyc || {}) } })
+  const [f, setF] = useState({ name: me.name || name || '', email: me.email || '', city: me.city || '', imageUrl: me.imageUrl || '', category: me.category || '', experience: me.experience ?? '', languages: me.languages || '', bio: me.bio || '', servicesOffered: me.servicesOffered || [], servicePrices: me.servicePrices || [], requestedCharge: '', certifications: me.certifications || [], documents: me.documents || [], kyc: { ...(me.kyc || {}) } })
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
   const kyc = (k, v) => setF((x) => ({ ...x, kyc: { ...x.kyc, [k]: v } }))
-  const toggle = (s) => set('servicesOffered', f.servicesOffered.includes(s) ? f.servicesOffered.filter((x) => x !== s) : [...f.servicesOffered, s])
   const token = registration?.token
 
   const required = new Set(rules.data?.[accountType]?.required || [])
@@ -177,16 +177,12 @@ export default function VendorOnboarding({ name, accountType = 'astrologer', reg
       ),
     },
     {
-      key: 'services', title: 'Services & charges', hint: 'What you offer and your price per minute (confirmed by admin)',
+      key: 'services', title: 'Services & charges', hint: 'Tick your services, set their price, then your per-minute charge',
       optional: optionalIf('servicesOffered', 'requestedCharge'), valid: () => ready('servicesOffered', 'requestedCharge'),
       render: () => (
         <>
           <Field label={<>Services you offer{star('servicesOffered')}</>}>
-            <div className="grid grid-cols-2 gap-2">
-              {options.data?.services.map((s) => (
-                <label key={s} className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700"><input type="checkbox" checked={f.servicesOffered.includes(s)} onChange={() => toggle(s)} />{s}</label>
-              ))}
-            </div>
+            <ServicePicker options={options.data?.services || []} selected={f.servicesOffered} prices={f.servicePrices} onChange={(servicesOffered, servicePrices) => setF((x) => ({ ...x, servicesOffered, servicePrices }))} />
           </Field>
           <Field label={<>Consultation charge (₹ per minute){star('requestedCharge')}</>}><input type="number" min={0} className={inputClass} placeholder="e.g. 25" value={f.requestedCharge} onChange={(e) => set('requestedCharge', e.target.value)} /></Field>
         </>

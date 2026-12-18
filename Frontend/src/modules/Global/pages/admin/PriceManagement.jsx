@@ -11,7 +11,7 @@ import { cn } from '@/shared/utils/cn'
 const TABS = [
   ['consultation', 'Chat / Call rates'],
   ['session', 'Session time & reasons'],
-  ['reports', 'Reports, Kundli & PDF'],
+  ['reports', 'All prices: Kundli & PDF'],
   ['bill', 'Bill & E-mail'],
 ]
 
@@ -58,6 +58,7 @@ function Consultation({ cfg, set }) {
   const c = cfg.consultation
   const upd = (patch) => set((s) => ({ ...s, consultation: { ...s.consultation, ...patch } }))
   const mode = (k, patch) => upd({ [k]: { ...c[k], ...patch } })
+  const svc = (patch) => set((s) => ({ ...s, service: { ...s.service, ...patch } }))
   const sample = (perMin) => {
     const base = (perMin || 10) * 10
     const gst = c.gstInclusive ? base - base / (1 + c.gstPercent / 100) : (base * c.gstPercent) / 100
@@ -76,6 +77,22 @@ function Consultation({ cfg, set }) {
           </Card>
         ))}
       </div>
+      <Card title="Special service booking: platform fee & GST">
+        <p className="mb-4 text-sm text-slate-600">The astrologer sets the charge of each service. These are added on top, and the user sees one final price. The bill shows each part.</p>
+        <div className="grid gap-4 md:grid-cols-3">
+          <L label="Platform fee (₹ per booking)" hint="0 = no platform fee"><Num value={cfg.service.platformFee} onChange={(v) => svc({ platformFee: v })} /></L>
+          <L label="GST (%)" hint="On the charge + platform fee"><Num value={cfg.service.gstPercent} max="100" onChange={(v) => svc({ gstPercent: v })} /></L>
+          <L label="Session time (minutes)"><Num value={cfg.service.minutes} min="5" onChange={(v) => svc({ minutes: v })} /></L>
+        </div>
+        <div className="mt-4 rounded-lg bg-indigo-50 p-4 text-sm text-indigo-900">
+          <b>Example: astrologer charge ₹1,000</b>
+          {(() => { const fee = Number(cfg.service.platformFee) || 0; const gst = Math.round((1000 + fee) * (Number(cfg.service.gstPercent) || 0)) / 100; return <p className="mt-1">Charge {formatINR(1000)} + platform fee {formatINR(fee)} + GST {formatINR(gst)} · <b>User pays {formatINR(1000 + fee + gst)}</b></p> })()}
+        </div>
+      </Card>
+      <Card title="Offer price (like a sale)">
+        <div className="max-w-sm"><L label="Discount on chat / call rates (%)" hint={c.offerPercent > 0 ? `A ₹40/min astrologer shows as ₹40 struck through, ₹${Math.round(40 * (100 - c.offerPercent)) / 100}/min` : '0 = no offer'}><Num value={c.offerPercent} max="90" onChange={(v) => upd({ offerPercent: v })} /></L></div>
+        <p className="mt-3 text-xs text-slate-500">The platform bears this discount: the astrologer still earns on the full rate. An offer bigger than your commission means a loss on each session.</p>
+      </Card>
       <Card title="GST on consultations">
         <div className="grid gap-4 md:grid-cols-2">
           <L label="GST (%)" hint="0 = no GST on consultations"><Num value={c.gstPercent} max="100" onChange={(v) => upd({ gstPercent: v })} /></L>
@@ -112,9 +129,22 @@ function Session({ cfg, set }) {
         <L className="mt-3" label="Free AI chat time per day (minutes)" hint="A timer starts at the user's first question; the AI chat locks when it ends. 0 = no time limit"><Num value={cfg.ai.freeMinutes} min="0" onChange={(v) => set((c) => ({ ...c, ai: { ...c.ai, freeMinutes: v } }))} /></L>
         <L className="mt-3" label="Free AI questions per user per day" hint="0 turns the free questions off"><Num value={cfg.ai.dailyFree} min="0" onChange={(v) => set((c) => ({ ...c, ai: { ...c.ai, dailyFree: v } }))} /></L>
       </Card>
-      <Card title="Kundli tools: price and free period">
+      <Card title="Reasons shown when the user ends or cancels">
+        <p className="mb-3 text-sm text-slate-600">Every answer reaches you as a notification and is saved with the booking.</p>
+        <ListEditor items={s.endReasons} onChange={(v) => upd({ endReasons: v })} placeholder="Add a reason…" />
+      </Card>
+    </div>
+  )
+}
+
+/** Price, on/off and free period of the Kundli tools and the Kundli PDF. */
+function ToolPrices({ cfg, set }) {
+  return (
+    <div className="mb-4">
+      <Card title="Kundli & PDF prices">
         <p className="mb-4 text-sm text-slate-600">Set a price of 0 to keep a tool free. With a price, users pay from their wallet, except until the "free until" date.</p>
-        {[['kundli', 'Kundli AI'], ['milan', 'Kundli Milan']].map(([k, name]) => (
+        <L className="mb-4" label="GST (%) added on these prices" hint={`0 = no GST. A ₹100 price becomes ₹${100 + (Number(cfg.toolsGstPercent) || 0)} for the user`}><Num value={cfg.toolsGstPercent} max="100" onChange={(v) => set((c) => ({ ...c, toolsGstPercent: v }))} /></L>
+        {[['kundli', 'Kundli AI (on screen)'], ['kundliPdf', 'Kundli PDF download'], ['milan', 'Kundli Milan']].map(([k, name]) => (
           <div key={k} className="mb-4 rounded-xl border border-slate-200 p-3">
             <label className="flex items-center gap-3 text-sm font-semibold text-slate-800"><Switch checked={cfg.tools[k].enabled} onChange={(v) => set((c) => ({ ...c, tools: { ...c.tools, [k]: { ...c.tools[k], enabled: v } } }))} />{name} on</label>
             <div className="mt-3 grid grid-cols-2 gap-3">
@@ -125,46 +155,7 @@ function Session({ cfg, set }) {
         ))}
         <p className="text-xs text-slate-500">Rashifal stays free for everyone.</p>
       </Card>
-      <Card title="Reasons shown when the user ends or cancels">
-        <p className="mb-3 text-sm text-slate-600">Every answer reaches you as a notification and is saved with the booking.</p>
-        <ListEditor items={s.endReasons} onChange={(v) => upd({ endReasons: v })} placeholder="Add a reason…" />
-      </Card>
     </div>
-  )
-}
-
-/** Price of each report / kundli / PDF / service, edited in one table. Each row saves on its own. */
-function Reports() {
-  const [rows, setRows] = useState(null)
-  const [saving, setSaving] = useState('')
-  useEffect(() => {
-    Promise.all([adminAPI.list('/admin/astrology/reports', { limit: 200 }), adminAPI.list('/admin/astrology/services', { limit: 200 })])
-      .then(([r, sv]) => setRows([...r.items.map((x) => ({ ...x, kind: 'reports', group: 'Report / Kundli / PDF' })), ...sv.items.map((x) => ({ ...x, kind: 'services', group: `Service · ${x.type}` }))]))
-      .catch((e) => toast.error(apiError(e)))
-  }, [])
-  if (!rows) return <Loader2 className="mx-auto h-6 w-6 animate-spin text-slate-400" />
-  const edit = (id, price) => setRows((l) => l.map((r) => (r._id === id ? { ...r, price, dirty: true } : r)))
-  const save = async (r) => {
-    setSaving(r._id)
-    try { await adminAPI.update(`/admin/astrology/${r.kind}`, r._id, { price: Number(r.price) || 0 }); setRows((l) => l.map((x) => (x._id === r._id ? { ...x, dirty: false } : x))); toast.success(`${r.name} price saved`) } catch (e) { toast.error(apiError(e)) } finally { setSaving('') }
-  }
-  return (
-    <Card title="Kundli, reports, PDFs and services">
-      <p className="mb-4 text-sm text-slate-600">Set what the user pays for each one. Add new reports and services in <i>Services &amp; Content</i>.</p>
-      {rows.length === 0 && <p className="py-8 text-center text-sm text-slate-500">Nothing added yet.</p>}
-      <div className="divide-y divide-slate-100">
-        {rows.map((r) => (
-          <div key={`${r.kind}-${r._id}`} className="flex flex-wrap items-center gap-3 py-3">
-            <div className="min-w-0 flex-1"><p className="truncate font-medium text-slate-900">{r.name}</p><p className="text-xs text-slate-500">{r.group}{r.pages ? ` · ${r.pages} pages` : ''}{r.active === false ? ' · hidden' : ''}</p></div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-slate-500">₹</span>
-              <input type="number" min="0" className={cn(inputClass, 'w-28')} value={r.price ?? 0} onChange={(e) => edit(r._id, e.target.value)} />
-              <Button size="sm" variant={r.dirty ? 'gold' : 'outline'} disabled={!r.dirty} loading={saving === r._id} onClick={() => save(r)}>Save</Button>
-            </div>
-          </div>
-        ))}
-      </div>
-    </Card>
   )
 }
 
@@ -277,7 +268,7 @@ export default function PriceManagement({ initialTab = 'consultation', only, bar
   if (!cfg) return <div className="flex min-h-[400px] items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>
 
   const pageProps = { cfg, set }
-  const saveBtn = tab !== 'reports' && <Button variant="gold" loading={saving} disabled={!dirty} onClick={save}>{dirty ? 'Save changes' : 'Saved'}</Button>
+  const saveBtn = <Button variant="gold" loading={saving} disabled={!dirty} onClick={save}>{dirty ? 'Save changes' : 'Saved'}</Button>
   const content = (
     <>
       {!only && (
@@ -289,7 +280,7 @@ export default function PriceManagement({ initialTab = 'consultation', only, bar
       )}
       {tab === 'consultation' && <Consultation {...pageProps} />}
       {tab === 'session' && <Session {...pageProps} />}
-      {tab === 'reports' && <Reports />}
+      {tab === 'reports' && <ToolPrices {...pageProps} />}
       {tab === 'shop' && <Shop {...pageProps} />}
       {tab === 'bill' && <Bill {...pageProps} />}
     </>

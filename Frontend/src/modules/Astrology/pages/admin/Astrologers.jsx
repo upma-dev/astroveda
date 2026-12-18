@@ -1,6 +1,7 @@
 import { Badge, PageShell } from '@/shared/components/ui'
 import ResourcePage from '@/shared/components/ResourcePage'
 import KycDialog from './KycDialog'
+import ServiceChargesDialog from './ServiceChargesDialog'
 import { PrivateLink } from '@/shared/components/PrivateImage'
 
 const BASE = '/admin/astrology'
@@ -68,11 +69,34 @@ const config = {
   filters: [
     { key: 'status', label: 'statuses', options: ['pending', 'approved', 'rejected', 'suspended'] },
   ],
-  columns: astrologerColumns,
+  columns: [
+    astrologerColumns[0],
+    { key: 'category', label: 'Specialization', render: (r) => <div className="max-w-40"><p className="font-medium text-slate-900">{r.category || '—'}</p><p className="text-xs text-slate-500">{r.experience} yrs experience</p></div>, text: (r) => r.category },
+    {
+      key: 'servicesOffered',
+      inDetail: true,
+      label: 'Services & charges',
+      render: (r) => (r.servicesOffered?.length
+        ? <div className="min-w-44 space-y-0.5 text-xs">{r.servicesOffered.map((s) => { const price = r.servicePrices?.find((p) => p.name === s)?.price; return <p key={s}>{s} {price > 0 ? <b>₹{price}</b> : <span className="text-amber-600">no charge set</span>}</p> })}</div>
+        : <span className="text-slate-400">None</span>),
+      text: (r) => (r.servicesOffered || []).join(', '),
+    },
+    { key: 'consultationCharge', label: 'Per minute', render: (r) => <div className="whitespace-nowrap"><p className="font-bold text-slate-900">₹{r.consultationCharge}</p><p className="text-xs text-slate-500">{r.commissionPercent}% commission</p>{r.requestedCharge != null && <p className="text-xs font-semibold text-amber-600">Asked ₹{r.requestedCharge}</p>}</div>, text: (r) => r.consultationCharge },
+    { key: 'rating', label: 'Rating', inDetail: true, render: (r) => (r.rating ? <span className="whitespace-nowrap">★ {r.rating}</span> : '—'), text: (r) => r.rating },
+    { key: 'kyc', label: 'KYC & documents', inDetail: true, render: (r) => <div className="space-y-1">{astrologerColumns.find((c) => c.key === 'kyc').render(r)}<div className="text-xs">{astrologerColumns.find((c) => c.key === 'documents').render(r)}</div></div>, text: (r) => (r.kyc?.verified ? 'Verified' : 'Not verified') },
+    { key: 'status', label: 'Status', type: 'badge' },
+    { key: 'phone', label: 'Phone', inDetail: true },
+    { key: 'email', label: 'Email', inDetail: true },
+    { key: 'languages', label: 'Languages', inDetail: true },
+    { key: 'city', label: 'City', inDetail: true },
+    { key: 'bio', label: 'About', inDetail: true },
+  ],
+  detailOnClick: true,
   fields: astrologerFields,
   addLabel: 'Add astrologer',
   actions: [
     { label: 'View KYC', tone: 'primary', render: (r, close, reload) => <KycDialog row={r} close={close} reload={reload} endpoint={`${BASE}/astrologers`} /> },
+    { label: 'Services', tone: 'primary', render: (r, close, reload) => <ServiceChargesDialog row={r} close={close} reload={reload} endpoint={`${BASE}/astrologers`} /> },
     { label: 'Approve', tone: 'success', when: (r) => r.status === 'pending', patch: { status: 'approved' }, success: 'Astrologer approved' },
     {
       label: 'Approve new price',

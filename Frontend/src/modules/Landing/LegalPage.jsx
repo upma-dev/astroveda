@@ -29,7 +29,7 @@ export default function LegalPage({ slug: fixed }) {
     <div className="flex min-h-screen flex-col bg-[#fdf8ee] font-[Poppins]">
       <header className="bg-brand-950">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-3">
-          <Link to="/" className="flex items-center gap-2.5"><LogoEmblem size={36} className="!rounded-full" /><span className=" text-lg font-semibold text-cream">Astrology <span className="text-gold">Samadhan</span></span></Link>
+          <Link to="/" className="flex items-center gap-2.5"><LogoEmblem size={36} className="!rounded-full" /><span className=" text-lg font-semibold text-cream">Astro <span className="text-gold">Samadhan</span></span></Link>
           <button onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))} className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 px-4 py-1.5 text-sm font-medium text-amber-100 hover:bg-white/10"><ArrowLeft className="h-4 w-4" />Back</button>
         </div>
       </header>

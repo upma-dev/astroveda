@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { Facebook, Instagram, Mail, MapPin, MessageCircle, Phone, Twitter, Youtube } from 'lucide-react'
 import { LogoEmblem } from '@/shared/components/Logo'
 import useLegalLinks from '@/shared/hooks/useLegalLinks'
+import useAppConfig from '@/modules/auth/useAppConfig'
 
 const SOCIAL = [['instagram', Instagram, 'Instagram'], ['facebook', Facebook, 'Facebook'], ['youtube', Youtube, 'YouTube'], ['x', Twitter, 'X']]
 
@@ -9,6 +10,8 @@ const SOCIAL = [['instagram', Instagram, 'Instagram'], ['facebook', Facebook, 'F
 export default function SiteFooter({ footer = {} }) {
   const legal = useLegalLinks()
   const f = footer
+  const { business = {} } = useAppConfig() // Global > Business & logos
+  const details = [business.name, business.address, business.gstin && `GSTIN ${business.gstin}`, business.phone, business.email].filter(Boolean)
   const wa = f.whatsapp ? `https://wa.me/${f.whatsapp.replace(/\D/g, '')}` : ''
   const contact = [
     f.phone && [Phone, f.phone, `tel:${f.phone.replace(/\s/g, '')}`],
@@ -23,7 +26,7 @@ export default function SiteFooter({ footer = {} }) {
         <div>
           <Link to="/" className="flex items-center gap-2.5">
             <LogoEmblem size={44} className="!rounded-full" />
-            <span className=" text-2xl font-semibold leading-[0.95]"><span className="block text-cream">Astrology</span><span className="block text-gold">Samadhan</span></span>
+            <span className=" text-2xl font-semibold leading-[0.95]"><span className="block text-cream">Astro</span><span className="block text-gold">Samadhan</span></span>
           </Link>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-cream/65">{f.about}</p>
           {socials.length > 0 && (
@@ -55,6 +58,11 @@ export default function SiteFooter({ footer = {} }) {
           )}
         </div>
       </div>
+      {details.length > 1 && (
+        <div className="border-t border-white/10">
+          <p className="mx-auto max-w-6xl px-5 py-4 text-center text-xs leading-relaxed text-cream/60">{details.join('  ·  ')}</p>
+        </div>
+      )}
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-5 py-5 text-xs text-cream/50 sm:flex-row">
           <p>© {new Date().getFullYear()} {f.copyright}</p>

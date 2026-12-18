@@ -129,7 +129,7 @@ export const switchToWebrtc = async (actor, callId) => {
   return s;
 };
 
-const iceServers = () => [
+export const iceServers = () => [
   { urls: 'stun:stun.l.google.com:19302' },
   ...(config.turn.urls.length ? [{ urls: config.turn.urls, username: config.turn.username, credential: config.turn.credential }] : []),
 ];

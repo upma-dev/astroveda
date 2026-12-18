@@ -15,6 +15,10 @@ const bookingSchema = new mongoose.Schema(
     rating: { type: Number, default: null, min: 1, max: 5 },
     review: { type: String, default: '' },
     discountNet: { type: Number, default: 0, min: 0 }, // member discount given by the platform; the astrologer's share ignores it
+    // set when a special service was booked at the astrologer's fixed charge (platformFee is part of baseAmount)
+    serviceName: { type: String, default: '' },
+    servicePrice: { type: Number, default: 0, min: 0 },
+    platformFee: { type: Number, default: 0, min: 0 },
     // price breakdown at the time of booking (amount = what the customer paid, baseAmount = taxable value)
     ratePerMin: { type: Number, default: 0, min: 0 },
     baseAmount: { type: Number, default: 0, min: 0 },

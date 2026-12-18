@@ -16,7 +16,7 @@ import { ProductCategory, Product } from '../../ecommerce/admin/models/catalog.m
 import { Order } from '../../ecommerce/admin/models/order.model.js';
 import { createBooking, cancelBooking, reviewBooking, freeChatOffer } from '../../astrology/services/booking.service.js';
 import { extendSession, finishSession } from '../../astrology/services/session.service.js';
-import { getPricing, ratePerMinute, discountedRate } from '../../../core/pricing/pricing.service.js';
+import { getPricing, ratePerMinute, discountedRate, quoteService } from '../../../core/pricing/pricing.service.js';
 import mongoose from 'mongoose';
 import { SubscriptionPlan, Subscription } from '../../astrology/admin/models/subscription.model.js';
 import { sweepMessages } from '../../../core/notifications/daily.service.js';
@@ -26,6 +26,8 @@ import { perksFor, holdersOf, markPremium } from '../../../core/services/entitle
 import { notify } from '../../../core/notifications/notify.js';
 import { productDetail, reviewProduct, publicSeller } from '../../ecommerce/services/review.service.js';
 import { placeOrders, applyOrderStatus, quoteCart, availableCoupons } from '../../ecommerce/services/order.service.js';
+import { AiMessage } from '../aiMessage.model.js';
+import { AiUsage } from '../aiUsage.model.js';
 import { Setting } from '../../../core/settings/setting.model.js';
 import { creditWallet, debitWallet, logTransaction } from '../../../core/services/wallet.service.js';
 
@@ -47,6 +49,7 @@ export const updateMe = asyncHandler(async (req, res) => {
   const set = {};
   for (const k of ['name', 'email', 'city', 'dob', 'birthTime', 'birthPlace']) if (typeof b[k] === 'string') set[k] = b[k].trim().slice(0, 120);
   if (['male', 'female', 'other', ''].includes(b.gender)) set.gender = b.gender;
+  if (typeof b.photoUrl === 'string') set.photoUrl = /^(\/|https?:\/\/)/.test(b.photoUrl.trim()) ? b.photoUrl.trim().slice(0, 300) : '';
   if (Array.isArray(b.familyMembers)) {
     set.familyMembers = b.familyMembers.slice(0, 15).filter((m) => str(m.name).trim()).map((m) => ({ name: str(m.name).trim().slice(0, 80), relation: str(m.relation).slice(0, 30), gender: ['male', 'female', 'other'].includes(m.gender) ? m.gender : '', dob: str(m.dob).slice(0, 10), birthTime: str(m.birthTime).slice(0, 5), birthPlace: str(m.birthPlace).slice(0, 120) }));
   }
@@ -63,23 +66,41 @@ export const updateMe = asyncHandler(async (req, res) => {
   sendResponse(res, 200, 'Profile saved', await Customer.findByIdAndUpdate(req.user.sub, { $set: set }, { new: true, runValidators: true }));
 });
 
+/**
+ * Deletes the account the way the user sees it: personal details, photo, addresses, family and AI chats are erased and the mobile number
+ * is freed so it can sign up again. Bookings, orders and payments stay (anonymised) because the shop and the astrologers need them for their accounts.
+ */
+export const deleteMe = asyncHandler(async (req, res) => {
+  if (req.body?.confirm !== 'DELETE') throw new ApiError(400, 'Type DELETE to confirm');
+  const id = req.user.sub;
+  if (await Booking.exists({ customer: id, status: { $in: ['pending', 'accepted'] } })) throw new ApiError(409, 'You have a consultation in progress. Finish or cancel it before deleting your account.');
+  if (await Order.exists({ customer: id, status: { $in: ['placed', 'confirmed', 'shipped', 'return_requested'] } })) throw new ApiError(409, 'You have an order on its way. Please wait for it to be delivered before deleting your account.');
+  await Customer.updateOne({ _id: id }, { $set: { name: 'Deleted user', phone: `deleted-${id}`, email: '', gender: '', dob: '', birthTime: '', birthPlace: '', city: '', photoUrl: '', addresses: [], familyMembers: [], interests: [], language: '', extraAnswers: {}, status: 'deleted' } });
+  await Promise.all([AiMessage.deleteMany({ customer: id }), AiUsage.deleteMany({ customer: id })]);
+  sendResponse(res, 200, 'Your account has been deleted');
+});
+
 // ---------- home / discovery ----------
-const HOME_TEXT = ['servicesTitle', 'expertsTitle', 'dailyBadge', 'dailyTitle', 'dailySubtitle', 'dailyCta', 'dailyImage', 'dailyLink'];
-const HOME_FLAGS = ['showServices', 'showDaily', 'showExperts', 'showStore'];
+// one image per home shortcut, uploaded by the admin (Admin > Global > App customization > Poster & home sections)
+export const TILE_KEYS = ['kundli', 'milan', 'rashifal', 'predictions', 'ai'].map((k) => `tile_${k}`);
+const HOME_TEXT = [...TILE_KEYS, 'aiQuestions', 'popupImage', 'popupTitle', 'popupHeading', 'popupButton', 'plansTitle', 'servicesTitle', 'expertsTitle', 'dailyTitle', 'dailyImage', 'dailyLink'];
+const HOME_FLAGS = ['showPlans', 'showServices', 'showDaily', 'showExperts', 'showStore', 'showTools', 'showAi', 'showSlider', 'showCallChat', 'showPopup'];
 /** Whitelists what the admin's "Home screen" settings expose to the app (text, an image path and on/off switches). */
 const publicHomeConfig = (v = {}) => {
   const out = {};
-  for (const k of HOME_TEXT) out[k] = typeof v[k] === 'string' ? v[k].slice(0, 200) : '';
+  for (const k of HOME_TEXT) out[k] = typeof v[k] === 'string' ? v[k].slice(0, 300) : '';
   for (const k of HOME_FLAGS) out[k] = v[k] !== false && v[k] !== 'false';
-  if (out.dailyImage && !/^(\/|https?:\/\/)/.test(out.dailyImage)) out.dailyImage = '';
+  for (const k of ['dailyImage', 'popupImage', ...TILE_KEYS]) if (out[k] && !/^(\/|https?:\/\/)/.test(out[k])) out[k] = '';
   return out;
 };
 export const home = asyncHandler(async (req, res) => {
-  const me = await Customer.findById(req.user.sub).select('dob birthTime').lean();
+  const me = await Customer.findById(req.user.sub).select('dob birthTime walletBalance').lean();
   const sign = moonSign(me?.dob, me?.birthTime);
-  const [freeChat, { ai }] = await Promise.all([freeChatOffer(req.user.sub), getPricing()]);
+  const [freeChat, { ai }, plans, mySubs] = await Promise.all([freeChatOffer(req.user.sub), getPricing(), activePlans('user'), mySubscriptions({ customer: req.user.sub })]);
+  const now = new Date();
+  const activePlanIds = mySubs.filter((s) => s.status === 'active' && s.startsAt <= now).map((s) => String(s.plan));
   const [services, banners, categories, topAstrologers, shopCategories, myHoroscopes, featuredProducts, reports, homeSetting] = await Promise.all([
-    AstroService.find({ active: true, type: 'Consultation' }).select('name tagline imageUrl icon category price').sort({ sortOrder: 1, name: 1 }).limit(12).lean(),
+    AstroService.find({ active: true, type: 'Consultation' }).select('name tagline imageUrl icon category price').sort({ sortOrder: 1, name: 1 }).limit(100).lean(),
     Banner.find({ active: true }).sort({ sortOrder: 1 }).limit(10).lean(),
     AstroCategory.find({ active: true }).sort({ name: 1 }).lean(),
     topExperts(),
@@ -92,7 +113,8 @@ export const home = asyncHandler(async (req, res) => {
   ]);
   const pick = (period) => myHoroscopes.find((h) => h.period === period)?.content || '';
   const myHoroscope = sign ? { sign, daily: pick('daily'), weekly: pick('weekly'), monthly: pick('monthly') } : null;
-  sendResponse(res, 200, 'OK', { services, banners, categories, topAstrologers, shopCategories, myHoroscope, needsDob: !sign, featuredProducts: featuredProducts.map(publicSeller), reports, homeConfig: publicHomeConfig(homeSetting?.value), freeChat, ai: { enabled: ai.enabled, dailyFree: ai.dailyFree, freeMinutes: ai.freeMinutes } });
+  await addOffer(topAstrologers);
+  sendResponse(res, 200, 'OK', { services, banners, categories, topAstrologers, shopCategories, myHoroscope, needsDob: !sign, featuredProducts: featuredProducts.map(publicSeller), reports, homeConfig: publicHomeConfig(homeSetting?.value), walletBalance: me?.walletBalance ?? 0, plans, activePlanIds, freeChat, ai: { enabled: ai.enabled, dailyFree: ai.dailyFree, freeMinutes: ai.freeMinutes } });
 });
 
 /** Six experts for the home screen: those whose plan features them come first. */
@@ -111,10 +133,23 @@ export const banners = asyncHandler(async (req, res) => {
   sendResponse(res, 200, 'OK', await Banner.find({ active: true, placement: { $in: placements } }).sort({ sortOrder: 1 }).limit(10).lean());
 });
 
+/** During an admin offer every card shows the usual rate struck through and `offerRate` beside it. */
+const addOffer = async (astrologers) => {
+  const { consultation } = await getPricing();
+  if (!(consultation.offerPercent > 0)) return;
+  for (const a of astrologers) if (a.consultationCharge > 0) a.offerRate = discountedRate(a.consultationCharge, consultation.offerPercent);
+};
+
 export const listAstrologers = asyncHandler(async (req, res) => {
   const { p, limit, skip } = page(req);
   const q = { status: 'approved', accountType: { $ne: 'vendor' } };
   if (str(req.query.category)) q.category = str(req.query.category);
+  // a service from the home screen: astrologers who offer it, plus those of its category
+  const service = str(req.query.service);
+  if (service) {
+    const svc = await AstroService.findOne({ name: service, active: true }).select('category').lean();
+    q.$and = [{ $or: [{ servicesOffered: service }, ...(svc?.category ? [{ category: svc.category }] : [])] }];
+  }
   if (['1', 'true'].includes(str(req.query.online))) q.isOnline = true;
   if (str(req.query.language)) q.languages = new RegExp(escapeRegex(str(req.query.language)), 'i');
   if (str(req.query.search).trim()) {
@@ -123,25 +158,44 @@ export const listAstrologers = asyncHandler(async (req, res) => {
   }
   const sorts = { rating: { rating: -1 }, price_low: { consultationCharge: 1 }, price_high: { consultationCharge: -1 }, experience: { experience: -1 } };
   const sort = sorts[req.query.sort];
-  const projection = Object.fromEntries(PUBLIC_ASTRO.split(' ').map((k) => [k, 1]));
+  const fields = service ? `${PUBLIC_ASTRO} servicePrices` : PUBLIC_ASTRO;
+  const projection = Object.fromEntries(fields.split(' ').map((k) => [k, 1]));
   // "Recommended": online first, then plans with priority listing, then rating
   const find = sort
-    ? Astrologer.find(q).select(PUBLIC_ASTRO).sort(sort).skip(skip).limit(limit).lean()
+    ? Astrologer.find(q).select(fields).sort(sort).skip(skip).limit(limit).lean()
     : Astrologer.aggregate([{ $match: q }, { $addFields: { boost: { $in: ['$_id', await holdersOf('priority_listing')] } } }, { $sort: { isOnline: -1, boost: -1, rating: -1, _id: 1 } }, { $skip: skip }, { $limit: limit }, { $project: projection }]);
   const [items, total] = await Promise.all([find, Astrologer.countDocuments(q)]);
   await markPremium(items);
+  await addOffer(items);
+  if (service) {
+    const pricing = await getPricing();
+    for (const a of items) {
+      const own = a.servicesOffered?.includes(service) && a.servicePrices?.find((p) => p.name === service && p.price > 0);
+      if (own) a.serviceTotal = quoteService(pricing, own.price).total;
+      delete a.servicePrices;
+    }
+    // those who have set a price for this service come first, so the user can compare
+    items.sort((a, z) => Number(Boolean(z.serviceTotal)) - Number(Boolean(a.serviceTotal)));
+  }
   sendResponse(res, 200, 'OK', { items, total, page: p, pages: Math.max(1, Math.ceil(total / limit)) });
 });
 
 export const getAstrologer = asyncHandler(async (req, res) => {
-  const a = await Astrologer.findOne({ _id: req.params.id, status: 'approved', accountType: { $ne: 'vendor' } }).select(PUBLIC_ASTRO).lean();
+  const a = await Astrologer.findOne({ _id: req.params.id, status: 'approved', accountType: { $ne: 'vendor' } }).select(`${PUBLIC_ASTRO} servicePrices`).lean();
   if (!a) throw new ApiError(404, 'Astrologer not found');
   // the price the user will really pay per minute, in each mode (the admin's rate wins over the astrologer's own)
   const pricing = await getPricing();
-  const off = (await perksFor('user', req.user.sub)).consultation_discount || 0;
+  const member = (await perksFor('user', req.user.sub)).consultation_discount || 0;
+  const offer = pricing.consultation.offerPercent;
+  const off = Math.max(member, offer);
   a.freeChat = await freeChatOffer(req.user.sub);
   a.rates = Object.fromEntries(['chat', 'audio', 'video'].map((m) => [m, { enabled: pricing.consultation[m].enabled, perMinute: discountedRate(ratePerMinute(pricing, a, m), off), fullPerMinute: ratePerMinute(pricing, a, m), minMinutes: pricing.consultation[m].minMinutes }]));
-  a.memberDiscount = off;
+  a.memberDiscount = member > offer ? member : 0;
+  a.offerPercent = offer >= member ? offer : 0;
+  // one final price per service (charge + platform fee + GST), worked out here; the parts are shown on the bill
+  a.serviceMinutes = pricing.service.minutes;
+  a.services = (a.servicePrices || []).filter((p) => p.price > 0 && a.servicesOffered?.includes(p.name)).map((p) => ({ name: p.name, total: quoteService(pricing, p.price).total }));
+  delete a.servicePrices;
   await markPremium([a]);
   a.gstPercent = pricing.consultation.gstPercent;
   a.gstInclusive = pricing.consultation.gstInclusive;
@@ -188,7 +242,7 @@ export const buySubscription = asyncHandler(async (req, res) => {
 // ---------- consultations ----------
 export const bookConsultation = asyncHandler(async (req, res) => {
   const b = req.body || {};
-  sendResponse(res, 201, 'Booking requested', await createBooking({ customerId: req.user.sub, astrologerId: b.astrologerId, mode: b.mode, scheduledAt: b.scheduledAt, durationMinutes: b.durationMinutes }));
+  sendResponse(res, 201, 'Booking requested', await createBooking({ customerId: req.user.sub, astrologerId: b.astrologerId, mode: b.mode, scheduledAt: b.scheduledAt, durationMinutes: b.durationMinutes, serviceName: typeof b.serviceName === 'string' ? b.serviceName : '' }));
 });
 
 export const myBookings = asyncHandler(async (req, res) => {

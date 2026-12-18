@@ -9,6 +9,7 @@ import { Booking } from '../models/booking.model.js';
 import { Dispute } from '../models/dispute.model.js';
 import { Complaint } from '../models/complaint.model.js';
 import { AstroService, Horoscope, AstroReport } from '../models/astroContent.model.js';
+import { AiGuide, seedGuides } from '../../../user/aiGuides.js';
 import { Transaction, Payout } from '../models/finance.model.js';
 import { Product } from '../../../ecommerce/admin/models/catalog.model.js';
 import { Banner, PushNotification } from '../models/marketing.model.js';
@@ -60,7 +61,30 @@ astrologers.update = asyncHandler(async (req, res, next) => {
     await notify({ role: 'VENDOR', id: req.params.id, type: 'account', title: STATUS_NOTE[after.status][0], body: STATUS_NOTE[after.status][1], link: '' });
   }
 });
-export const categories = makeCrud(AstroCategory, { search: ['name'], filters: ['active'], sort: { name: 1 } });
+// Category -> Service -> Astrologer -> charge. The links are by name, so a rename or delete is carried through here.
+export const categories = makeCrud(AstroCategory, {
+  search: ['name'], filters: ['active'], sort: { name: 1 },
+  decorate: (items) => Promise.all(items.map(async (c) => {
+    [c.serviceCount, c.astrologerCount] = await Promise.all([AstroService.countDocuments({ category: c.name }), Astrologer.countDocuments({ category: c.name, accountType: { $ne: 'vendor' } })]);
+  })),
+});
+const updateCategory = categories.update;
+categories.update = asyncHandler(async (req, res, next) => {
+  const before = await AstroCategory.findById(req.params.id).select('name').lean();
+  await updateCategory(req, res, next);
+  const after = await AstroCategory.findById(req.params.id).select('name').lean();
+  if (before && after && before.name !== after.name) {
+    await Promise.all([AstroService.updateMany({ category: before.name }, { category: after.name }), Astrologer.updateMany({ category: before.name }, { category: after.name })]);
+  }
+});
+const removeCategory = categories.remove;
+categories.remove = asyncHandler(async (req, res, next) => {
+  const c = await AstroCategory.findById(req.params.id).select('name').lean();
+  if (c && ((await AstroService.exists({ category: c.name })) || (await Astrologer.exists({ category: c.name })))) {
+    throw new ApiError(409, 'Services or astrologers still use this category. Move them first, or switch the category off.');
+  }
+  await removeCategory(req, res, next);
+});
 export const bookings = makeCrud(Booking, {
   search: ['bookingId'],
   filters: ['status', 'mode'],
@@ -81,8 +105,30 @@ export const disputes = makeCrud(Dispute, {
   populate: [refCustomer, { path: 'booking', select: 'bookingId' }],
 });
 export const complaints = makeCrud(Complaint, { search: ['subject'], filters: ['status'], populate: [refCustomer] });
-export const services = makeCrud(AstroService, { search: ['name'], filters: ['type', 'active'] });
+export const services = makeCrud(AstroService, {
+  search: ['name'], filters: ['type', 'active'],
+  decorate: (items) => Promise.all(items.map(async (s) => { s.astrologerCount = await Astrologer.countDocuments({ servicesOffered: s.name }); })),
+});
+const updateService = services.update;
+services.update = asyncHandler(async (req, res, next) => {
+  const before = await AstroService.findById(req.params.id).select('name').lean();
+  await updateService(req, res, next);
+  const after = await AstroService.findById(req.params.id).select('name').lean();
+  if (before && after && before.name !== after.name) {
+    await Astrologer.updateMany({ servicesOffered: before.name }, { $set: { 'servicesOffered.$': after.name } });
+    await Astrologer.updateMany({ 'servicePrices.name': before.name }, { $set: { 'servicePrices.$.name': after.name } });
+  }
+});
+const removeService = services.remove;
+services.remove = asyncHandler(async (req, res, next) => {
+  const s = await AstroService.findById(req.params.id).select('name').lean();
+  await removeService(req, res, next);
+  if (s && !(await AstroService.exists({ name: s.name }))) await Astrologer.updateMany({ servicesOffered: s.name }, { $pull: { servicesOffered: s.name, servicePrices: { name: s.name } } });
+});
 export const horoscopes = makeCrud(Horoscope, { search: ['sign', 'content'], filters: ['period', 'sign'], sort: { publishDate: -1, sign: 1 } });
+export const aiGuides = makeCrud(AiGuide, { search: ['name', 'topic'], sort: { sortOrder: 1, createdAt: 1 } });
+const listGuides = aiGuides.list;
+aiGuides.list = asyncHandler(async (req, res, next) => { await seedGuides(); await listGuides(req, res, next); });
 export const reports = makeCrud(AstroReport, { search: ['name'], filters: ['active'] });
 export const transactions = makeCrud(Transaction, { search: ['txnId', 'customerName', 'reference'], filters: ['status', 'type', 'module', 'method'] });
 export const payouts = makeCrud(Payout, { search: ['vendorName'], filters: ['status', 'module'] });

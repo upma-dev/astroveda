@@ -14,6 +14,7 @@ import { cancelBooking, completeBooking, isInstant } from '../../astrology/servi
 import { startCall } from '../../calls/call.service.js';
 import { applyOrderStatus } from '../../ecommerce/services/order.service.js';
 import { notify } from '../../../core/notifications/notify.js';
+import { PushToken } from '../../../core/notifications/push.js';
 import { broadcastPresence } from '../../../realtime/socket.js';
 import { hasLoginSelfie, useSwitchSelfie } from '../../selfie/selfie.js';
 import { pointOf } from '../../delivery/delivery.service.js';
@@ -53,6 +54,26 @@ export const getMe = asyncHandler(async (req, res) => {
   const v = await me(req);
   const selfieRequired = v.accountType !== 'vendor' && !(await hasLoginSelfie(req.user));
   sendResponse(res, 200, 'OK', { ...v.toObject(), selfieRequired });
+});
+
+/**
+ * A partner removes their own account. Refused while a consultation, an order or money is still open. Personal and KYC
+ * details are erased; past bookings and bills stay, pointing at "Deleted partner".
+ */
+export const deleteMe = asyncHandler(async (req, res) => {
+  if (req.body?.confirm !== 'DELETE') throw new ApiError(400, 'Type DELETE to confirm');
+  const v = await me(req);
+  if (await Booking.exists({ astrologer: v._id, status: { $in: ['pending', 'accepted'] } })) throw new ApiError(409, 'You have a consultation in progress. Finish or reject it before deleting your account.');
+  if (await Order.exists({ 'items.vendorId': v._id, status: { $in: ['placed', 'confirmed', 'shipped', 'return_requested'] } })) throw new ApiError(409, 'You have orders that are not delivered yet. Complete them before deleting your account.');
+  if (await Payout.exists({ vendorId: v._id, status: 'pending', payable: { $gt: 0 } })) throw new ApiError(409, 'Some of your earnings are not paid to you yet. Please collect them before deleting your account.');
+  await Astrologer.collection.updateOne({ _id: v._id }, {
+    $set: { name: 'Deleted partner', phone: `deleted-${v._id}`, email: '', bio: '', languages: '', imageUrl: '', city: '', lat: null, lng: null, servicesOffered: [], servicePrices: [], availability: [], certifications: [], documents: [], requestedCharge: null, isOnline: false, status: 'deleted' },
+    $unset: { kyc: '' },
+  });
+  await Promise.all([Product.updateMany({ vendorId: v._id }, { active: false }), PushToken.deleteMany({ user: v._id })]);
+  broadcastPresence(v._id, false);
+  await notify({ role: 'ADMIN', type: 'astrologer', title: 'Partner deleted their account', body: `${v.name} (${v.accountType})`, link: '/admin/astrology/astrologers' });
+  sendResponse(res, 200, 'Your account has been deleted');
 });
 
 export const updateMe = asyncHandler(async (req, res) => {

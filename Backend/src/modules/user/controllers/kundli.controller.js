@@ -1,15 +1,18 @@
-import Anthropic from '@anthropic-ai/sdk';
-import { config } from '../../../config/env.js';
 import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { ApiError } from '../../../utils/ApiError.js';
 import { sendResponse } from '../../../utils/response.js';
 import { SIGNS, predictionFor } from '../../../utils/jyotish.js';
 import { buildKundli, matchKundli, plainReading } from '../../../utils/kundli.js';
-import { CITY_LIST, findCity } from '../../../utils/cities.js';
+import { CITY_LIST } from '../../../utils/cities.js';
+import { resolvePlace } from '../places.js';
 import { getPricing, toolPrice } from '../../../core/pricing/pricing.service.js';
 import { debitWallet, creditWallet, logTransaction } from '../../../core/services/wallet.service.js';
 import { Customer } from '../../astrology/admin/models/customer.model.js';
 import { Horoscope } from '../../astrology/admin/models/astroContent.model.js';
+import { Transaction } from '../../astrology/admin/models/finance.model.js';
+import { kundliPdf } from '../../../core/mail/pdf.js';
+import { completeText } from '../../assistant/assistant.controller.js';
+import { cachedAnswer } from '../../../core/aiCache.js';
 
 // Free for every signed-in user, and for any person's birth details (not only their own).
 const person = (p, label) => {
@@ -21,33 +24,25 @@ const person = (p, label) => {
 
 export const cities = asyncHandler(async (_req, res) => sendResponse(res, 200, 'OK', CITY_LIST.map(({ name, state }) => ({ name, state }))));
 
-let client = null;
-/** A warm, short reading from the chart. Returns '' when no AI key is set or the call fails (the plain reading is used instead). */
+/** A warm, short reading from the chart, by the app's AI (Gemini, then the backup). Returns '' if none answers. */
 async function aiReading(k, name) {
-  if (!config.anthropicApiKey) return '';
-  try {
-    client ||= new Anthropic({ apiKey: config.anthropicApiKey });
-    const chart = {
-      lagna: k.lagna?.sign, moonSign: k.moonSign.sign, nakshatra: k.nakshatra, manglik: k.manglik.isManglik,
-      planets: k.planets.map((p) => `${p.name} in ${p.sign}${p.house ? ` (house ${p.house})` : ''}${p.retro ? ' retrograde' : ''}`),
-      currentMahadasha: k.dasha.list.find((d) => d.current), currentAntardasha: k.dasha.antar.find((d) => d.current),
-    };
-    const r = await client.messages.create({
-      model: config.anthropicModel,
-      max_tokens: 900,
-      system: 'You are Samadhan AI, a kind Vedic astrologer. Write in clear, professional English (use Hindi terms such as Lagna, Dasha, Nakshatra where natural). Use only the chart given. Cover personality, career, relationships, health and the current dasha in short paragraphs with **bold** headings. No fear-mongering, no medical or financial guarantees. End with one line that astrology is guidance, and suggest talking to a live astrologer for deeper advice.',
-      messages: [{ role: 'user', content: `Birth chart${name ? ` of ${name}` : ''}:\n${JSON.stringify(chart)}` }],
-    });
-    return r.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
-  } catch (e) {
-    console.error('kundli AI reading failed:', e?.message || e);
-    return '';
-  }
+  const chart = {
+    lagna: k.lagna?.sign, moonSign: k.moonSign.sign, nakshatra: k.nakshatra, manglik: k.manglik.isManglik,
+    planets: k.planets.map((p) => `${p.name} in ${p.sign}${p.house ? ` (house ${p.house})` : ''}${p.retro ? ' retrograde' : ''}`),
+    currentMahadasha: k.dasha.list.find((d) => d.current), currentAntardasha: k.dasha.antar.find((d) => d.current),
+  };
+  // the same birth details (screen, then PDF) reuse one answer
+  const request = {
+    system: 'You are Samadhan AI, a kind Vedic astrologer. Write in clear, professional English, in Latin letters only (use Hindi terms such as Lagna, Dasha, Nakshatra where natural). Use only the chart given. Cover personality, career, relationships, health and the current dasha in short paragraphs with **bold** headings, under 250 words in all. No fear-mongering, no medical or financial guarantees. End with one line that astrology is guidance, and suggest talking to a live astrologer for deeper advice.',
+    prompt: `Birth chart${name ? ` of ${name}` : ''}:\n${JSON.stringify(chart)}`,
+    maxTokens: 1200,
+  };
+  return cachedAnswer(request, () => completeText(request));
 }
 
 /** What the admin set for a tool (Price Management): on/off, price, and the date it stays free until. */
 const toolInfo = (pricing, key) => ({ enabled: pricing.tools[key].enabled, price: pricing.tools[key].price, freeUntil: pricing.tools[key].freeUntil, charge: toolPrice(pricing, key) });
-export const tools = asyncHandler(async (_req, res) => { const p = await getPricing(); sendResponse(res, 200, 'OK', { kundli: toolInfo(p, 'kundli'), milan: toolInfo(p, 'milan') }); });
+export const tools = asyncHandler(async (_req, res) => { const p = await getPricing(); sendResponse(res, 200, 'OK', { kundli: toolInfo(p, 'kundli'), milan: toolInfo(p, 'milan'), kundliPdf: toolInfo(p, 'kundliPdf') }); });
 
 /** Takes the tool's price from the wallet (nothing while it is free). Returns a function that gives the money back. */
 async function charge(req, pricing, key, label) {
@@ -63,14 +58,34 @@ async function charge(req, pricing, key, label) {
 
 export const kundli = asyncHandler(async (req, res) => {
   const p = person(req.body, 'Kundli');
-  const city = findCity(req.body?.place);
+  const city = await resolvePlace(req.body?.place);
   const k = buildKundli({ ...p, place: city });
   if (!k) throw new ApiError(400, 'Please enter a valid date of birth (not in the future)');
   if (!city && req.body?.place) throw new ApiError(400, 'Please choose the place of birth from the list');
   const refund = await charge(req, await getPricing(), 'kundli', 'Kundli');
+  let written;
   let reading;
-  try { reading = (await aiReading(k, p.name)) || plainReading(k); } catch (e) { await refund(); throw e; }
-  sendResponse(res, 200, 'OK', { name: p.name, ...k, reading, ai: Boolean(config.anthropicApiKey) });
+  try { written = await aiReading(k, p.name); reading = written || plainReading(k); } catch (e) { await refund(); throw e; }
+  sendResponse(res, 200, 'OK', { name: p.name, ...k, reading, ai: Boolean(written) });
+});
+
+/** The Kundli as a PDF, at the price the admin set. The same person's PDF can be downloaded again free for 24 hours. */
+export const kundliDownload = asyncHandler(async (req, res) => {
+  const p = person(req.body, 'Kundli');
+  const city = await resolvePlace(req.body?.place);
+  const k = buildKundli({ ...p, place: city });
+  if (!k) throw new ApiError(400, 'Please enter a valid date of birth (not in the future)');
+  const pricing = await getPricing();
+  if (!pricing.tools.kundliPdf.enabled) throw new ApiError(503, 'Kundli PDF is not available right now.');
+  const label = `Kundli PDF · ${p.name || 'no name'} · ${p.dob} ${p.time} · ${city?.name || ''}`;
+  const paid = await Transaction.exists({ customer: req.user.sub, reference: label, status: 'success', createdAt: { $gt: new Date(Date.now() - 24 * 3_600_000) } });
+  // stop before the costly part if the wallet cannot pay
+  const price = paid ? 0 : toolPrice(pricing, 'kundliPdf');
+  if (price > 0 && !(await Customer.exists({ _id: req.user.sub, walletBalance: { $gte: price } }))) throw new ApiError(400, `Please add money to your wallet. This PDF costs Rs. ${price}.`);
+  const reading = (await aiReading(k, p.name)) || plainReading(k);
+  const file = await kundliPdf({ business: pricing.business, kundli: k, name: p.name, reading });
+  if (price > 0) await charge(req, pricing, 'kundliPdf', label); // only once the file is ready
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="kundli.pdf"' }).send(file);
 });
 
 export const milan = asyncHandler(async (req, res) => {

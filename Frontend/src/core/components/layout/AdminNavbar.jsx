@@ -1,3 +1,5 @@
+import useTranslation from '@/i18n/useTranslation'
+import LanguageSelect from '@user/components/LanguageSelect'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Menu, LogOut, ChevronDown } from 'lucide-react'
@@ -7,6 +9,7 @@ import NotificationBell from '@/realtime/NotificationBell'
 import { LogoEmblem } from '@/shared/components/Logo'
 
 export default function AdminNavbar({ onMenuClick }) {
+  useTranslation()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const admin = getAdmin()
@@ -40,6 +43,7 @@ export default function AdminNavbar({ onMenuClick }) {
         </div>
 
         <div className="flex items-center gap-3">
+        <LanguageSelect />
         <NotificationBell />
         <div className="relative" ref={ref}>
           <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-3 rounded-full border border-neutral-200 bg-neutral-50 py-1.5 pl-1.5 pr-3 transition-colors hover:bg-neutral-100">

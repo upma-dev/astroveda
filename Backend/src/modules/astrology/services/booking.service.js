@@ -3,7 +3,7 @@ import { Astrologer } from '../admin/models/astrologer.model.js';
 import { Customer } from '../admin/models/customer.model.js';
 import { ApiError } from '../../../utils/ApiError.js';
 import { creditWallet, debitWallet, logTransaction } from '../../../core/services/wallet.service.js';
-import { getPricing, quoteConsultation, istToday } from '../../../core/pricing/pricing.service.js';
+import { getPricing, quoteConsultation, quoteService, round2, istToday } from '../../../core/pricing/pricing.service.js';
 import { sendMail } from '../../../core/mail/mail.service.js';
 import { consultationBill, money } from '../../../core/mail/templates.js';
 import { finishSession } from './session.service.js';
@@ -28,7 +28,7 @@ export const freeChatOffer = async (customerId) => {
   return { available: before === 0, minutes: freeChat.minutes, until: freeChat.until };
 };
 
-export const createBooking = async ({ customerId, astrologerId, mode, scheduledAt, durationMinutes }) => {
+export const createBooking = async ({ customerId, astrologerId, mode, scheduledAt, durationMinutes, serviceName }) => {
   if (!MODES.includes(mode)) throw new ApiError(400, 'mode must be chat, audio or video');
   const pricing = await getPricing();
   if (!pricing.consultation[mode].enabled) throw new ApiError(400, `${mode[0].toUpperCase()}${mode.slice(1)} consultation is not available right now`);
@@ -36,22 +36,33 @@ export const createBooking = async ({ customerId, astrologerId, mode, scheduledA
   if (Number.isNaN(when.getTime()) || when.getTime() < Date.now() - 60_000) throw new ApiError(400, 'Choose a time slot in the future');
   // first chat free: the time is fixed by the admin, the user pays nothing, the platform pays the astrologer's share
   let free = false;
-  if (mode === 'chat' && (await freeChatOffer(customerId)).available) {
+  if (!serviceName && mode === 'chat' && (await freeChatOffer(customerId)).available) {
     const taken = await Customer.findOneAndUpdate({ _id: customerId, freeChatUsed: { $ne: true } }, { $set: { freeChatUsed: true } });
     free = Boolean(taken); // atomic: two taps at once cannot both get it
   }
-  const minutes = free ? pricing.freeChat.minutes : Math.floor(Number(durationMinutes));
+  const minutes = serviceName ? pricing.service.minutes : free ? pricing.freeChat.minutes : Math.floor(Number(durationMinutes));
   const min = Math.max(1, pricing.consultation[mode].minMinutes);
-  if (!free && !(minutes >= min && minutes <= 120)) throw new ApiError(400, `Duration must be between ${min} and 120 minutes`);
+  if (!serviceName && !free && !(minutes >= min && minutes <= 120)) throw new ApiError(400, `Duration must be between ${min} and 120 minutes`);
 
   const giveBack = () => (free ? Customer.updateOne({ _id: customerId }, { $set: { freeChatUsed: false } }) : null);
   const astrologer = await Astrologer.findOne({ _id: astrologerId, status: 'approved', accountType: { $ne: 'vendor' } });
   if (!astrologer) { await giveBack(); throw new ApiError(404, 'Astrologer not available'); }
-  const perks = await perksFor('user', customerId);
-  let quote = quoteConsultation(pricing, astrologer, mode, minutes, perks.consultation_discount);
+  let quote;
+  let service = null;
+  if (serviceName) {
+    // the charge always comes from the astrologer's saved price, never from the request
+    const own = astrologer.servicesOffered.includes(serviceName) && astrologer.servicePrices.find((p) => p.name === serviceName && p.price > 0);
+    if (!own) throw new ApiError(400, 'This service is not available from this astrologer');
+    const q = quoteService(pricing, own.price);
+    service = { serviceName: own.name, servicePrice: q.charge, platformFee: q.platformFee };
+    quote = { ...q, rate: 0, gstInclusive: false, discountNet: 0 };
+  } else {
+    const perks = await perksFor('user', customerId);
+    quote = quoteConsultation(pricing, astrologer, mode, minutes, perks.consultation_discount);
+  }
   if (free) {
     const full = quoteConsultation(pricing, astrologer, mode, minutes, 0);
-    quote = { ...quote, total: 0, net: 0, gst: 0, discountNet: full.net }; // the astrologer still earns on the full price
+    quote = { ...quote, total: 0, net: 0, gst: 0, discountNet: round2(full.net + full.discountNet) }; // the astrologer still earns on the full price
   }
   const amount = quote.total;
 
@@ -59,14 +70,14 @@ export const createBooking = async ({ customerId, astrologerId, mode, scheduledA
   if (amount > 0) await debitWallet(customerId, amount);
   try {
     const booking = await Booking.create({
-      customer: customerId, astrologer: astrologerId, mode, scheduledAt: when, durationMinutes: minutes, amount, paid: true,
+      ...service, customer: customerId, astrologer: astrologerId, mode, scheduledAt: when, durationMinutes: minutes, amount, paid: true,
       freeChat: free, ratePerMin: quote.rate, baseAmount: quote.net, gst: quote.gst, gstPercent: quote.gstPercent, gstInclusive: quote.gstInclusive, discountNet: quote.discountNet,
     });
     await Customer.updateOne({ _id: customerId }, { $inc: { bookingsCount: 1 } });
     if (isInstant(booking)) {
       emitTo('VENDOR', astrologerId, 'booking:request', { bookingId: booking._id, code: booking.bookingId, mode, minutes, amount, customerName: customer.name });
     }
-    await notify({ role: 'VENDOR', id: astrologerId, type: 'booking', title: 'New consultation request', body: `${customer.name} booked a ${mode} session (${minutes} min)`, link: '/vendor/consultations' });
+    await notify({ role: 'VENDOR', id: astrologerId, type: 'booking', title: 'New consultation request', body: `${customer.name} booked ${service ? `${service.serviceName} (your charge ${money(service.servicePrice)}) by ${mode}` : `a ${mode} session`} (${minutes} min)`, link: '/vendor/consultations' });
     await notify({ role: 'ADMIN', type: 'booking', title: 'New booking', body: `${booking.bookingId}: ${customer.name} → ${astrologer.name}, ${mode} ${minutes} min, ${money(amount)}`, link: '/admin/astrology/consultations' });
     if (amount > 0) {
       await logTransaction({ module: 'astrology', customer: customerId, customerName: customer.name, type: 'consultation', method: 'wallet', amount, status: 'success', reference: booking.bookingId });

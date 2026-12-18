@@ -52,6 +52,21 @@ const toDisk = async (file) => {
   return `/uploads/${name}`;
 };
 
+/**
+ * UPLOAD_PRIMARY=disk keeps pictures on this server (VPS) and uses Cloudinary only when writing the file fails.
+ * Otherwise (a host whose disk is wiped on every deploy) Cloudinary is used whenever it is set up.
+ */
+export const storeImage = async (file) => {
+  if (process.env.UPLOAD_PRIMARY !== 'disk') return (cloudOn() ? toCloudinary : toDisk)(file);
+  try {
+    return await toDisk(file);
+  } catch (e) {
+    if (!cloudOn()) throw e;
+    console.error('disk upload failed, using Cloudinary:', e.message);
+    return toCloudinary(file);
+  }
+};
+
 /** Reads the multipart field "file" into memory. */
 export function receiveImage(req, res, next) {
   upload.single('file')(req, res, (err) => {
@@ -65,6 +80,6 @@ export const uploadImage = [
   receiveImage,
   asyncHandler(async (req, res) => {
     if (!req.file) throw new ApiError(400, 'Choose an image to upload');
-    sendResponse(res, 201, 'Uploaded', { url: await (cloudOn() ? toCloudinary : toDisk)(req.file) });
+    sendResponse(res, 201, 'Uploaded', { url: await storeImage(req.file) });
   }),
 ];

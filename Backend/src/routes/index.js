@@ -1,3 +1,7 @@
+import { getUiLanguage, putUiLanguage } from '../core/settings/uiLanguage.js';
+import systemRoutes from '../core/system/system.routes.js';
+// import { contentTranslations, liveTranslate } from '../modules/i18n/content.js';
+import { userLive, vendorLive } from '../modules/live/live.js';
 import express from 'express';
 import authRoutes from '../core/auth/auth.routes.js';
 import { authMiddleware, requireRole } from '../core/auth/auth.middleware.js';
@@ -28,6 +32,9 @@ router.get('/v1/health', (_req, res) => res.status(200).json({ status: 'UP', mes
 
 // Public (no login): login-screen images etc. managed by the admin
 router.get('/v1/public/app-config', appConfig);
+// Translation is now done in the browser by Google (Frontend/src/i18n/translate.js)
+// router.get('/v1/public/translations/:lang', contentTranslations);
+// router.post('/v1/translate', authMiddleware, rateLimit({ windowMs: 60_000, max: 30, keyGenerator: (req) => req.user.sub }), liveTranslate);
 router.get('/v1/public/signup-config', getSignupConfig);
 router.get('/v1/public/partner-signup', getPartnerSignup);
 router.get('/v1/public/partner-options', partnerOptions);
@@ -46,6 +53,7 @@ const as = (role) => [authMiddleware, requireRole(role)];
 
 router.get('/v1/admin/settings/:key', as('ADMIN'), getSetting);
 router.put('/v1/admin/settings/:key', as('ADMIN'), putSetting);
+router.use('/v1/admin/system', as('ADMIN'), systemRoutes);
 router.get('/v1/admin/pricing', as('ADMIN'), adminGetPricing);
 router.put('/v1/admin/pricing', as('ADMIN'), adminPutPricing);
 router.post('/v1/admin/uploads', as('ADMIN'), uploadImage);
@@ -63,6 +71,8 @@ router.use('/v1/admin/ecommerce', as('ADMIN'), ecommerceAdminRoutes);
 // Notifications + calls: same handlers for every role, scoped by the token
 for (const [prefix, role] of [['admin', 'ADMIN'], ['user', 'USER'], ['vendor', 'VENDOR']]) { // DELIVERY BOY (OFF): ['delivery', 'DELIVERY']
   router.use(`/v1/${prefix}/push-token`, as(role), pushRoutes);
+  router.get(`/v1/${prefix}/language`, as(role), getUiLanguage);
+  router.put(`/v1/${prefix}/language`, as(role), putUiLanguage);
   router.get(`/v1/${prefix}/notifications`, as(role), listNotifications);
   router.post(`/v1/${prefix}/notifications/read-all`, as(role), markAllRead);
   router.delete(`/v1/${prefix}/notifications`, as(role), clearAll);
@@ -76,6 +86,8 @@ router.use('/v1/vendor/chats', as('VENDOR'), chatRoutes);
 // DELIVERY BOY (OFF): router.use('/v1/delivery', as('DELIVERY'), deliveryRoutes);
 // DELIVERY BOY (OFF): router.use('/v1/admin/ecommerce', as('ADMIN'), deliveryAdmin);
 router.use('/v1/admin/ecommerce', as('ADMIN'), courierAdmin);
+router.use('/v1/user/live', as('USER'), userLive);
+router.use('/v1/vendor/live', as('VENDOR'), vendorLive);
 router.use('/v1/user', as('USER'), userRoutes);
 router.use('/v1/vendor', as('VENDOR'), vendorRoutes);
 

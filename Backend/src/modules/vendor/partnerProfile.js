@@ -58,6 +58,11 @@ export const cleanPartnerProfile = (b = {}) => {
   }
   if (b.kyc && typeof b.kyc === 'object') { const k = cleanKyc(b.kyc); if (Object.keys(k).length) set.kyc = k; }
   if (Array.isArray(b.servicesOffered)) set.servicesOffered = b.servicesOffered.slice(0, 30).map((s) => str(s).slice(0, 80));
+  if (Array.isArray(b.servicePrices)) {
+    set.servicePrices = b.servicePrices.slice(0, 30)
+      .map((p) => ({ name: str(p?.name).slice(0, 80), price: Math.round(Number(p?.price)) }))
+      .filter((p) => p.name && p.price > 0 && p.price <= 100000);
+  }
   if (Array.isArray(b.availability)) set.availability = b.availability.slice(0, 21).map((a) => ({ day: str(a.day).slice(0, 12), from: str(a.from).slice(0, 5), to: str(a.to).slice(0, 5) }));
   return set;
 };

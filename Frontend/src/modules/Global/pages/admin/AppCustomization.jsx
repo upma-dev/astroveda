@@ -34,15 +34,29 @@ const LOGIN_PHOTOS = {
 const isLoginPage = (p) => p in LOGIN_PHOTOS
 
 const HOME_FIELDS = [
-  { name: 'showDaily', label: 'Poster', type: 'checkbox', checkboxLabel: 'Show the poster card', defaultValue: true, full: true },
-  { name: 'dailyBadge', label: 'Badge', placeholder: 'Popular' },
-  { name: 'dailyTitle', label: 'Title', placeholder: 'Daily Horoscope' },
-  { name: 'dailySubtitle', label: 'Text', placeholder: 'Know what the stars have in store for you today.', full: true },
-  { name: 'dailyCta', label: 'Button text', placeholder: 'Read Now' },
-  { name: 'dailyLink', label: 'Button link', placeholder: "Empty = open the user's own horoscope" },
-  { name: 'dailyImage', label: 'Artwork (optional)', type: 'image', full: true },
+  { name: 'showDaily', label: 'Daily Horoscope', type: 'checkbox', checkboxLabel: 'Show the Daily Horoscope button', defaultValue: true, full: true },
+  { name: 'dailyTitle', label: 'Button name', placeholder: 'Daily Horoscope' },
+  { name: 'dailyLink', label: 'Opens this link', placeholder: "Empty = open the user's own horoscope" },
+  { name: 'dailyImage', label: 'Button picture (optional)', type: 'image', full: true },
 ]
+const POPUP_FIELDS = [
+  { name: 'showPopup', label: 'Popup', type: 'checkbox', checkboxLabel: 'Show the free chat popup when the app opens', defaultValue: true, full: true },
+  { name: 'popupTitle', label: 'Small line', placeholder: 'Consult with our AI Astrologers' },
+  { name: 'popupHeading', label: 'Big heading', placeholder: 'Get Your Free Chat' },
+  { name: 'popupButton', label: 'Button text', placeholder: 'Chat Free Now' },
+  { name: 'popupImage', label: 'Poster picture (empty = the AI astrologers on a sunrise design)', type: 'image', full: true },
+]
+const TILE_FIELDS = [
+  ['kundli', 'Kundli AI'], ['milan', 'Kundli Milan'], ['rashifal', 'Rashifal'], ['predictions', 'Predictions'], ['ai', 'AI Astrologer card'],
+].map(([k, label]) => ({ name: `tile_${k}`, label: `${label} picture`, type: 'image' }))
 const SECTION_FIELDS = [
+  { name: 'showTools', label: 'Shortcuts', type: 'checkbox', checkboxLabel: 'Show Kundli AI, Kundli Milan, Rashifal and Predictions', defaultValue: true },
+  { name: 'showAi', label: 'AI Astrologer', type: 'checkbox', checkboxLabel: 'Show the AI search bar and AI astrologers', defaultValue: true },
+  { name: 'aiQuestions', label: 'Search bar questions (one per line)', type: 'textarea', placeholder: 'When will I get married?', full: true },
+  { name: 'showSlider', label: 'Home slider', type: 'checkbox', checkboxLabel: 'Show the big slider', defaultValue: true },
+  { name: 'showCallChat', label: 'Call & Chat', type: 'checkbox', checkboxLabel: 'Show the round astrologer photos', defaultValue: true },
+  { name: 'showPlans', label: 'Membership', type: 'checkbox', checkboxLabel: 'Show the membership plans on the home screen', defaultValue: true },
+  { name: 'plansTitle', label: 'Plans heading', placeholder: 'Membership Plans' },
   { name: 'showServices', label: 'Services', type: 'checkbox', checkboxLabel: 'Show service tiles', defaultValue: true },
   { name: 'servicesTitle', label: 'Services heading', placeholder: 'Our Services' },
   { name: 'showExperts', label: 'Experts', type: 'checkbox', checkboxLabel: 'Show the expert astrologers list', defaultValue: true },
@@ -206,9 +220,17 @@ export default function AppCustomization({ page }) {
 
           {page === 'poster' && (
             <>
-              <Card title="Poster card">{form(HOME_FIELDS, 'home')}{SaveBar}</Card>
-              <Card title="Section headings">
-                <p className="mb-4 text-sm text-slate-500">Service tiles come from Services, the expert list from Astrologers.</p>
+              <Card title="Free chat popup">
+                <p className="mb-4 text-sm text-slate-500">Shown once each time the app is opened, only while the user has free AI chat left. A wide picture (about 800 x 600) fits best.</p>
+                {form(POPUP_FIELDS, 'home')}{SaveBar}
+              </Card>
+              <Card title="Daily Horoscope button">{form(HOME_FIELDS, 'home')}{SaveBar}</Card>
+              <Card title="Home shortcut pictures">
+                <p className="mb-4 text-sm text-slate-500">Upload your own picture for each shortcut on the home screen. A small square image (about 200 x 200) works best. Leave empty to keep the default icon.</p>
+                {form(TILE_FIELDS, 'home')}{SaveBar}
+              </Card>
+              <Card title="Home sections (on / off and headings)">
+                <p className="mb-4 text-sm text-slate-500">Add, edit or switch off single services in Astrology > Services. The expert list comes from Astrologers.</p>
                 {form(SECTION_FIELDS, 'home')}{SaveBar}
               </Card>
             </>

@@ -27,8 +27,8 @@ const Disputes = A('Disputes')
 const CommHistory = A('CommunicationHistory')
 const ChatTranscript = A('ChatTranscript')
 const Services = A('Services')
+const AiAstrologers = A('AiAstrologers')
 const Horoscope = A('Horoscope')
-const ServiceReports = A('ServiceReports')
 const AstroTransactions = A('Transactions')
 const AstroPayouts = A('Payouts')
 const AstroCommission = A('Commission')
@@ -43,6 +43,9 @@ const PriceManagement = lazy(() => import('../modules/Global/pages/admin/PriceMa
 const LandingManagement = lazy(() => import('../modules/Global/pages/admin/LandingManagement.jsx'))
 const LegalPages = lazy(() => import('../modules/Global/pages/admin/LegalPages.jsx'))
 const MessagesEmails = lazy(() => import('../modules/Global/pages/admin/MessagesEmails.jsx'))
+const BusinessSettings = lazy(() => import('../modules/Global/pages/admin/BusinessSettings.jsx'))
+const EnvKeys = lazy(() => import('../modules/Global/pages/admin/EnvKeys.jsx'))
+const DeveloperSettings = lazy(() => import('../modules/Global/pages/admin/DeveloperSettings.jsx'))
 const AppCustomization = lazy(() => import('../modules/Global/pages/admin/AppCustomization.jsx'))
 
 const E = (name) => lazy(() => import(`../modules/Ecommerce/pages/admin/${name}.jsx`))
@@ -71,6 +74,7 @@ const U = (path) => lazy(userPages[`../modules/User/pages/${path}.jsx`])
 const UHome = U('astrology/Home')
 const UAstrologers = U('astrology/Astrologers')
 const UAiConsult = U('astrology/AiConsult')
+const ULive = U('astrology/Live')
 const UKundli = U('astrology/Kundli')
 const UKundliMilan = U('astrology/KundliMilan')
 const URashifal = U('astrology/Rashifal')
@@ -96,6 +100,7 @@ const VProducts = V('Products')
 const VOrders = V('Orders')
 const VEarnings = V('Earnings')
 const VProfile = V('Profile')
+const VLive = V('Live')
 const VSubscription = V('Subscription')
 
 // The same partner screens serve both apps; the layout sends an account to the app that matches its type.
@@ -107,6 +112,7 @@ const PARTNER_PAGES = [
   <Route key="earnings" path="earnings" element={<VEarnings />} />,
   <Route key="subscription" path="subscription" element={<VSubscription />} />,
   <Route key="profile" path="profile" element={<VProfile />} />,
+  <Route key="live" path="live" element={<VLive />} />,
 ]
 // DELIVERY BOY (OFF): const DeliveryLogin = lazy(() => import('../modules/Delivery/DeliveryApp.jsx').then((m) => ({ default: m.DeliveryLogin })))
 // DELIVERY BOY (OFF): const DeliveryHome = lazy(() => import('../modules/Delivery/DeliveryApp.jsx'))
@@ -149,8 +155,8 @@ export default function AppRoutes() {
             <Route path="chats" element={<CommHistory />} />
             <Route path="chats/:id" element={<ChatTranscript />} />
             <Route path="services" element={<Services />} />
+            <Route path="ai-astrologers" element={<AiAstrologers />} />
             <Route path="horoscope" element={<Horoscope />} />
-            <Route path="service-reports" element={<ServiceReports />} />
             <Route path="transactions" element={<AstroTransactions />} />
             <Route path="payouts" element={<AstroPayouts />} />
             <Route path="commission" element={<AstroCommission />} />
@@ -165,6 +171,9 @@ export default function AppRoutes() {
           </Route>
 
           <Route path="global">
+            <Route path="business" element={<BusinessSettings />} />
+            <Route path="env" element={<EnvKeys />} />
+            <Route path="developer" element={<DeveloperSettings />} />
             <Route index element={<Navigate to="login-screens" replace />} />
             <Route path="customization" element={<Navigate to="/admin/global/login-screens" replace />} />
             <Route path="login-screens" element={<AppCustomization page="login" />} />
@@ -220,6 +229,8 @@ export default function AppRoutes() {
             <Route path="astrologers" element={<UAstrologers />} />
             <Route path="astrologers/:id" element={<UAstrologer />} />
             <Route path="ai" element={<UAiConsult />} />
+            <Route path="live" element={<ULive />} />
+            <Route path="live/:id" element={<ULive />} />
             <Route path="kundli" element={<UKundli />} />
             <Route path="kundli-milan" element={<UKundliMilan />} />
             <Route path="rashifal" element={<URashifal />} />

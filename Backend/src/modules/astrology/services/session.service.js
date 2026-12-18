@@ -109,7 +109,7 @@ export const finishSession = async ({ bookingId, filter = {}, endedBy, reason = 
   // the astrologer earns on the full price (a member's discount is the platform's cost), at their plan's lower commission if any
   const { reduced_commission: planPct } = await perksFor('astrologer', b.astrologer._id);
   const commissionPct = Math.min(b.astrologer.commissionPercent || 0, planPct ?? 100);
-  const earnBase = (b.baseAmount > 0 ? b.baseAmount : b.amount) + (b.discountNet || 0);
+  const earnBase = (b.baseAmount > 0 ? b.baseAmount : b.amount) - (b.platformFee || 0) + (b.discountNet || 0); // the platform fee is not the astrologer's
   if (earnBase > 0) {
     await accrueEarning({ vendorId: b.astrologer._id, vendorName: b.astrologer.name, module: 'astrology', amount: earnBase, percent: commissionPct });
   }
@@ -130,6 +130,7 @@ export const finishSession = async ({ bookingId, filter = {}, endedBy, reason = 
 
   const who = { user: b.customer.name, system: 'the system (time over)', astrologer: b.astrologer.name, admin: 'the admin' }[endedBy] || endedBy;
   await notify({ role: 'USER', id: b.customer._id, type: 'booking', title: 'Session completed', body: 'How was your consultation? Rate it to help others. Your bill was sent to your e-mail.', link: '/user/astrology/sessions' });
+  if (endedBy !== 'admin') await notify({ role: 'USER', id: b.customer._id, type: 'booking', title: `Aur sawaal hain, ${String(b.customer.name || '').split(' ')[0] || 'ji'}?`, body: `${b.astrologer.name} se dobara baat karne ke liye yahan tap karein.`, link: `/user/astrology/astrologers/${b.astrologer._id}` });
   if (endedBy !== 'astrologer') await notify({ role: 'VENDOR', id: b.astrologer._id, type: 'booking', title: 'Session ended', body: `${b.bookingId} ended by ${who}${b.endReason ? `: ${b.endReason}` : ''}`, link: '/vendor/consultations' });
   await notify({ role: 'ADMIN', type: 'session', title: 'Session ended', body: `${b.bookingId}: ${b.customer.name} with ${b.astrologer.name}, ended by ${who}${b.endReason ? ` (${b.endReason})` : ''}`, link: '/admin/astrology/consultations' });
 

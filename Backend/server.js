@@ -2,10 +2,13 @@ import http from 'http';
 import app from './src/app.js';
 import { config } from './src/config/env.js';
 import { connectDB, disconnectDB } from './src/config/db.js';
+import { startEnvSettings } from './src/core/system/envSettings.js';
 import { initSocket } from './src/realtime/socket.js';
 import { startSessionSweeper } from './src/modules/astrology/services/session.service.js';
 import { prepareSubscriptions } from './src/modules/astrology/services/subscription.service.js';
 import { startDailyMessages } from './src/core/notifications/daily.service.js';
+import { startHoroscopes } from './src/core/notifications/horoscope.service.js';
+import { startAiTimeUp } from './src/modules/user/controllers/aiConsult.controller.js';
 import './src/modules/calls/call.service.js'; // registers the WebRTC signalling socket event
 
 const SHUTDOWN_TIMEOUT_MS = 10000;
@@ -28,12 +31,15 @@ const gracefulShutdown = async (signal) => {
 
 const startServer = async () => {
   await connectDB();
+  await startEnvSettings(); // keys saved in the admin panel win over .env
   await prepareSubscriptions();
   server = http.createServer(app);
   initSocket(server);
   server.listen(config.port, () => {
     startSessionSweeper();
     startDailyMessages();
+    startHoroscopes();
+    startAiTimeUp();
     console.log(`Astro Samadhan API running on port ${config.port} (${config.nodeEnv})`);
   });
 };

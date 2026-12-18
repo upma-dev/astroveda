@@ -2,22 +2,35 @@ import rateLimit from 'express-rate-limit';
 import { uploadImage } from '../../uploads/upload.controller.js';
 import { supportUser } from '../../ecommerce/support/support.js';
 import express from 'express';
+import { Customer } from '../../astrology/admin/models/customer.model.js';
 import * as c from '../controllers/user.controller.js';
 import * as kd from '../controllers/kundli.controller.js';
 import * as ai from '../controllers/aiConsult.controller.js';
+import { searchPlaces } from '../places.js';
 
 const router = express.Router();
 
+// a token of a deleted account stops working at once
+router.use(async (req, res, next) => {
+  try {
+    if (!(await Customer.exists({ _id: req.user.sub, status: { $ne: 'deleted' } }))) return res.status(401).json({ success: false, message: 'This account no longer exists' });
+    next();
+  } catch (e) { next(e); }
+});
+
 router.get('/me', c.getMe);
 router.patch('/me', c.updateMe);
+router.delete('/me', c.deleteMe);
 
 router.get('/home', c.home);
 
 // Kundli, Kundli Milan and Rashifal: free for everyone signed in, for anyone's birth details. Limited per account (the AI reading costs money).
 const kundliLimit = rateLimit({ windowMs: 10 * 60_000, max: 20, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Too many requests. Please try again in a few minutes.' } });
 router.get('/kundli/cities', kd.cities);
+router.get('/places', rateLimit({ windowMs: 60_000, max: 40, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Please type a little slower.' } }), searchPlaces);
 router.get('/tools', kd.tools);
 router.post('/kundli', kundliLimit, kd.kundli);
+router.post('/kundli/pdf', kundliLimit, kd.kundliDownload);
 router.post('/kundli/match', kundliLimit, kd.milan);
 router.get('/rashifal/:sign', kd.rashifal);
 

@@ -1,3 +1,4 @@
+import { onEnvChange } from '../../core/system/envSettings.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { config } from '../../config/env.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
@@ -11,6 +12,7 @@ import { ProductCategory, Product } from '../ecommerce/admin/models/catalog.mode
 
 const NAME = 'Samadhan AI';
 let client = null;
+onEnvChange(() => { client = null; });
 const anthropic = () => (client ||= new Anthropic({ apiKey: config.anthropicApiKey }));
 
 // ---------- what the shop really offers right now (cached for 5 minutes) ----------
@@ -18,7 +20,7 @@ let cache = { at: 0, data: null };
 export const storeFacts = async () => {
   if (cache.data && Date.now() - cache.at < 5 * 60_000) return cache.data;
   const [services, astrologers, categories, products] = await Promise.all([
-    AstroService.find({ active: true }).select('name tagline price type imageUrl icon category').sort({ sortOrder: 1 }).limit(20).lean(),
+    AstroService.find({ active: true }).select('name tagline type imageUrl icon category').sort({ sortOrder: 1 }).limit(20).lean(),
     Astrologer.find({ status: 'approved', accountType: { $ne: 'vendor' } }).select('name category experience languages rating consultationCharge isOnline imageUrl').sort({ isOnline: -1, rating: -1 }).limit(12).lean(),
     ProductCategory.find({ active: true, parent: null }).select('name imageUrl').sort({ name: 1 }).limit(20).lean(),
     Product.find({ active: true, approval: 'approved', stock: { $gt: 0 } }).select('name price mrp imageUrl category').populate('category', 'name').sort({ createdAt: -1 }).limit(8).lean(),
@@ -72,7 +74,7 @@ How the app works
 - Support: for payment, refund or account problems you cannot solve, tell the person to use Complaints & Support / contact the team.
 
 Live information (use it, do not invent anything beyond it)
-Services: ${facts.services.map((s) => `${s.name}${s.price ? ` (from ₹${s.price})` : ''}`).join('; ') || 'none listed'}.
+Services: ${facts.services.map((s) => s.name).join('; ') || 'none listed'}.
 Some astrologers: ${facts.astrologers.map((a) => `${a.name} - ${a.category || 'Astrologer'}, ${a.experience || 0} yrs, ${a.rating ? `${a.rating}/5` : 'new'}, ${a.consultationCharge ? `₹${a.consultationCharge}/min` : 'rate shown in app'}${a.isOnline ? ', online now' : ''}`).join('; ') || 'none listed'}.
 Store categories: ${facts.categories.map((c) => c.name).join(', ') || 'none listed'}.
 New in store: ${facts.products.map((p) => `${p.name} ₹${p.price}`).join('; ') || 'none listed'}.
@@ -87,9 +89,10 @@ Rules
 const cleanHistory = (messages) => {
   if (!Array.isArray(messages)) throw new ApiError(400, 'Send the conversation as a list of messages');
   const out = [];
-  for (const m of messages.slice(-14)) {
+  // every past message is paid for again with each question: keep only the last few, and shortened
+  for (const m of messages.slice(-6)) {
     const role = m?.role === 'assistant' ? 'assistant' : m?.role === 'user' ? 'user' : null;
-    const text = typeof m?.content === 'string' ? m.content.trim().slice(0, 1500) : '';
+    const text = typeof m?.content === 'string' ? m.content.trim().slice(0, role === 'assistant' ? 600 : 500) : '';
     if (!role || !text) continue;
     if (out.length && out[out.length - 1].role === role) out[out.length - 1].content += `\n${text}`;
     else out.push({ role, content: text });
@@ -102,12 +105,12 @@ const cleanHistory = (messages) => {
 // ---------- providers: tried in order, the next one takes over when one fails before it said anything ----------
 const compatible = ({ label, baseUrl, apiKey, model }) => ({
   label,
-  async run({ system, messages, send, signal }) {
+  async run({ system, messages, send, signal, maxTokens = 1024 }) {
     const r = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model, stream: true, max_tokens: 1024, messages: [{ role: 'system', content: system }, ...messages] }),
+      body: JSON.stringify({ model, stream: true, max_tokens: maxTokens, ...(/gpt-oss/.test(model) && { reasoning_effort: 'low' }), messages: [{ role: 'system', content: system }, ...messages] }),
     });
     if (!r.ok || !r.body) { const err = new Error(`${label} ${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}`); err.status = r.status; throw err; }
     const dec = new TextDecoder();
@@ -128,13 +131,14 @@ const compatible = ({ label, baseUrl, apiKey, model }) => ({
 
 const claude = () => ({
   label: 'Claude',
-  async run({ system, messages, send, signal }) {
+  async run({ system, messages, send, signal, maxTokens = 1024 }) {
     const params = {
       model: config.anthropicModel,
-      max_tokens: 1024,
+      max_tokens: maxTokens,
       system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
       messages,
       output_config: { effort: 'low' }, // quick replies; this is a support chat, not a research task
+      ...(config.anthropicModel.includes('haiku') && { thinking: { type: 'disabled' } }), // no paid thinking for short chat answers
     };
     const go = async (withFallback) => {
       const stream = withFallback
@@ -145,6 +149,7 @@ const claude = () => ({
       const final = await stream.finalMessage();
       if (final.stop_reason === 'refusal') send("Sorry, I can't help with that. I can answer questions about consultations, the store, orders and your account.");
     };
+    if (config.anthropicModel.includes('haiku')) { await go(false); return; } // Haiku has no server-side fallback: do not pay a failed round trip
     try { await go(true); } catch (e) { if (e?.status !== 400) throw e; await go(false); } // the server-side fallback option is optional: retry without it on a 400
   },
 });
@@ -155,6 +160,20 @@ const providers = () => [
   config.ai2ApiKey && compatible({ label: 'Backup AI', baseUrl: config.ai2BaseUrl, apiKey: config.ai2ApiKey, model: config.ai2Model }),
   config.anthropicApiKey && claude(),
 ].filter(Boolean);
+
+/** One whole answer (not streamed) from the same chain of AIs. '' when no key is set or every one of them fails. */
+export const completeText = async ({ system, prompt, maxTokens = 2048 }) => {
+  for (const p of providers()) {
+    let text = '';
+    try {
+      await p.run({ system, messages: [{ role: 'user', content: prompt }], send: (t) => { text += t; }, signal: AbortSignal.timeout(45_000), maxTokens });
+      if (text.trim()) return text.trim();
+    } catch (e) {
+      console.error(`${p.label} failed:`, e?.status, e?.message);
+    }
+  }
+  return '';
+};
 
 /** Streams the answer as server-sent events: {t: "text piece"} ... then {done:true}. Returns the answer text (or false when nothing was sent). */
 export const streamAnswer = async (res, { system, messages }) => {
@@ -169,7 +188,7 @@ export const streamAnswer = async (res, { system, messages }) => {
   let lastError = null;
   for (const p of chain) {
     try {
-      await p.run({ system, messages, send, signal: ctrl.signal });
+      await p.run({ system, messages, send, signal: ctrl.signal, maxTokens: 700 });
       if (sent) { res.write(`data: ${JSON.stringify({ done: true })}\n\n`); res.end(); return text || true; }
       lastError = new Error(`${p.label} returned nothing`); // empty answer: let the next AI try
     } catch (e) {

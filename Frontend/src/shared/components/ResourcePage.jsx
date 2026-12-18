@@ -3,11 +3,12 @@ import { Search, Plus, Download, Pencil, Trash2, Loader2, ChevronLeft, ChevronRi
 import { toast } from 'sonner'
 import { useNavigate } from 'react-router-dom'
 import { adminAPI, apiError } from '@/services/api'
-import { Badge, Button, Card, Modal, Switch, inputClass } from './ui'
+import { Badge, Button, Modal, Switch, inputClass } from './ui'
 import FormField, { toFormValues, toPayload } from './FormField'
 import { getByPath, formatINR, formatDate, formatDateTime, toCSV, downloadCSV } from '@/shared/utils/format'
 import { cn } from '@/shared/utils/cn'
 import useLiveReload from '@/shared/hooks/useLiveReload'
+import useAutoRetry from '@/shared/hooks/useAutoRetry'
 
 /**
  * Config-driven list page: search, filters, pagination, create/edit modal, row actions, CSV export.
@@ -20,7 +21,8 @@ import useLiveReload from '@/shared/hooks/useLiveReload'
  *   fields, defaultValues,                // create/edit form (omit `fields` for read-only)
  *   canCreate, canEdit, canDelete,        // default true when `fields` / endpoint allow
  *   actions: [{ label, tone, when(row), patch | request{method,url(row),body(row)}, fields, confirm }],
- *   exportName, pageSize, embedded
+ *   exportName, pageSize, embedded,
+ *   detailOnClick                         // short table; a click on a row opens every column (also `inDetail` ones) and the buttons
  * }
  */
 export default function ResourcePage({ config }) {
@@ -42,6 +44,7 @@ export default function ResourcePage({ config }) {
   const [form, setForm] = useState(null) // { row|null, values }
   const [actionDlg, setActionDlg] = useState(null) // { action, row, values }
   const [viewDlg, setViewDlg] = useState(null) // { action, row }: an action that shows its own panel (action.render)
+  const [openRow, setOpenRow] = useState(null) // detailOnClick: the record being looked at
   const [confirm, setConfirm] = useState(null) // { message, run }
   const [busy, setBusy] = useState(false)
   const reqId = useRef(0)
@@ -77,6 +80,7 @@ export default function ResourcePage({ config }) {
   }, [endpoint, params, page, pageSize])
 
   useEffect(() => { load() }, [load])
+  useAutoRetry(error, load)
   useLiveReload(load) // a new notification means data changed on the server: refresh the list once
 
   const run = async (fn, okMsg) => {
@@ -167,9 +171,11 @@ export default function ResourcePage({ config }) {
       case 'avatar':
         return (
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[11px] font-bold text-indigo-700">
-              {String(v || '?').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}
-            </div>
+            {row.imageUrl
+              ? <img src={row.imageUrl} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover" />
+              : <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-xs font-bold text-indigo-700">
+                {String(v || '?').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}
+              </div>}
             <div className="min-w-0">
               <p className="truncate font-medium text-slate-900">{v}</p>
               {col.sub && <p className="truncate text-xs text-slate-500">{col.sub(row)}</p>}
@@ -181,6 +187,10 @@ export default function ResourcePage({ config }) {
   }
 
   const showEdit = fields && canEdit
+  const detail = Boolean(config.detailOnClick)
+  const shown = columns.filter((c) => !c.inDetail) // what the list itself shows
+  // a click on a link, button or switch inside the row does its own job
+  const openFrom = (e, row) => { if (detail && !e.target.closest('a,button,input,label')) setOpenRow(row) }
   const hasActions = actions.length > 0 || Boolean(fields && (canEdit || canDelete))
 
   // the same buttons for a table row and a phone card
@@ -196,14 +206,14 @@ export default function ResourcePage({ config }) {
 
   const body = (
     <>
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
-          {title && <h2 className="text-base font-bold text-slate-900">{title}</h2>}
-          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">{total}</span>
+      <div className={cn('mb-4', !embedded && 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5')}>
+        <div className="mb-4 flex items-center gap-2.5">
+          {title && <h2 className="text-lg font-bold text-slate-900">{title}</h2>}
+          <span className="rounded-full bg-indigo-50 px-3 py-0.5 text-sm font-bold text-indigo-700">{total}</span>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {!config.hideSearch && (
-            <div className="relative min-w-[200px] flex-1 sm:flex-initial">
+            <div className="relative min-w-[220px] flex-1">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input className={cn(inputClass, 'py-2 pl-10 text-[13px]')} placeholder={searchPlaceholder} value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
@@ -236,24 +246,24 @@ export default function ResourcePage({ config }) {
         {!loading && error && <p className="py-10 text-center text-rose-600">{error} <button className="ml-2 underline" onClick={load}>Retry</button></p>}
         {!loading && !error && rows.length === 0 && <p className="py-10 text-center text-slate-500">No records found</p>}
         {!loading && !error && rows.map((row) => (
-          <div key={row._id} className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
+          <div key={row._id} onClick={(e) => openFrom(e, row)} className={cn('rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm', detail && 'cursor-pointer')}>
             <div className="mb-2 text-sm font-semibold text-slate-900">{renderCell(columns[0], row)}</div>
             <dl className="space-y-1.5">
-              {columns.slice(1).map((c) => (
+              {shown.slice(1).map((c) => (
                 <div key={c.key + c.label} className="flex items-start justify-between gap-3 text-sm"><dt className="shrink-0 text-xs text-slate-500">{c.label}</dt><dd className="min-w-0 text-right text-slate-800">{renderCell(c, row)}</dd></div>
               ))}
             </dl>
-            {hasActions && <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">{rowActions(row)}</div>}
+            {(hasActions || detail) && <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">{detail ? <Button size="sm" variant="outline" onClick={() => setOpenRow(row)}>View details</Button> : rowActions(row)}</div>}
           </div>
         ))}
       </div>
 
-      <div className="hidden overflow-x-auto rounded-lg border border-slate-200 md:block">
+      <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm md:block">
         <table className="w-full text-left text-[13px]">
-          <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <thead className="border-b border-slate-200 bg-slate-50 uppercase tracking-wider text-slate-700">
             <tr>
-              {columns.map((c) => <th key={c.key + c.label} className="whitespace-nowrap px-3 py-2 text-[11px]">{c.label}</th>)}
-              {hasActions && <th className="whitespace-nowrap px-3 py-2 text-right text-[11px]">Actions</th>}
+              {shown.map((c) => <th key={c.key + c.label} className="whitespace-nowrap px-4 py-3.5 text-[10px] font-bold">{c.label}</th>)}
+              {(hasActions || detail) && <th className="whitespace-nowrap px-4 py-3.5 text-center text-[10px] font-bold">{detail ? 'Details' : 'Actions'}</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -267,11 +277,12 @@ export default function ResourcePage({ config }) {
               <tr><td colSpan={columns.length + 1} className="py-12 text-center text-slate-500">No records found</td></tr>
             )}
             {!loading && !error && rows.map((row) => (
-              <tr key={row._id} className="hover:bg-slate-50/70">
-                {columns.map((c) => <td key={c.key + c.label} className="px-3 py-2 align-middle text-slate-700">{renderCell(c, row)}</td>)}
-                {hasActions && (
-                  <td className="px-3 py-2">
-                    <div className="flex flex-nowrap items-center justify-end gap-1.5">{rowActions(row)}</div>
+              <tr key={row._id} onClick={(e) => openFrom(e, row)} className={cn('transition-colors hover:bg-slate-50', detail && 'cursor-pointer')}>
+                {shown.map((c) => <td key={c.key + c.label} className="px-4 py-4 align-middle text-slate-700">{renderCell(c, row)}</td>)}
+                {detail && <td className="px-4 py-4 text-center"><Button size="sm" variant="outline" onClick={() => setOpenRow(row)}>View</Button></td>}
+                {!detail && hasActions && (
+                  <td className="px-4 py-4">
+                    <div className="ml-auto flex w-max max-w-[230px] flex-wrap items-center justify-center gap-1.5">{rowActions(row)}</div>
                   </td>
                 )}
               </tr>
@@ -287,6 +298,23 @@ export default function ResourcePage({ config }) {
           <Button size="sm" variant="outline" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>Next<ChevronRight className="h-4 w-4" /></Button>
         </div>
       </div>
+
+      {openRow && (
+        <Modal
+          wide
+          title={`${(config.itemName || 'record').replace(/^./, (l) => l.toUpperCase())} details`}
+          onClose={() => setOpenRow(null)}
+          // any button pressed here closes this panel first, then does its job
+          footer={<div className="flex flex-wrap justify-end gap-2" onClick={() => setOpenRow(null)}>{rowActions(openRow)}</div>}
+        >
+          <div className="mb-4">{renderCell(columns[0], openRow)}</div>
+          <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+            {columns.slice(1).map((c) => (
+              <div key={c.key + c.label} className="grid gap-1 px-4 py-3 text-sm sm:grid-cols-[180px_1fr]"><dt className="font-semibold text-slate-500">{c.label}</dt><dd className="min-w-0 break-words text-slate-900">{renderCell(c, openRow)}</dd></div>
+            ))}
+          </dl>
+        </Modal>
+      )}
 
       {form && (
         <Modal
@@ -353,5 +381,5 @@ export default function ResourcePage({ config }) {
     </>
   )
 
-  return embedded ? body : <Card>{body}</Card>
+  return body
 }

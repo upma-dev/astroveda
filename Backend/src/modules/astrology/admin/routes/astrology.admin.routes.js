@@ -17,6 +17,7 @@ mountCrud(router, '/disputes', c.disputes, { create: false, remove: false });
 mountCrud(router, '/complaints', c.complaints, { create: false, remove: false });
 mountCrud(router, '/services', c.services);
 mountCrud(router, '/horoscopes', c.horoscopes);
+mountCrud(router, '/ai-guides', c.aiGuides);
 mountCrud(router, '/reports', c.reports);
 mountCrud(router, '/transactions', c.transactions, { create: false, update: false, remove: false });
 mountCrud(router, '/payouts', c.payouts, { create: false, update: false, remove: false });

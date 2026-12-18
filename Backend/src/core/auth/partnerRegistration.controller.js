@@ -20,7 +20,7 @@ export const registerPartner = asyncHandler(async (req, res) => {
   const profile = { ...set, name };
   assertComplete(profile, await getRequirements(accountType));
   // a vendor has no consultations, so nothing consultation-related is stored for them
-  if (accountType === 'vendor') for (const k of ['category', 'experience', 'languages', 'servicesOffered', 'requestedCharge', 'availability']) delete profile[k];
+  if (accountType === 'vendor') for (const k of ['category', 'experience', 'languages', 'servicesOffered', 'servicePrices', 'requestedCharge', 'availability']) delete profile[k];
 
   const partner = await Astrologer.create({ ...profile, phone, accountType, status: 'pending' });
   await notify({ role: 'ADMIN', type: 'astrologer', title: accountType === 'vendor' ? 'New vendor registration' : 'New astrologer registration', body: `${name} is waiting for approval`, link: `/admin/astrology/astrologers/requests${accountType === 'vendor' ? '?tab=vendor' : ''}` });

@@ -215,6 +215,8 @@ const plansConfig = (audience) => ({
     { name: 'price', label: 'Plan price (₹)', type: 'number', min: 0, required: true },
     { name: 'sortOrder', label: 'Order', type: 'number', help: 'Leave empty to add it at the end' },
     { name: 'tagline', label: 'Short line', placeholder: 'Best value', full: true },
+    { name: 'description', label: 'Description', type: 'textarea', placeholder: 'What this plan gives the user, in a few lines. Shown on the home screen and the plans page.', full: true },
+    { name: 'imageUrl', label: 'Plan picture (optional)', type: 'image', full: true, skipEmpty: true },
     { name: 'features', label: 'Switch on the features of this plan', type: 'multiselect', toggles: true, full: true, emptyLabel: 'Add features in the Features tab first.', help: audience === 'astrologer' ? 'With "Broadcast to clients" on, the astrologer writes those messages in their own app, on the Subscription page' : undefined, optionsFrom: { endpoint: `${BASE}/subscription-features`, cacheKey: `plan-${audience}`, label: (f) => `${f.name}${WITH_NUMBER[f.key] ? ` (${WITH_NUMBER[f.key](f.value)})` : ''}`, params: { active: 'true', audience } } },
     { name: 'popular', label: 'Popular', type: 'checkbox', checkboxLabel: 'Show a "Popular" tag', defaultValue: false },
     { name: 'active', label: 'Active', type: 'checkbox', checkboxLabel: 'Can be bought', defaultValue: true },

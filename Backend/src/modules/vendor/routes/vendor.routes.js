@@ -6,11 +6,19 @@ import { Astrologer } from '../../astrology/admin/models/astrologer.model.js';
 
 const router = express.Router();
 
+// a token of a deleted account stops working at once
+router.use(async (req, res, next) => {
+  try {
+    if (!(await Astrologer.exists({ _id: req.user.sub, status: { $ne: 'deleted' } }))) return res.status(401).json({ success: false, message: 'This account no longer exists' });
+    next();
+  } catch (e) { next(e); }
+});
 router.use('/selfie', selfieRoutes);
 const myPhone = async (req) => (await Astrologer.findById(req.user.sub).select('phone').lean())?.phone;
 router.post('/private', uploadPrivate(myPhone));
 router.get('/private/:name', viewPrivate(myPhone));
 router.get('/me', c.getMe);
+router.delete('/me', c.deleteMe);
 router.patch('/me', c.updateMe);
 router.get('/service-options', c.serviceOptions);
 router.get('/astro-categories', c.astroCategories);

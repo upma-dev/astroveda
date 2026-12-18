@@ -10,6 +10,7 @@ const customerSchema = new mongoose.Schema(
     birthTime: { type: String, default: '' },
     birthPlace: { type: String, default: '' },
     city: { type: String, default: '' },
+    photoUrl: { type: String, default: '' }, // profile picture (an upload path)
     addresses: [{ label: String, line: String, city: String, pincode: String }],
     // family member profiles (SOW 1A): kundli / consultations can be booked for them
     familyMembers: [{ name: String, relation: String, gender: String, dob: String, birthTime: String, birthPlace: String }],
@@ -19,7 +20,7 @@ const customerSchema = new mongoose.Schema(
     walletBalance: { type: Number, default: 0, min: 0 },
     freeChatUsed: { type: Boolean, default: false }, // the free first chat has been taken (given back if that booking is cancelled)
     bookingsCount: { type: Number, default: 0, min: 0 },
-    status: { type: String, enum: ['active', 'inactive', 'blocked'], default: 'active' },
+    status: { type: String, enum: ['active', 'inactive', 'blocked', 'deleted'], default: 'active' },
   },
   { timestamps: true }
 );

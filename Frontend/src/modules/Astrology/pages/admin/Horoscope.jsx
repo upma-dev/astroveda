@@ -1,5 +1,6 @@
 import { PageShell } from '@/shared/components/ui'
 import ResourcePage from '@/shared/components/ResourcePage'
+import HoroscopeNotify from './HoroscopeNotify'
 
 const SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces']
 
@@ -29,7 +30,8 @@ const config = {
 
 export default function Horoscope() {
   return (
-    <PageShell title="Horoscope Content" subtitle="Manage daily, weekly and monthly horoscope shown in the user app">
+    <PageShell title="Horoscope Content" subtitle="The AI writes a new one for every sign each day, and the old one is removed. Weekly and monthly come from planet positions.">
+      <HoroscopeNotify />
       <ResourcePage config={config} />
     </PageShell>
   )

@@ -48,5 +48,5 @@ export const appAPI = {
   get: (path, params) => api.get(path, { params }).then(unwrap),
   post: (path, body) => api.post(path, body).then(unwrap),
   patch: (path, body) => api.patch(path, body).then(unwrap),
-  delete: (path) => api.delete(path).then(unwrap),
+  delete: (path, body) => api.delete(path, body ? { data: body } : undefined).then(unwrap),
 }

@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Link, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Home, MoonStar, ShoppingBag, CalendarClock, User, ShoppingCart, Wallet, Loader2, Package, Users, Menu, Bell, Moon, Sun, X, FileText, Crown } from 'lucide-react'
+import { Radio, Home, MoonStar, ShoppingBag, CalendarClock, User, ShoppingCart, Wallet, Loader2, Package, Users, Menu, Bell, Moon, Sun, X, FileText, Crown } from 'lucide-react'
 import { LogoEmblem } from '@/shared/components/Logo'
 import { ThemeProvider, useTheme } from '@user/context/ThemeContext'
 import useAppConfig from '@/modules/auth/useAppConfig'
@@ -14,6 +14,9 @@ import { cn } from '@/shared/utils/cn'
 import { PageLoader } from '@/shared/components/Loader'
 import useLegalLinks from '@/shared/hooks/useLegalLinks'
 import AssistantChat from '@/shared/components/AssistantChat'
+import LanguagePicker from '@user/components/LanguagePicker'
+import LanguageSelect from '@user/components/LanguageSelect'
+import { startTranslating } from '@/i18n/translate'
 
 // The user app has two sides, like Eqosy's Food / Taxi switch: Astrology consultations and the E-commerce store.
 const SECTIONS = {
@@ -24,20 +27,19 @@ const SECTIONS = {
     tabs: [
       { to: '/user/astrology', label: 'Home', icon: Home, end: true },
       { to: '/user/astrology/astrologers', label: 'Astrologers', icon: Users },
+      { to: '/user/astrology/live', label: 'Live', icon: Radio },
       { to: '/user/astrology/sessions', label: 'Sessions', icon: CalendarClock },
-      { to: '/user/wallet', label: 'Wallet', icon: Wallet },
       { to: '/user/profile', label: 'Profile', icon: User },
     ],
   },
   shop: {
-    label: 'E-commerce',
+    label: 'Samadhan Shop',
     icon: ShoppingBag,
     home: '/user/shop',
     tabs: [
       { to: '/user/shop', label: 'Shop', icon: ShoppingBag, end: true },
       { to: '/user/shop/cart', label: 'Cart', icon: ShoppingCart, badge: true },
       { to: '/user/shop/orders', label: 'Orders', icon: Package },
-      { to: '/user/wallet', label: 'Wallet', icon: Wallet },
       { to: '/user/profile', label: 'Profile', icon: User },
     ],
   },
@@ -61,7 +63,7 @@ const BagIcon = ({ live, ...props }) => (
 )
 const SWITCH = [
   { k: 'astrology', title: 'Astrologer', sub: 'Consult & chat', Icon: ZodiacIcon },
-  { k: 'shop', title: 'E-commerce', sub: 'Pooja & gemstones', Icon: BagIcon },
+  { k: 'shop', title: 'Samadhan Shop', sub: 'Pooja & gemstones', Icon: BagIcon },
 ]
 const SECTION_KEY = 'as_user_section'
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening' }
@@ -86,7 +88,7 @@ function Drawer({ open, onClose, user, balance, sectionKey, navigate, theme }) {
           <motion.aside key="panel" initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ type: 'tween', duration: 0.25 }} className="absolute inset-y-0 left-0 z-50 flex w-[78%] max-w-xs flex-col bg-white p-5 shadow-2xl">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-900 font-[Outfit] font-semibold text-gold ring-1 ring-gold/60">{(user?.name || 'G')[0].toUpperCase()}</span>
+                <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full bg-brand-900 font-[Outfit] font-semibold text-gold ring-1 ring-gold/60">{user?.photoUrl ? <img src={user.photoUrl} alt="" className="h-full w-full object-cover" /> : (user?.name || 'G')[0].toUpperCase()}</span>
                 <span className="leading-tight"><span className="block text-[11px] text-slate-500">{greeting()}</span><span className="block max-w-[140px] truncate font-[Outfit] font-medium text-slate-900">{user?.name?.split(' ')[0] || 'Guest'}</span></span>
               </div>
               <button onClick={onClose} aria-label="Close menu" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
@@ -113,6 +115,11 @@ function Drawer({ open, onClose, user, balance, sectionKey, navigate, theme }) {
               ))}
             </nav>
 
+            <div className="mb-2 flex items-center justify-between rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-medium text-slate-700" translate="no">
+              <span>Language / भाषा</span>
+              <LanguageSelect />
+            </div>
+
             <button onClick={theme.toggle} className="flex items-center justify-between rounded-xl bg-slate-100 px-4 py-3 text-sm font-medium text-slate-700">
               <span className="flex items-center gap-2">{theme.dark ? <Moon className="h-4 w-4 text-gold" /> : <Sun className="h-4 w-4 text-amber-600" />}{theme.dark ? 'Dark theme' : 'Light theme'}</span>
               <span className={cn('relative h-5 w-9 rounded-full transition-colors', theme.dark ? 'bg-amber-500' : 'bg-slate-300')}><span className={cn('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all', theme.dark ? 'left-[18px]' : 'left-0.5')} /></span>
@@ -138,50 +145,63 @@ function Shell() {
   const outlet = useOutlet()
   const { pathname } = useLocation()
   const [menu, setMenu] = useState(false)
+  const [askLanguage, setAskLanguage] = useState(() => !localStorage.getItem('as_lang_asked')) // once after signing in
+  // the user's language, applied to the fixed text of every screen
+  useEffect(() => {
+    let stop = null
+    let left = false
+    startTranslating('user').then((s) => { if (left) s(); else stop = s })
+    return () => { left = true; stop?.() }
+  }, [])
   // refetched on every navigation so the balance stays current after a top-up or booking
   const { data: wallet } = useApi('/user/wallet', { limit: 1, at: pathname })
   const balance = wallet?.balance
   const scroller = useRef(null)
   useEffect(() => { scroller.current?.scrollTo({ top: 0 }); setMenu(false) }, [pathname])
 
-  const iconBtn = 'relative flex h-9 w-9 items-center justify-center rounded-full text-indigo-950 transition-colors hover:bg-amber-100/70 dark:text-gold dark:hover:bg-white/10'
+  const iconBtn = 'relative flex h-9 w-8 items-center justify-center rounded-full text-indigo-950 transition-colors hover:bg-amber-100/70 dark:text-gold dark:hover:bg-white/10'
 
   return (
     // data-section re-points the colour variables (see global.css): navy + gold for Astrology, wine + saffron for E-commerce.
     // The `dark` class switches the whole user app to the night theme.
     <div data-section={key} style={themeVars(app.theme?.[theme.dark ? 'dark' : 'light']?.[key])} className={cn('min-h-screen bg-brand-950 transition-colors duration-300 sm:py-4', theme.dark && 'dark')}>
       <div className="relative mx-auto flex h-screen w-full max-w-md flex-col overflow-hidden bg-gradient-to-b from-[#e4edfa] via-[#fdf9f1] to-[#fdf4df] sm:h-[calc(100vh-2rem)] sm:rounded-[2rem] sm:shadow-2xl sm:shadow-black/60 sm:ring-1 sm:ring-amber-400/30 dark:from-[#0a0722] dark:via-[#0a0722] dark:to-[#0a0722]">
-        <header className="relative z-20 shrink-0 bg-gradient-to-b from-white/70 to-transparent px-3 pb-2 pt-3 dark:from-brand-800/60">
+        <header className="relative z-20 shrink-0 bg-gradient-to-b from-white/70 to-transparent px-3.5 pb-2 pt-3 dark:from-brand-800/60">
           <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="flex items-center justify-between">
             <button onClick={() => setMenu(true)} className={iconBtn} aria-label="Open menu"><Menu className="h-6 w-6" /></button>
 
-            <Link to={section.home} className="flex flex-col items-center leading-none" aria-label="Astro Samadhan home">
+            <Link to={section.home} translate="no" className="flex flex-col items-center leading-none" aria-label="Astro Samadhan home">
               <span className="flex items-center gap-2">
                 <LogoEmblem size={38} className="!rounded-full" />
                 <span className="text-left font-[Cormorant_Garamond] text-[21px] font-bold leading-[0.95]">
-                  <span className="block text-indigo-950 dark:text-cream">Astrology</span>
+                  <span className="block text-indigo-950 dark:text-cream">Astro</span>
                   <span className="block text-amber-600 dark:text-gold">Samadhan</span>
                 </span>
               </span>
-              <span className="mt-1 text-[8px] font-medium tracking-wider text-slate-500 dark:text-white/55">Consult • Explore • Find Your Solution</span>
+              <span className="mt-2 text-[8px] font-medium tracking-wider text-slate-500 dark:text-white/55">Consult • Explore • Find Your Solution</span>
             </Link>
 
-            <div className="flex items-center">
+            <div className={cn('flex items-center', key === 'shop' ? 'gap-1' : 'gap-3.5')}>
               {key === 'shop' && (
                 <button onClick={() => navigate('/user/shop/cart')} className={iconBtn} aria-label="Cart">
                   <ShoppingCart className="h-5 w-5" />
                   <AnimatePresence>{count > 0 && <motion.span key={count} initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-indigo-950">{count}</motion.span>}</AnimatePresence>
                 </button>
               )}
-              <button onClick={theme.toggle} className={iconBtn} aria-label={theme.dark ? 'Switch to light theme' : 'Switch to dark theme'}>
-                {theme.dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+              <button onClick={() => navigate('/user/plans')} className={cn(iconBtn, 'h-11 flex-col gap-0.5 rounded-xl')} aria-label="Membership plans">
+                <Crown className="h-5 w-5" />
+                <span className="text-[9px] font-semibold leading-none">Plans</span>
+              </button>
+              <button onClick={() => navigate('/user/wallet')} className={cn(iconBtn, 'h-11 flex-col gap-0.5 rounded-xl')} aria-label="Wallet">
+                <Wallet className="h-5 w-5" />
+                <span className="text-[9px] font-semibold leading-none">Wallet</span>
               </button>
               <NotificationBell buttonClass={iconBtn} />
             </div>
           </motion.div>
 
           {/* always-visible switch between the two sides of the app */}
-          <div role="tablist" aria-label="Choose section" className="relative mt-3 grid grid-cols-2 rounded-full bg-white/80 p-1 shadow-[inset_0_1px_3px_rgba(30,27,75,.12)] ring-1 ring-amber-300/60 backdrop-blur dark:bg-white/5 dark:ring-white/10">
+          <div role="tablist" aria-label="Choose section" className="relative mt-3 grid grid-cols-2 rounded-full bg-white/80 p-1.5 shadow-[inset_0_1px_3px_rgba(30,27,75,.12)] ring-1 ring-amber-300/60 backdrop-blur dark:bg-white/5 dark:ring-white/10">
             {SWITCH.map(({ k, title, sub, Icon }) => {
               const on = key === k
               return (
@@ -221,7 +241,7 @@ function Shell() {
           </Suspense>
         </main>
 
-        <nav className="grid shrink-0 grid-cols-5 border-t border-amber-200/70 bg-white/95 backdrop-blur dark:border-amber-400/15 dark:bg-[#0f0b30]/95">
+        <nav style={{ gridTemplateColumns: `repeat(${section.tabs.length}, minmax(0, 1fr))` }} className="grid shrink-0 border-t border-amber-200/70 bg-white/95 backdrop-blur dark:border-amber-400/15 dark:bg-[#0f0b30]/95">
           {section.tabs.map(({ to, label, icon: Icon, end, badge }) => (
             <NavLink key={to} to={to} end={end} className={({ isActive }) => cn('relative flex flex-col items-center gap-0.5 pb-2 pt-2.5 text-[11px] font-medium', isActive ? 'text-indigo-950 dark:text-gold' : 'text-slate-500 dark:text-white/55')}>
               {({ isActive }) => (
@@ -238,6 +258,7 @@ function Shell() {
 
         {/* not on a product page: the floating button would cover the description and "Add to cart" */}
         {!pathname.startsWith('/user/shop/product/') && <AssistantChat section={key} contained bottomOffset="bottom-20" />}
+        {askLanguage && <LanguagePicker onDone={() => { localStorage.setItem('as_lang_asked', '1'); setAskLanguage(false) }} />}
         <Drawer open={menu} onClose={() => setMenu(false)} user={user} balance={balance} sectionKey={key} navigate={navigate} theme={theme} />
       </div>
     </div>

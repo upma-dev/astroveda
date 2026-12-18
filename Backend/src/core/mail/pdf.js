@@ -42,13 +42,45 @@ export const consultationPdf = ({ business: b, booking, customerName, astrologer
   line(doc, 'Consultation', `${astrologerName} (${booking.mode})`);
   line(doc, 'Booking', booking.bookingId);
   line(doc, 'Duration', `${booking.durationMinutes} min`);
-  line(doc, 'Rate', `${rs(booking.ratePerMin)} / min`);
+  if (booking.serviceName) {
+    line(doc, 'Service', booking.serviceName);
+    rule(doc);
+    line(doc, 'Astrologer charge', rs(booking.servicePrice));
+    if (booking.platformFee > 0) line(doc, 'Platform fee', rs(booking.platformFee));
+    if (booking.extendedMinutes > 0) line(doc, `Extra ${booking.extendedMinutes} min`, rs(booking.baseAmount - booking.servicePrice - booking.platformFee));
+  } else line(doc, 'Rate', `${rs(booking.ratePerMin)} / min`);
   rule(doc);
   line(doc, 'Taxable value', rs(booking.baseAmount));
   if (booking.gstPercent > 0) line(doc, `GST @ ${booking.gstPercent}%`, rs(booking.gst));
   rule(doc);
   line(doc, 'Total paid', rs(booking.amount), true);
   footer(doc, b);
+});
+
+// the built-in PDF font only has Latin letters: anything else would print as junk
+const latin = (t) => String(t ?? '').replace(/[^\n\x20-\x7E\u00A0-\u00FF\u2013\u2014\u2018\u2019\u201C\u201D]/g, '').trim();
+
+export const kundliPdf = ({ business: b, kundli: k, name, reading }) => build((doc) => {
+  const heading = (t) => { doc.moveDown(0.8).font('Helvetica-Bold').fontSize(13).fillColor('#1e1b4b').text(t, 48); rule(doc); };
+  doc.rect(0, 0, doc.page.width, 90).fill('#1e1b4b');
+  doc.fillColor('#fff').fontSize(20).font('Helvetica-Bold').text(latin(b.name), 48, 28);
+  doc.fontSize(10).font('Helvetica').fillColor('#c7d2fe').text('Kundli report', 48, 54);
+  doc.y = 105;
+  heading(latin(name) ? `Kundli of ${latin(name)}` : 'Birth details');
+  line(doc, 'Date of birth', k.birth.dob);
+  if (k.birth.time) line(doc, 'Time of birth', k.birth.time);
+  if (k.birth.place) line(doc, 'Place of birth', latin(k.birth.place));
+  if (k.lagna) line(doc, 'Lagna (Ascendant)', k.lagna.sign);
+  line(doc, 'Moon sign', k.moonSign.sign);
+  line(doc, 'Nakshatra', `${latin(k.nakshatra.name)}, pada ${k.nakshatra.pada}`);
+  line(doc, 'Mangal Dosha', k.manglik.isManglik ? 'Present' : 'Not present');
+  heading('Planetary positions');
+  for (const g of k.planets) line(doc, g.name, `${g.sign} ${g.degree}°${g.house ? `, house ${g.house}` : ''}`);
+  heading('Vimshottari Mahadasha');
+  for (const d of k.dasha.list) line(doc, `${d.lord}${d.current ? ' (current)' : ''}`, `${d.from} to ${d.to}`);
+  heading('Reading');
+  doc.font('Helvetica').fontSize(10.5).fillColor('#334155').text(latin(reading).replace(/\*\*/g, ''), 48, doc.y, { width: doc.page.width - 96, lineGap: 2 });
+  doc.moveDown().fontSize(9).fillColor('#64748b').text('Astrology is guidance, not a guarantee.');
 });
 
 export const orderPdf = ({ business: b, order, invoiceNo }) => build((doc) => {

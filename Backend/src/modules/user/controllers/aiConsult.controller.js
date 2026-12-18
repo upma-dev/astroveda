@@ -4,10 +4,13 @@ import { sendResponse } from '../../../utils/response.js';
 import { getPricing } from '../../../core/pricing/pricing.service.js';
 import { Customer } from '../../astrology/admin/models/customer.model.js';
 import { buildKundli } from '../../../utils/kundli.js';
+import { resolvePlace } from '../places.js';
 import { findCity, CITY_LIST } from '../../../utils/cities.js';
 import { streamAnswer, cleanHistory, aiReady } from '../../assistant/assistant.controller.js';
 import { AiUsage } from '../aiUsage.model.js';
 import { AiMessage } from '../aiMessage.model.js';
+import { notify } from '../../../core/notifications/notify.js';
+import { activeGuides, guideOf, historyKey } from '../aiGuides.js';
 
 const istDay = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 
@@ -50,7 +53,8 @@ export const aiStatus = asyncHandler(async (req, res) => {
   sendResponse(res, 200, 'OK', {
     enabled: ai.enabled && aiReady(), limit: ai.dailyFree, used: Math.min(row.count || 0, ai.dailyFree), left: Math.max(0, ai.dailyFree - (row.count || 0)),
     freeMinutes: ai.freeMinutes, started: Boolean(row.startedAt), secondsLeft: timeLeft(row, ai.freeMinutes),
-    profiles: profilesOf(me || {}).map(({ id, label, complete, place }) => ({ id, label, complete, hasPlace: Boolean(cityOf(place)) })),
+    guides: (await activeGuides()).map(({ key, name, topic, imageUrl }) => ({ id: key, name, topic, imageUrl })),
+    profiles: await Promise.all(profilesOf(me || {}).map(async ({ id, label, complete, place }) => ({ id, label, complete, hasPlace: Boolean((await resolvePlace(place)) || cityOf(place)) }))),
   });
 });
 
@@ -95,17 +99,42 @@ export const aiConsult = asyncHandler(async (req, res) => {
   const n = await take(req.user.sub, ai.dailyFree);
   if (!n) throw new ApiError(429, `You have used today's ${ai.dailyFree} free questions. Please ask again tomorrow, or talk to an astrologer.`);
 
-  const kundli = profile.complete ? buildKundli({ dob: profile.dob, time: profile.time, place: cityOf(profile.place) }) : null;
-  const sent = await streamAnswer(res, { system: systemFor(profile, kundli), messages });
+  const kundli = profile.complete ? buildKundli({ dob: profile.dob, time: profile.time, place: (await resolvePlace(profile.place)) || cityOf(profile.place) }) : null;
+  const guide = await guideOf(req.body?.guide);
+  const sent = await streamAnswer(res, { system: `${systemFor(profile, kundli)}\n\nYour name is ${guide.name}.\nYour focus\n- ${guide.style}\n- You are an AI; if asked, say so plainly.`, messages });
   if (sent) {
     const last = messages[messages.length - 1]; // keep the conversation so the user can read it later
-    await AiMessage.insertMany([{ customer: req.user.sub, profile: profile.id, role: 'user', content: last.content }, { customer: req.user.sub, profile: profile.id, role: 'assistant', content: typeof sent === 'string' ? sent : '…' }]).catch((e) => console.error('ai history not saved:', e.message));
+    const key = historyKey(profile.id, guide);
+    await AiMessage.insertMany([{ customer: req.user.sub, profile: key, role: 'user', content: last.content }, { customer: req.user.sub, profile: key, role: 'assistant', content: typeof sent === 'string' ? sent : '…' }]).catch((e) => console.error('ai history not saved:', e.message));
   }
+  if (sent && n >= ai.dailyFree) await tellTimeUp(await AiUsage.findOne({ customer: req.user.sub, day: istDay() }).lean()).catch((e) => console.error('time-up notice failed:', e.message));
   if (!sent) await AiUsage.updateOne({ customer: req.user.sub, day: istDay(), count: { $gt: 0 } }, { $inc: { count: -1 } }); // a failed answer does not use up a free question
 });
 
+/** Tells the user (on the lock screen too) that today's free chat is over. Once a day per user. */
+const tellTimeUp = async (row) => {
+  const claimed = await AiUsage.updateOne({ _id: row._id, notified: { $ne: true } }, { notified: true });
+  if (claimed.modifiedCount) await notify({ role: 'USER', id: row.customer, type: 'message', title: 'Aapka free chat time poora ho gaya', body: 'Apni baat jaari rakhne ke liye astrologer se chat karein. Yahan tap karein.', link: '/user/astrology/ai' });
+};
+
+/** The timer runs on the server, so the message goes even when the app is closed. */
+export const startAiTimeUp = () => {
+  const sweep = async () => {
+    try {
+      const { ai } = await getPricing();
+      if (!ai.enabled || !(ai.freeMinutes > 0)) return;
+      const over = Date.now() - ai.freeMinutes * 60_000;
+      // only those whose time ran out in the last half hour: an old session is not news
+      for (const row of await AiUsage.find({ day: istDay(), notified: { $ne: true }, startedAt: { $lte: new Date(over), $gt: new Date(over - 30 * 60_000) } }).limit(200).lean()) await tellTimeUp(row);
+    } catch (e) {
+      console.error('ai time-up sweep failed:', e.message);
+    }
+  };
+  setInterval(sweep, 30_000).unref();
+};
+
 /** Past AI conversation with one person (self or a family member), oldest first. Always readable, even when the free limit is over. */
 export const aiHistory = asyncHandler(async (req, res) => {
-  const rows = await AiMessage.find({ customer: req.user.sub, profile: String(req.query.profile || 'self') }).sort({ createdAt: -1 }).limit(100).select('role content createdAt').lean();
+  const rows = await AiMessage.find({ customer: req.user.sub, profile: historyKey(String(req.query.profile || 'self'), await guideOf(req.query.guide)) }).sort({ createdAt: -1 }).limit(100).select('role content createdAt').lean();
   sendResponse(res, 200, 'OK', rows.reverse());
 });

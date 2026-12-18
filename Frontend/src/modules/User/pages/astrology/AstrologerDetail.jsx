@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, MessageCircle, Phone, Video } from 'lucide-react'
 import { toast } from 'sonner'
 import useApi from '@/shared/hooks/useApi'
@@ -31,6 +31,8 @@ export default function AstrologerDetail() {
   const [duration, setDuration] = useState(15)
   const [when, setWhen] = useState(() => localInput(new Date(Date.now() + 3600000)))
   const [busy, setBusy] = useState(false)
+  const [query] = useSearchParams()
+  const [serviceName, setServiceName] = useState(query.get('service') || '') // '' = a normal per-minute consultation
   const [choice, setChoice] = useState(null) // true = consult now, false = schedule; unset follows whether the astrologer is online
 
   const asap = choice ?? Boolean(a?.isOnline)
@@ -38,7 +40,8 @@ export default function AstrologerDetail() {
   const rate = a?.rates?.[mode]?.perMinute ?? a?.consultationCharge ?? 0
   const minMinutes = a?.rates?.[mode]?.minMinutes ?? 5
   const durations = [5, 10, 15, 20, 30, 45, 60].filter((m) => m >= minMinutes)
-  const free = mode === 'chat' && Boolean(a?.freeChat?.available) // a new user's first chat: free, for a time the admin sets
+  const service = a?.services?.find((s) => s.name === serviceName) // its final price comes from the server
+  const free = !service && mode === 'chat' && Boolean(a?.freeChat?.available) // a new user's first chat: free, for a time the admin sets
   const dur = free ? a.freeChat.minutes : durations.find((m) => m >= duration) ?? durations[durations.length - 1] ?? duration // never below the admin's minimum
   const { price, gst } = useMemo(() => {
     if (free) return { price: 0, gst: 0 }
@@ -48,6 +51,7 @@ export default function AstrologerDetail() {
     return a.gstInclusive ? { price: base, gst: Math.round((base * pct) / (100 + pct) * 100) / 100 } : { price: Math.round(base * (1 + pct / 100) * 100) / 100, gst: Math.round(base * pct) / 100 }
   }, [a, rate, dur, free])
   const balance = wallet.data?.balance ?? 0
+  const payable = service ? service.total : price
 
   if (loading) return <Spinner />
   if (error) return <ErrorNote message={error} onRetry={reload} />
@@ -55,7 +59,7 @@ export default function AstrologerDetail() {
   const book = async () => {
     setBusy(true)
     try {
-      await appAPI.post('/user/bookings', { astrologerId: a._id, mode, durationMinutes: dur, scheduledAt: (asap ? new Date() : new Date(when)).toISOString() })
+      await appAPI.post('/user/bookings', { astrologerId: a._id, mode, durationMinutes: dur, serviceName, scheduledAt: (asap ? new Date() : new Date(when)).toISOString() })
       toast.success(asap && mode !== 'chat' ? 'Request sent. Your phone will ring when the astrologer accepts.' : 'Booking requested. The astrologer will confirm shortly.')
       navigate('/user/astrology/sessions')
     } catch (e) {
@@ -92,14 +96,27 @@ export default function AstrologerDetail() {
 
         <div className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm">
           <h2 className="mb-3 font-[Outfit] text-xl font-bold text-indigo-950">Book a consultation</h2>
+          {a.offerPercent > 0 && <p className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">Offer: {a.offerPercent}% off on chat and calls. The prices below already include it.</p>}
           {a.memberDiscount > 0
             ? <p className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">Your plan gives {a.memberDiscount}% off. The prices below already include it.</p>
             : <Link to="/user/plans" className="mb-3 block text-xs font-semibold text-amber-700 underline">See membership plans</Link>}
+          {a.services?.length > 0 && (
+            <div className="mb-3 space-y-1.5">
+              <p className="text-sm font-semibold text-slate-700">What do you want to book?</p>
+              {[{ name: '', label: 'Consultation (per minute)' }, ...a.services].map((s) => (
+                <label key={s.name} className={cn('flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm', serviceName === s.name ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200')}>
+                  <input type="radio" name="service" checked={serviceName === s.name} onChange={() => setServiceName(s.name)} />
+                  <span className="min-w-0 flex-1 font-medium text-slate-700">{s.label || s.name}</span>
+                  {s.total > 0 && <b className="text-indigo-800">{formatINR(s.total)}</b>}
+                </label>
+              ))}
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-2">
             {MODES.map(({ key, label, icon: Icon }) => (
               <button key={key} disabled={a.rates?.[key]?.enabled === false} onClick={() => { setMode(key); setDuration((d) => Math.max(d, a.rates?.[key]?.minMinutes || 5)) }} className={cn('flex flex-col items-center gap-0.5 rounded-xl border py-3 text-sm font-medium disabled:opacity-40', mode === key ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600')}>
                 <Icon className="h-5 w-5" />{label}
-                <span className="text-[11px] font-normal text-slate-500">{a.rates?.[key]?.enabled === false ? 'Unavailable' : `${formatINR(a.rates?.[key]?.perMinute ?? a.consultationCharge)}/min`}</span>
+                {(!service || a.rates?.[key]?.enabled === false) && <span className="text-[11px] font-normal text-slate-500">{a.rates?.[key]?.enabled === false ? 'Unavailable' : <>{a.rates?.[key]?.fullPerMinute > a.rates?.[key]?.perMinute && <s className="mr-0.5 text-slate-400">{formatINR(a.rates[key].fullPerMinute)}</s>}{formatINR(a.rates?.[key]?.perMinute ?? a.consultationCharge)}/min</>}</span>}
               </button>
             ))}
           </div>
@@ -109,7 +126,9 @@ export default function AstrologerDetail() {
             <button type="button" onClick={() => setChoice(false)} className={cn('rounded-xl border py-2.5 text-sm font-medium', !asap ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600')}>Schedule later</button>
           </div>
           {!asap && <input id="when" aria-label="Date and time" type="datetime-local" className={`${inputClass} mt-2`} min={localInput(new Date())} value={when} onChange={(e) => setWhen(e.target.value)} />}
-          {free ? (
+          {service ? (
+            <p className="mt-3 text-sm text-slate-600">Session time: <b>{a.serviceMinutes} minutes</b></p>
+          ) : free ? (
             <p className="mt-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">Your first chat is FREE · {dur} minutes</p>
           ) : (
             <>
@@ -121,13 +140,13 @@ export default function AstrologerDetail() {
           )}
 
           <div className="mt-4 flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-sm">
-            <span className="text-slate-600">{free ? `${dur} min free chat` : `${formatINR(rate)} × ${dur} min`}{gst > 0 && <span className="block text-[11px] text-slate-500">incl. GST {formatINR(gst)} ({a.gstPercent}%){!a.gstInclusive && ' added on top'}</span>}</span>
-            <b className="text-lg text-indigo-800">{free ? 'FREE' : formatINR(price)}</b>
+            <span className="text-slate-600">{service ? <>{service.name}<span className="block text-[11px] text-slate-500">All charges included</span></> : free ? `${dur} min free chat` : `${formatINR(rate)} × ${dur} min`}{!service && gst > 0 && <span className="block text-[11px] text-slate-500">incl. GST {formatINR(gst)} ({a.gstPercent}%){!a.gstInclusive && ' added on top'}</span>}</span>
+            <b className="text-lg text-indigo-800">{free ? 'FREE' : formatINR(payable)}</b>
           </div>
-          <p className={cn('mt-2 text-xs', balance >= price ? 'text-slate-500' : 'text-rose-600')}>
-            Wallet balance {formatINR(balance)}{balance < price && <> · <Link to="/user/wallet" className="font-semibold underline">Add money</Link></>}
+          <p className={cn('mt-2 text-xs', balance >= payable ? 'text-slate-500' : 'text-rose-600')}>
+            Wallet balance {formatINR(balance)}{balance < payable && <> · <Link to="/user/wallet" className="font-semibold underline">Add money</Link></>}
           </p>
-          <Button variant="gold" className="mt-4 w-full" loading={busy} disabled={(!asap && !when) || balance < price} onClick={book}>{free ? 'Start free chat' : 'Pay from wallet & book'}</Button>
+          <Button variant="gold" className="mt-4 w-full" loading={busy} disabled={(!asap && !when) || balance < payable} onClick={book}>{free ? 'Start free chat' : 'Pay from wallet & book'}</Button>
         </div>
 
         {a.reviews?.length > 0 && (

@@ -32,6 +32,7 @@ export default function KycDialog({ row, close, reload, endpoint }) {
       <Button variant="outline" onClick={close}>Close</Button>
       {k.verified ? <Button variant="danger" loading={busy} onClick={() => setVerified(false)}>Remove verification</Button> : <Button variant="success" loading={busy} onClick={() => setVerified(true)}>Mark KYC verified</Button>}
     </>}>
+      <div translate="no">
       <p className="mb-4 flex items-center gap-2 text-sm">
         {k.verified ? <><BadgeCheck className="h-5 w-5 text-emerald-600" /><Badge value="active" label="KYC verified" /></> : <><ShieldAlert className="h-5 w-5 text-amber-600" /><Badge value="pending" label="Not verified yet" /></>}
         <span className="text-slate-500">{vendor ? 'Vendor' : 'Astrologer'} · {row.phone}</span>
@@ -40,6 +41,7 @@ export default function KycDialog({ row, close, reload, endpoint }) {
       <Block title="Aadhaar card"><Row label="Aadhaar number" value={k.aadhaarNumber} /><div className="mt-2 grid grid-cols-2 gap-3"><Photo label="Front" url={k.aadhaarFrontUrl} /><Photo label="Back" url={k.aadhaarBackUrl} /></div></Block>
       <Block title="Bank account"><Row label="Account holder" value={k.bankHolder} /><Row label="Account number" value={k.bankAccount} /><Row label="IFSC" value={k.bankIfsc} /><Row label="Bank" value={k.bankName} /><Row label="UPI" value={k.upi} /><div className="mt-2 grid grid-cols-2 gap-3"><Photo label="Cheque / passbook" url={k.bankProofUrl} /></div></Block>
       {vendor && <Block title="Business"><Row label="GSTIN" value={k.gstin} /><div className="mt-2 grid grid-cols-2 gap-3"><Photo label="GST certificate" url={k.gstImageUrl} /><Photo label="Business proof" url={k.businessProofUrl} /></div></Block>}
+      </div>
     </Modal>
   )
 }

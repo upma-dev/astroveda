@@ -34,6 +34,8 @@ export const SubscriptionPlan = mongoose.model(
       audience: { type: String, enum: AUDIENCES, default: 'astrologer', index: true },
       name: { type: String, required: true, trim: true, maxlength: 80 },
       tagline: { type: String, default: '', maxlength: 120 },
+      description: { type: String, default: '', maxlength: 400 }, // shown on the home screen and the plans page
+      imageUrl: { type: String, default: '' }, // optional artwork for the plan card
       price: { type: Number, required: true, min: 0 },
       durationValue: { type: Number, min: 1 },
       durationUnit: { type: String, enum: DURATION_UNITS, default: 'day' },

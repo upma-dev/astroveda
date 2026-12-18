@@ -21,7 +21,7 @@ const clean = (body = {}) => {
  * opts.populate  - populate spec passed to mongoose
  * opts.sort      - default sort
  */
-export const makeCrud = (Model, { search = [], filters = [], populate = [], sort = { createdAt: -1 } } = {}) => ({
+export const makeCrud = (Model, { search = [], filters = [], populate = [], sort = { createdAt: -1 }, decorate } = {}) => ({
   list: asyncHandler(async (req, res) => {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(1000, Math.max(1, parseInt(req.query.limit, 10) || 20));
@@ -38,6 +38,7 @@ export const makeCrud = (Model, { search = [], filters = [], populate = [], sort
       Model.find(q).populate(populate).sort(sort).skip((page - 1) * limit).limit(limit).lean(),
       Model.countDocuments(q),
     ]);
+    if (decorate) await decorate(items); // adds figures worked out from other collections
     sendResponse(res, 200, 'OK', { items, total, page, pages: Math.max(1, Math.ceil(total / limit)) });
   }),
 

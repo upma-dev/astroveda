@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { CalendarClock, CheckCircle2, IndianRupee, ShoppingBag, Star, Package, Wallet, UserCog, MessageCircle, Phone, Video, User, Check, X, Crown } from 'lucide-react'
+import { Radio, CalendarClock, IndianRupee, ShoppingBag, Star, Package, Wallet, UserCog, MessageCircle, Phone, Video, User, Check, X, Crown } from 'lucide-react'
 import { partnerBase } from '@/shared/utils/partnerBase'
 import useApi from '@/shared/hooks/useApi'
 import { appAPI, apiError } from '@/services/api'
@@ -11,21 +11,6 @@ import { cn } from '@/shared/utils/cn'
 import CustomerProfileModal from '@/modules/Vendor/components/CustomerProfileModal'
 
 const MODE = { chat: MessageCircle, audio: Phone, video: Video }
-
-/** One number on the home screen. Label and value each stay on a single line; nothing can overlap. */
-function Tile({ icon: Icon, label, value, hint, tone }) {
-  const tones = { amber: 'bg-amber-50 text-amber-600', indigo: 'bg-indigo-50 text-indigo-600', emerald: 'bg-emerald-50 text-emerald-600', rose: 'bg-rose-50 text-rose-600' }
-  return (
-    <div className="flex min-w-0 items-center gap-3 rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-slate-200">
-      <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', tones[tone])}><Icon className="h-5 w-5" /></span>
-      <div className="min-w-0">
-        <p className="truncate text-xs text-slate-500">{label}</p>
-        <p className="truncate text-lg font-semibold leading-tight text-slate-900">{value}</p>
-        {hint && <p className="truncate text-[11px] text-slate-400">{hint}</p>}
-      </div>
-    </div>
-  )
-}
 
 function Section({ title, to, children }) {
   return (
@@ -92,27 +77,46 @@ export default function Dashboard() {
   }
 
   const shortcuts = isAstro
-    ? [['consultations', 'Requests', CalendarClock], ['products', 'Products', Package], ['orders', 'Orders', ShoppingBag], ['earnings', 'Earnings', Wallet], ['subscription', 'Plans', Crown], ['profile', 'Timings', UserCog]]
+    ? [['consultations', 'Requests', CalendarClock], ['live', 'Go live', Radio], ['products', 'Products', Package], ['orders', 'Orders', ShoppingBag], ['earnings', 'Earnings', Wallet], ['subscription', 'Plans', Crown], ['profile?section=price', 'My price', IndianRupee], ['profile?section=time', 'Timings', UserCog]]
     : [['products', 'Products', Package], ['orders', 'Orders', ShoppingBag], ['earnings', 'Earnings', Wallet], ['profile', 'Profile', UserCog]]
+  const numbers = isAstro
+    ? [['New requests', data.pendingRequests], ['Upcoming', data.upcoming], ['Rating', data.rating ? data.rating.toFixed(1) : 'New'], ['Consultations', data.totalConsultations]]
+    : [['My products', data.products], ['Orders to process', data.ordersToProcess]]
 
   return (
-    <PageShell title="Home" subtitle={isAstro ? 'New requests, upcoming sessions and your earnings' : 'Your store, orders and earnings'}>
-      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4">
-        {isAstro ? <>
-          <Tile icon={CalendarClock} label="New requests" value={data.pendingRequests} tone="amber" />
-          <Tile icon={CheckCircle2} label="Upcoming" value={data.upcoming} tone="indigo" />
-          <Tile icon={Star} label="Rating" value={data.rating ? data.rating.toFixed(1) : 'New'} hint={`${data.totalConsultations} consultations`} tone="emerald" />
-          <Tile icon={Package} label="My products" value={data.products} tone="indigo" />
-          <Tile icon={ShoppingBag} label="Orders to process" value={data.ordersToProcess} tone="amber" />
-        </> : <>
-          <Tile icon={Package} label="My products" value={data.products} tone="indigo" />
-          <Tile icon={ShoppingBag} label="Orders to process" value={data.ordersToProcess} tone="amber" />
-        </>}
-        <Tile icon={IndianRupee} label="Awaiting payout" value={formatINR(e.pendingPayable)} tone="rose" />
+    <div className="mx-auto max-w-5xl space-y-4 p-4 lg:p-6">
+      {/* money first, like a partner app */}
+      <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 p-5 text-white shadow-lg">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-white/80">Awaiting payout</p>
+            <p className="mt-1 text-4xl font-bold leading-none">{formatINR(e.pendingPayable)}</p>
+            <p className="mt-2 text-xs text-white/85">Total earned {formatINR(e.totalEarned)} · Settled {formatINR(e.settled)}</p>
+          </div>
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20"><Wallet className="h-6 w-6" /></span>
+        </div>
+        <Link to={`${base}/earnings`} className="mt-4 inline-block rounded-full bg-white px-5 py-2 text-sm font-bold text-orange-600 shadow">View earnings</Link>
+      </section>
+
+      <div className={cn('grid divide-x divide-slate-100 rounded-3xl bg-white py-3 text-center shadow-sm ring-1 ring-slate-200', isAstro ? 'grid-cols-4' : 'grid-cols-2')}>
+        {numbers.map(([label, value]) => (
+          <div key={label} className="min-w-0 px-1"><p className="truncate text-xl font-bold text-indigo-950">{value}</p><p className="truncate text-[10.5px] font-medium text-slate-500">{label}</p></div>
+        ))}
       </div>
 
+      <section className="rounded-3xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
+        <div className="grid grid-cols-4 gap-y-3">
+          {shortcuts.map(([to, label, Icon]) => (
+            <Link key={to} to={`${base}/${to}`} className="flex min-w-0 flex-col items-center gap-1.5 text-center active:scale-95">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-100 to-orange-100 text-orange-600"><Icon className="h-5 w-5" /></span>
+              <span className="w-full truncate px-0.5 text-[11px] font-semibold text-slate-700">{label}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       {isAstro && (
-        <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Section title={`New requests${data.pendingRequests ? ` (${data.pendingRequests})` : ''}`} to={`${base}/consultations`}>
             {pend.loading ? <p className="py-4 text-sm text-slate-400">Loading…</p> : !pend.data?.items.length ? <p className="py-4 text-center text-sm text-slate-400">No new requests right now.</p> : (
               <ul className="divide-y divide-slate-100">
@@ -141,25 +145,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Section title="Earnings" to={`${base}/earnings`}>
-          <dl className="divide-y divide-slate-100 text-sm">
-            {[['Total earned', e.totalEarned], ['Platform commission', e.commission], ['Settled to you', e.settled], ['Awaiting settlement', e.pendingPayable]].map(([k, v]) => (
-              <div key={k} className="flex items-center justify-between gap-3 py-2.5"><dt className="min-w-0 truncate text-slate-600">{k}</dt><dd className="shrink-0 font-semibold">{formatINR(v)}</dd></div>
-            ))}
-          </dl>
-        </Section>
-        <div className="grid grid-cols-3 gap-3 self-start lg:hidden">
-          {shortcuts.map(([to, label, Icon]) => (
-            <Link key={to} to={`${base}/${to}`} className="flex min-w-0 flex-col items-center gap-1.5 rounded-2xl bg-white p-3 text-center shadow-sm ring-1 ring-slate-200 active:scale-95">
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"><Icon className="h-5 w-5" /></span>
-              <span className="w-full truncate text-[11px] font-medium text-slate-700">{label}</span>
-            </Link>
-          ))}
-        </div>
-      </div>
-
       {profileFor && <CustomerProfileModal bookingId={profileFor._id} onClose={() => setProfileFor(null)} />}
-    </PageShell>
+    </div>
   )
 }

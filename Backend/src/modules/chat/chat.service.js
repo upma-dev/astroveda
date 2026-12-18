@@ -31,7 +31,7 @@ export const getChat = async (actor, bookingId) => {
   const pricing = await getPricing();
   return {
     booking: { _id: b._id, code: b.bookingId, mode: b.mode, status: b.status, phase: b.phase, expiresAt: b.expiresAt, graceUntil: b.graceUntil, minutes: b.durationMinutes },
-    peer: { name: peer.name, role: peer.role }, messages, open: live, expired: b.status === 'accepted' && !live,
+    peer: { name: peer.name, role: peer.role, ...(actor.role === 'USER' ? { id: peer.id } : {}) }, messages, open: live, expired: b.status === 'accepted' && !live,
     extend, endReasons: pricing.session.endReasons, serverNow: new Date().toISOString(),
   };
 };

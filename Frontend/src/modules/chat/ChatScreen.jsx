@@ -193,7 +193,7 @@ export default function ChatScreen({ role }) {
         {role === 'vendor' && chat && <button onClick={() => setProfile(true)} className="flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700"><User className="h-3.5 w-3.5" />Profile</button>}
       </header>
 
-      <div className="flex-1 space-y-2 overflow-y-auto px-3 py-4">
+      <div translate="no" className="flex-1 space-y-2 overflow-y-auto px-3 py-4">
         {chat && messages.length === 0 && <p className="mx-auto mt-10 max-w-xs text-center text-sm text-slate-500">{chat.open ? 'Say hello to start the conversation.' : 'No messages were sent in this session.'}</p>}
         {messages.map((m) => {
           const own = m.senderRole === mine
@@ -210,7 +210,15 @@ export default function ChatScreen({ role }) {
       </div>
 
       {chat && (!chat.open && !timeOver || clock.ended) ? (
-        <div className="flex items-center justify-center gap-2 border-t border-slate-200 bg-white px-4 py-4 text-sm text-slate-500"><Lock className="h-4 w-4" />This session is over, so the chat is read-only.</div>
+        <div className="border-t border-slate-200 bg-white px-4 py-4 text-center text-sm text-slate-500">
+          <p className="flex items-center justify-center gap-2"><Lock className="h-4 w-4" />This session is over, so the chat is read-only.</p>
+          {role === 'user' && chat.peer.id && (
+            <div className="mt-3 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200">
+              <p className="text-slate-700">Aur sawaal hain? <b>{chat.peer.name}</b> se baat jaari rakhein.</p>
+              <button onClick={() => navigate(`/user/astrology/astrologers/${chat.peer.id}`)} className="mt-2 w-full rounded-xl bg-amber-400 py-2.5 font-semibold text-indigo-950">Continue chat</button>
+            </div>
+          )}
+        </div>
       ) : timeOver ? (
         <div className="space-y-2 border-t border-slate-200 bg-white px-4 py-4 text-center text-sm">
           {role === 'user' ? (

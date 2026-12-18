@@ -14,3 +14,4 @@ firebase-service-account*.json
 Backend/private/
 Backend/uploads/
 db-backup*/
+Backend/backups/

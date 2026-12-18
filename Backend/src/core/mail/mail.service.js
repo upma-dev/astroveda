@@ -1,3 +1,4 @@
+import { onEnvChange } from '../system/envSettings.js';
 import nodemailer from 'nodemailer';
 import { config } from '../../config/env.js';
 import { getPricing } from '../pricing/pricing.service.js';
@@ -5,6 +6,7 @@ import { fileURLToPath } from 'url';
 import { PHOTO_CID } from './templates.js';
 
 let transport = null;
+onEnvChange(() => { transport = null; });
 export const mailReady = () => Boolean(config.smtp.host && config.smtp.user && config.smtp.pass);
 const getTransport = () => {
   if (!transport) transport = nodemailer.createTransport({ host: config.smtp.host, port: config.smtp.port, secure: config.smtp.secure, auth: { user: config.smtp.user, pass: config.smtp.pass } });

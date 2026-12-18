@@ -7,6 +7,8 @@ const mode = { enabled: true, perMinute: 0, minMinutes: 5 };
 /** Everything the admin controls from "Price Management". perMinute 0 means "use the astrologer's own rate". */
 export const PRICING_DEFAULTS = {
   consultation: { chat: { ...mode }, audio: { ...mode }, video: { ...mode }, gstPercent: 0, gstInclusive: true },
+  // booking a special service: the astrologer's charge + this platform fee + GST on both; the session lasts `minutes`
+  service: { platformFee: 0, gstPercent: 0, minutes: 30 },
   session: {
     graceMinutes: 5, // after the time is over, how long the user has to pay and continue before the session closes
     extendOptions: [5, 10, 15, 30],
@@ -17,7 +19,8 @@ export const PRICING_DEFAULTS = {
   // a new user's first chat is free for this many minutes (the platform pays the astrologer); the AI answers this many questions free per day
   freeChat: { enabled: true, minutes: 5, until: '' }, // until: last day of the offer (YYYY-MM-DD), blank = always
   // Kundli tools: price 0 = free; if a price is set it is charged from the wallet, except until the `freeUntil` date
-  tools: { kundli: { enabled: true, price: 0, freeUntil: '' }, milan: { enabled: true, price: 0, freeUntil: '' } },
+  tools: { kundli: { enabled: true, price: 0, freeUntil: '' }, milan: { enabled: true, price: 0, freeUntil: '' }, kundliPdf: { enabled: true, price: 0, freeUntil: '' } },
+  toolsGstPercent: 0, // GST added on top of the Kundli, Milan and Kundli PDF prices
   ai: { enabled: true, dailyFree: 5, freeMinutes: 10 }, // freeMinutes: how long the free AI chat stays open each day once the first question is asked (0 = no time limit)
   business: { name: 'Astro Samadhan', gstin: '', address: '', phone: '', email: '', invoicePrefix: 'AS' },
   email: { enabled: true },
@@ -51,7 +54,8 @@ export const normalizePricing = (raw = {}, legacyShipping = {}) => {
   const b = raw.business || {};
   const ext = Array.isArray(raw.session?.extendOptions) ? [...new Set(raw.session.extendOptions.map((x) => Math.floor(Number(x))).filter((x) => x >= 1 && x <= 240))].sort((a, z) => a - z).slice(0, 8) : [];
   return {
-    consultation: { chat: modeOf('chat'), audio: modeOf('audio'), video: modeOf('video'), gstPercent: num(c.gstPercent, 0, 0, 100), gstInclusive: bool(c.gstInclusive, true) },
+    consultation: { chat: modeOf('chat'), audio: modeOf('audio'), video: modeOf('video'), gstPercent: num(c.gstPercent, 0, 0, 100), gstInclusive: bool(c.gstInclusive, true), offerPercent: num(c.offerPercent, 0, 0, 90) },
+    service: { platformFee: num(raw.service?.platformFee, 0, 0, 100000), gstPercent: num(raw.service?.gstPercent, 0, 0, 100), minutes: Math.floor(num(raw.service?.minutes, d.service.minutes, 5, 120)) },
     session: {
       graceMinutes: Math.floor(num(raw.session?.graceMinutes, d.session.graceMinutes, 1, 60)),
       extendOptions: ext.length ? ext : d.session.extendOptions,
@@ -74,7 +78,8 @@ export const normalizePricing = (raw = {}, legacyShipping = {}) => {
       riderMinWithdrawal: num(s.riderMinWithdrawal, d.shop.riderMinWithdrawal, 1, 100000),
     },
     freeChat: { enabled: bool(raw.freeChat?.enabled, true), minutes: Math.floor(num(raw.freeChat?.minutes, 5, 1, 60)), until: day(raw.freeChat?.until) },
-    tools: Object.fromEntries(['kundli', 'milan'].map((k) => [k, { enabled: bool(raw.tools?.[k]?.enabled, true), price: num(raw.tools?.[k]?.price, 0, 0, 100000), freeUntil: day(raw.tools?.[k]?.freeUntil) }])),
+    tools: Object.fromEntries(['kundli', 'milan', 'kundliPdf'].map((k) => [k, { enabled: bool(raw.tools?.[k]?.enabled, true), price: num(raw.tools?.[k]?.price, 0, 0, 100000), freeUntil: day(raw.tools?.[k]?.freeUntil) }])),
+    toolsGstPercent: num(raw.toolsGstPercent, 0, 0, 100),
     ai: { enabled: bool(raw.ai?.enabled, true), dailyFree: Math.floor(num(raw.ai?.dailyFree, 5, 0, 200)), freeMinutes: Math.floor(num(raw.ai?.freeMinutes, 10, 0, 600)) },
     business: { name: (b.name === 'Astrology Samadhan' ? '' : text(b.name, d.business.name, 80)) || d.business.name, gstin: text(b.gstin, '', 20).toUpperCase(), address: text(b.address, '', 300), phone: text(b.phone, '', 20), email: text(b.email, '', 80), invoicePrefix: text(b.invoicePrefix, 'AS', 8).toUpperCase() || 'AS' },
     email: { enabled: bool(raw.email?.enabled, true) },
@@ -126,16 +131,23 @@ export const ratePerMinute = (pricing, astrologer, modeKey) => {
 /** `discountPercent` is a member's plan discount; `discountNet` is how much taxable value it took off. */
 export const quoteConsultation = (pricing, astrologer, modeKey, minutes, discountPercent = 0) => {
   const full = ratePerMinute(pricing, astrologer, modeKey);
-  const rate = discountedRate(full, discountPercent);
+  const rate = discountedRate(full, Math.max(discountPercent || 0, pricing.consultation.offerPercent || 0)); // offer or member discount, the bigger one
   const { gstPercent, gstInclusive } = pricing.consultation;
   const q = withGst(rate * minutes, gstPercent, gstInclusive);
   const discountNet = round2(withGst(full * minutes, gstPercent, gstInclusive).net - q.net);
   return { rate, minutes, gstPercent, gstInclusive, discountNet, ...q };
 };
 
+/** What a customer pays for a special service. `net` (charge + platform fee) is the taxable value; GST is added on it. */
+export const quoteService = (pricing, charge) => {
+  const { platformFee, gstPercent, minutes } = pricing.service;
+  const q = withGst(charge + platformFee, gstPercent, false);
+  return { charge: round2(charge), platformFee: round2(platformFee), gstPercent, minutes, ...q };
+};
+
 export const istToday = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
-/** What a Kundli tool costs right now: 0 while it is free (no price, or before its "free until" date). */
+/** What a Kundli tool costs right now, GST included: 0 while it is free (no price, or before its "free until" date). */
 export const toolPrice = (pricing, key) => {
   const t = pricing.tools[key];
-  return t.price > 0 && !(t.freeUntil && istToday() <= t.freeUntil) ? t.price : 0;
+  return t.price > 0 && !(t.freeUntil && istToday() <= t.freeUntil) ? withGst(t.price, pricing.toolsGstPercent, false).total : 0;
 };

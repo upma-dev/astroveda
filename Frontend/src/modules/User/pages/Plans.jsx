@@ -54,6 +54,7 @@ export default function Plans() {
           {p.popular && <span className="absolute -top-2.5 left-4 rounded-full bg-amber-400 px-3 py-0.5 text-[11px] font-bold text-indigo-950">Popular</span>}
           <p className="font-[Outfit] text-lg font-semibold text-indigo-950">{p.name}</p>
           {p.tagline && <p className="text-xs text-slate-500">{p.tagline}</p>}
+          {p.description && <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">{p.description}</p>}
           <p className="mt-2 font-[Outfit] text-3xl font-bold text-indigo-900">{formatINR(p.price)}<span className="ml-1 text-sm font-medium text-slate-500">/ {planDuration(p)}</span></p>
           <ul className="mt-3 space-y-2">
             {p.features.map((f) => (

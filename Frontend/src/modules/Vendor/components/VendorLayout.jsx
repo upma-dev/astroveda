@@ -3,7 +3,7 @@ import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-route
 import { partnerBase } from '@/shared/utils/partnerBase'
 import { useRealtime } from '@/realtime/RealtimeProvider'
 import { getSocket } from '@/realtime/socket'
-import { LayoutDashboard, CalendarClock, Package, ShoppingBag, Wallet, UserCog, Menu, X, LogOut, Loader2, Clock, Crown } from 'lucide-react'
+import { Radio, LayoutDashboard, CalendarClock, Package, ShoppingBag, Wallet, UserCog, Menu, X, LogOut, Loader2, Clock, Crown } from 'lucide-react'
 import { toast } from 'sonner'
 import useApi from '@/shared/hooks/useApi'
 import { appAPI, apiError } from '@/services/api'
@@ -16,12 +16,15 @@ import { PageLoader } from '@/shared/components/Loader'
 import { themeVars } from '@/shared/utils/palette'
 import useAppConfig from '@/modules/auth/useAppConfig'
 import LegalLinks from '@/shared/components/LegalLinks'
+import useTranslation from '@/i18n/useTranslation'
+import LanguageSelect from '@user/components/LanguageSelect'
 import SelfieCapture from './SelfieCapture'
 import AssistantChat from '@/shared/components/AssistantChat'
 
 const LINKS = [
   { to: '/vendor', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/vendor/consultations', label: 'Consultations', icon: CalendarClock },
+  { to: '/vendor/live', label: 'Go Live', icon: Radio },
   { to: '/vendor/products', label: 'My Products', icon: Package },
   { to: '/vendor/orders', label: 'Orders', icon: ShoppingBag },
   { to: '/vendor/earnings', label: 'Earnings & Wallet', icon: Wallet },
@@ -31,6 +34,7 @@ const LINKS = [
 
 export default function VendorLayout() {
   const navigate = useNavigate()
+  useTranslation('vendor')
   const app = useAppConfig() // colours chosen in Admin > Global > Partner app
   const [open, setOpen] = useState(false)
   const { data: me, setData: setMe, loading, reload } = useApi('/vendor/me')
@@ -50,21 +54,16 @@ export default function VendorLayout() {
   const { pathname } = useLocation()
   const here = (to) => base + to.slice('/vendor'.length)
   // vendors only sell products; astrologers give consultations and can also sell products
-  const links = (isVendor ? LINKS.filter((l) => !['/vendor/consultations', '/vendor/subscription'].includes(l.to)).map((l) => (l.to === '/vendor/profile' ? { ...l, label: 'Profile' } : l)) : LINKS).map((l) => ({ ...l, to: here(l.to) }))
+  const links = (isVendor ? LINKS.filter((l) => !['/vendor/consultations', '/vendor/subscription', '/vendor/live'].includes(l.to)).map((l) => (l.to === '/vendor/profile' ? { ...l, label: 'Profile' } : l)) : LINKS).map((l) => ({ ...l, to: here(l.to) }))
   // a vendor opening the astrologer app (or the other way round) is sent to the app that matches the account
   const right = me ? (isVendor ? '/vendor' : '/astrologer') : null
   if (right && right !== base) return <Navigate to={pathname.replace(/^\/(vendor|astrologer)/, right)} replace />
 
-  // the five tabs on a phone (the sidebar shows every link on a desktop)
+  // five buttons on a phone, the middle one raised; everything else is one tap away on Home and Profile
   const byEnd = (s) => links.find((l) => l.to.endsWith(s))
-  const tabs = [
-    { ...links[0], label: 'Home' },
-    ...(isVendor ? [] : [{ ...byEnd('/consultations'), label: 'Consults' }]),
-    { ...byEnd('/products'), label: 'Products' },
-    { ...byEnd('/orders'), label: 'Orders' },
-    { ...byEnd('/earnings'), label: 'Earnings' },
-    { ...byEnd('/profile'), label: 'Profile' },
-  ]
+  const tabs = isVendor
+    ? [{ ...links[0], label: 'Home' }, { ...byEnd('/products'), label: 'Products' }, { ...byEnd('/orders'), label: 'Orders', main: true }, { ...byEnd('/earnings'), label: 'Earnings' }, { ...byEnd('/profile'), label: 'Profile' }]
+    : [{ ...links[0], label: 'Home' }, { ...byEnd('/consultations'), label: 'Consults' }, { ...byEnd('/live'), label: 'Go Live', main: true }, { ...byEnd('/earnings'), label: 'Earnings' }, { ...byEnd('/profile'), label: 'Profile' }]
 
   const logout = () => { clearSession('vendor'); navigate(isVendor ? '/vendor/login' : '/astrologer/login', { replace: true }) }
   // the switch opens the camera first; the change is saved only with that selfie
@@ -94,17 +93,21 @@ export default function VendorLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col lg:ml-72">
-        {/* phone header */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-brand-900 px-4 py-3 text-white shadow lg:hidden">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-800 text-sm font-semibold text-gold ring-1 ring-gold/60">{(me?.name || 'P')[0].toUpperCase()}</span>
-            <span className="min-w-0 leading-tight"><span className="block truncate text-[15px] font-medium">{me?.name || 'Partner'}</span><span className="flex items-center gap-1.5 text-[11px] text-white/65">{isVendor ? 'Vendor' : 'Astrologer'}{me && me.status !== 'approved' && <Badge value={me.status} />}</span></span>
-          </div>
-          <div className="flex shrink-0 items-center gap-3">
-            {me?.status === 'approved' && !isVendor && (
-              <label className="flex items-center gap-2 text-xs font-medium"><span className={me.isOnline ? 'text-emerald-300' : 'text-white/60'}>{me.isOnline ? 'Online' : 'Offline'}</span><Switch checked={me.isOnline} onChange={toggleOnline} /></label>
-            )}
-            <NotificationBell tone="dark" />
+        {/* phone header: photo, greeting, online switch and notifications */}
+        <header className="z-30 shrink-0 rounded-b-[26px] bg-gradient-to-br from-brand-950 via-brand-900 to-brand-800 px-4 pb-3.5 pt-3.5 text-white shadow-lg lg:hidden">
+          <div className="flex items-center justify-between gap-3">
+            <button onClick={() => navigate(`${base}/profile`)} className="flex min-w-0 items-center gap-3 text-left" aria-label="My profile">
+              {me?.imageUrl
+                ? <img src={me.imageUrl} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-amber-300" />
+                : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-base font-bold text-gold ring-2 ring-amber-300">{(me?.name || 'P')[0].toUpperCase()}</span>}
+              <span className="min-w-0 leading-tight"><span className="block text-[11px] text-white/65">Namaste 🙏</span><span className="block truncate text-[16px] font-semibold">{me?.name || 'Partner'}</span></span>
+            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              {me?.status === 'approved' && !isVendor && (
+                <label className="flex items-center gap-2 rounded-full bg-white/10 py-1 pl-3 pr-1.5 text-[11px] font-bold"><span className={me.isOnline ? 'text-emerald-300' : 'text-white/60'}>{me.isOnline ? 'Online' : 'Offline'}</span><Switch checked={me.isOnline} onChange={toggleOnline} /></label>
+              )}
+              <NotificationBell tone="dark" />
+            </div>
           </div>
         </header>
         <header className="sticky top-0 z-30 hidden items-center justify-between border-b border-neutral-200 bg-white px-6 py-3 shadow-sm lg:flex">
@@ -115,6 +118,7 @@ export default function VendorLayout() {
             </div>
           </div>
           <div className="flex items-center gap-4">
+          <LanguageSelect />
           <NotificationBell />
           {me?.status === 'approved' && !isVendor && (
             <label className="flex items-center gap-3 text-sm font-medium text-slate-700">
@@ -143,13 +147,15 @@ export default function VendorLayout() {
         {me?.selfieRequired && <SelfieCapture purpose="login" closeLabel="Log out" onClose={logout} onDone={() => setMe((m) => ({ ...m, selfieRequired: false }))} />}
         {switching !== null && !me?.selfieRequired && <SelfieCapture purpose={switching ? 'online' : 'offline'} onClose={() => setSwitching(null)} onDone={saveOnline} />}
 
-        <AssistantChat section="partner" bottomOffset="bottom-20 lg:bottom-5" />
+        <AssistantChat section="partner" bottomOffset="bottom-24 lg:bottom-5" />
 
-        {/* phone bottom tabs */}
-        <nav className={cn('grid shrink-0 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden', tabs.length === 6 ? 'grid-cols-6' : tabs.length === 4 ? 'grid-cols-4' : 'grid-cols-5')} aria-label="Main">
-          {tabs.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={to} end={end} className={({ isActive }) => cn('relative flex flex-col items-center gap-0.5 pb-1.5 pt-2 text-[11px] font-medium', isActive ? 'text-indigo-700' : 'text-slate-500')}>
-              {({ isActive }) => (<>{isActive && <span className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-amber-500" />}<Icon className={cn('h-5 w-5', isActive && 'text-amber-500')} />{label}</>)}
+        {/* phone bottom bar */}
+        <nav className="relative z-30 grid shrink-0 grid-cols-5 rounded-t-[22px] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_-12px_rgba(30,27,75,.35)] lg:hidden" aria-label="Main">
+          {tabs.map(({ to, label, icon: Icon, end, main }) => (
+            <NavLink key={to} to={to} end={end} className={({ isActive }) => cn('flex flex-col items-center gap-1 pb-2 pt-2 text-[11px] font-semibold', isActive ? 'text-indigo-800' : 'text-slate-400')}>
+              {({ isActive }) => (main
+                ? <><span className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lg ring-4 ring-white"><Icon className="h-6 w-6" /></span>{label}</>
+                : <><span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-amber-100')}><Icon className={cn('h-5 w-5', isActive && 'text-amber-600')} /></span>{label}</>)}
             </NavLink>
           ))}
         </nav>

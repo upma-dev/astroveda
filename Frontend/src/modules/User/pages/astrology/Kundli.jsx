@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Sunrise, Loader2, Moon, Star, Phone } from 'lucide-react'
+import { Sunrise, Loader2, Moon, Star, Phone, Download } from 'lucide-react'
 import KundliIcon from '@user/components/KundliIcon'
 import { toast } from 'sonner'
 import { appAPI, apiError } from '@/services/api'
+import api from '@/services/api/axios'
 import useApi from '@/shared/hooks/useApi'
 import { cn } from '@/shared/utils/cn'
 import { PageHead, PriceBadge, BirthFields, NorthChart, emptyPerson, planetHi, field } from '@user/components/KundliBits'
@@ -37,6 +38,24 @@ export default function Kundli() {
   const [tab, setTab] = useState('chart')
   const { data: tools } = useApi('/user/tools')
   const tool = tools?.kundli
+  const pdf = tools?.kundliPdf
+  const [saving, setSaving] = useState(false)
+
+  const download = async () => {
+    setSaving(true)
+    try {
+      const { data } = await api.post('/user/kundli/pdf', p, { responseType: 'blob', timeout: 90000 })
+      const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(data), download: `kundli-${p.dob}.pdf` })
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+    } catch (e) {
+      // an error also arrives as a blob here, so read the message out of it
+      const message = await e.response?.data?.text?.().then((t) => JSON.parse(t).message).catch(() => '')
+      toast.error(message || apiError(e, 'Could not download the PDF'))
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const submit = async (e) => {
     e.preventDefault()
@@ -126,6 +145,11 @@ export default function Kundli() {
             </Card>
           )}
 
+          {pdf?.enabled && (
+            <button onClick={download} disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 py-3 text-[14px] font-bold text-indigo-950 shadow-md disabled:opacity-60">
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{saving ? 'Preparing PDF…' : `Download PDF · ${pdf.charge > 0 ? `₹${pdf.charge}` : 'Free'}`}
+            </button>
+          )}
           <Link to="/user/astrology/astrologers" className="flex items-center justify-center gap-2 rounded-xl bg-brand-900 py-3 text-[14px] font-semibold text-white shadow-md"><Phone className="h-4 w-4" />Consult an astrologer</Link>
           <button onClick={() => setK(null)} className="w-full rounded-xl py-2 text-[13px] font-medium text-indigo-900 ring-1 ring-amber-300">Create another Kundli</button>
         </div>

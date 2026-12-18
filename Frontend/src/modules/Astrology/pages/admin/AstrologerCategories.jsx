@@ -8,12 +8,15 @@ const config = {
   searchPlaceholder: 'Search categories',
   addLabel: 'Add category',
   columns: [
-    { key: 'name', label: 'Category' },
+    { key: 'name', label: 'Category', type: 'avatar' },
     { key: 'description', label: 'Description' },
+    { key: 'serviceCount', label: 'Services' },
+    { key: 'astrologerCount', label: 'Astrologers' },
     { key: 'active', label: 'Active', type: 'toggle' },
   ],
   fields: [
     { name: 'name', label: 'Category name', required: true, full: true },
+    { name: 'imageUrl', label: 'Picture (shown on the home screen)', type: 'image', full: true },
     { name: 'description', label: 'Description', type: 'textarea', full: true },
     { name: 'active', label: 'Active', type: 'checkbox', checkboxLabel: 'Visible in the apps', defaultValue: true },
   ],

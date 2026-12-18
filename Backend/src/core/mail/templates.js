@@ -24,7 +24,9 @@ export const consultationBill = ({ business: b, booking, customerName, astrologe
     row('Consultation', `${esc(astrologerName)} · ${esc(booking.mode)}`),
     row('Booking', esc(booking.bookingId)),
     row('Duration', `${booking.durationMinutes} min`),
-    row('Rate', `${inr(booking.ratePerMin)} / min`),
+    ...(booking.serviceName
+      ? [row('Service', esc(booking.serviceName)), row('Astrologer charge', inr(booking.servicePrice)), ...(booking.platformFee > 0 ? [row('Platform fee', inr(booking.platformFee))] : []), ...(booking.extendedMinutes > 0 ? [row(`Extra ${booking.extendedMinutes} min`, inr(booking.baseAmount - booking.servicePrice - booking.platformFee))] : [])]
+      : [row('Rate', `${inr(booking.ratePerMin)} / min`)]),
     row(booking.gstPercent > 0 && booking.gstInclusive === false ? 'Amount (before GST)' : 'Taxable value', inr(booking.baseAmount)),
     ...(booking.gstPercent > 0 ? [row(`GST @ ${booking.gstPercent}%`, inr(booking.gst))] : []),
     row('Total paid', inr(booking.amount), true),

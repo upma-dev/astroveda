@@ -37,9 +37,9 @@ export const config = {
   // Backup AI (used only when the main one fails or is busy). Defaults are for Groq's free plan.
   ai2ApiKey: process.env.AI2_API_KEY || '',
   ai2BaseUrl: (process.env.AI2_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, ''),
-  ai2Model: process.env.AI2_MODEL || 'llama-3.3-70b-versatile',
+  ai2Model: process.env.AI2_MODEL || 'openai/gpt-oss-120b',
   anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
-  anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-opus-5-5',
+  anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5',
   allowTestPayments: process.env.ALLOW_TEST_PAYMENTS ? process.env.ALLOW_TEST_PAYMENTS === 'true' : (process.env.NODE_ENV || 'development') !== 'production',
 };
 

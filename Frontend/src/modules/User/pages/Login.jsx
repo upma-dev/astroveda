@@ -12,6 +12,8 @@ import UserOnboarding from '@user/components/UserOnboarding'
 import AccountNotice from '@/shared/components/AccountNotice'
 import { cn } from '@/shared/utils/cn'
 import LegalLinks from '@/shared/components/LegalLinks'
+import LanguagePicker from '@user/components/LanguagePicker'
+import { hasChosenLanguage, startTranslating } from '@/i18n/translate'
 
 const WORDS = ['Career', 'Marriage', 'Health', 'Money']
 
@@ -32,7 +34,14 @@ function useKeyboardHeight() {
 
 /** User app sign-in: photo slideshow (set by the admin) behind a bottom sheet. */
 export default function UserLogin() {
-  const f = useOtpLogin({ mode: 'user', role: 'USER', home: '/user', onboarding: true })
+  const [chooseLanguage, setChooseLanguage] = useState(() => !hasChosenLanguage())
+  useEffect(() => {
+    let stop = null
+    let left = false
+    startTranslating().then((x) => { if (left) x(); else stop = x })
+    return () => { left = true; stop?.() }
+  }, [])
+  const f = useOtpLogin({ mode: 'user', role: 'USER', home: '/user/astrology/ai', onboarding: true })
   const { userLoginImages, theme } = useAppConfig()
   const signup = useSignupConfig()
   const [stepImage, setStepImage] = useState('') // photo of the registration section being shown
@@ -41,6 +50,7 @@ export default function UserLogin() {
 
   return (
     <div style={themeVars(theme?.light?.astrology)} className="min-h-screen bg-brand-950 sm:py-4">
+      {chooseLanguage && <LanguagePicker onDone={() => setChooseLanguage(false)} />}
       <div style={kb ? { height: kb, minHeight: 0 } : undefined} className="relative mx-auto flex min-h-screen w-full max-w-md flex-col overflow-hidden bg-brand-900 sm:min-h-[calc(100vh-2rem)] sm:rounded-[2rem] sm:shadow-2xl sm:shadow-black/60 sm:ring-1 sm:ring-amber-400/30">
         <Slideshow images={f.step === 'onboarding' && stepImage ? [stepImage] : userLoginImages} />
         <div className="absolute inset-0 bg-gradient-to-b from-brand-950/70 via-brand-950/30 to-brand-950/90" />

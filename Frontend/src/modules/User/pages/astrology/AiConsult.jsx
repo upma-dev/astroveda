@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Send, MoonStar, Loader2, Phone, Timer } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Send, MoonStar, Loader2, Timer } from 'lucide-react'
 import { appAPI } from '@/services/api'
 import useApi from '@/shared/hooks/useApi'
 import { getToken } from '@/core/auth/auth.store'
 import { cn } from '@/shared/utils/cn'
 import { PageHead, field } from '@user/components/KundliBits'
-import { Spinner, ErrorNote } from '@user/components/common'
+import { Spinner, ErrorNote, Avatar } from '@user/components/common'
+import { formatINR } from '@/shared/utils/format'
 
 const API = `${import.meta.env.VITE_API_URL || ''}/api/v1/user/ai-consult`
 const IDEAS = ['When is a good time for my marriage?', 'What does my career look like?', 'How is my current Dasha?', 'Which gemstone or colour suits me?']
@@ -18,12 +19,37 @@ const Rich = ({ text }) => text.split('\n').map((line, i) => (
   </p>
 ))
 
+/** Shown when the free chat is over: continue with a real astrologer (their actual rate), or add money first. */
+function KeepTalking({ timeUp }) {
+  const { data } = useApi('/user/astrologers')
+  const a = data?.items?.[0] // the server lists those online first
+  return (
+    <div className="rounded-2xl bg-white p-3.5 ring-2 ring-amber-300">
+      <p className="text-center text-[13px] font-semibold text-indigo-950">{timeUp ? 'Your free time for today is over' : 'You have used all free questions for today'}</p>
+      {a && (
+        <div className="mt-3 flex items-center gap-3">
+          <Avatar src={a.imageUrl} name={a.name} size={60} className="!rounded-full ring-2 ring-amber-300" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[14px] font-semibold text-slate-900">{a.name}{a.rating > 0 && <span className="ml-1.5 text-[11px] text-amber-600">★ {a.rating.toFixed(1)}</span>}</p>
+            <p className="text-[12px] text-slate-600">Continue your consultation with an expert at</p>
+            <p className="text-[14px] font-bold text-rose-600">{formatINR(a.offerRate ?? a.consultationCharge)}/min{a.offerRate != null && <s className="ml-1.5 text-[12px] font-normal text-slate-400">{formatINR(a.consultationCharge)}/min</s>}</p>
+          </div>
+        </div>
+      )}
+      <Link to={a ? `/user/astrology/astrologers/${a._id}` : '/user/astrology/astrologers'} className="mt-3 block rounded-xl bg-amber-500 py-3 text-center text-[14px] font-bold text-white">Continue Chat</Link>
+      <Link to="/user/wallet" className="mt-2 block rounded-xl py-2.5 text-center text-[13px] font-semibold text-indigo-900 ring-1 ring-amber-300">Recharge wallet</Link>
+    </div>
+  )
+}
+
 export default function AiConsult() {
   const { data: st, loading, error, reload, setData } = useApi('/user/ai-consult/status')
   const [msgs, setMsgs] = useState([])
-  const [input, setInput] = useState('')
+  const [query, setQuery] = useSearchParams()
+  const [input, setInput] = useState(query.get('ask') || '') // a question picked on the home screen, ready to send
   const [busy, setBusy] = useState(false)
   const [profile, setProfile] = useState('self')
+  const guideId = query.get('guide') || 'samadhan'
   const [endsAt, setEndsAt] = useState(null) // when the free time runs out (ms), once the first question started the clock
   const [now, setNow] = useState(Date.now())
   const end = useRef(null)
@@ -32,9 +58,9 @@ export default function AiConsult() {
   // past conversation with this person stays saved: load it when the page opens or the person changes
   useEffect(() => {
     let live = true
-    appAPI.get('/user/ai-consult/history', { profile }).then((rows) => { if (live) setMsgs(rows.map((r) => ({ role: r.role, content: r.content }))) }).catch(() => {})
+    appAPI.get('/user/ai-consult/history', { profile, guide: guideId }).then((rows) => { if (live) setMsgs(rows.map((r) => ({ role: r.role, content: r.content }))) }).catch(() => {})
     return () => { live = false }
-  }, [profile])
+  }, [profile, guideId])
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [msgs])
   useEffect(() => () => abort.current?.abort(), [])
   useEffect(() => { if (st?.started && st.secondsLeft != null) setEndsAt(Date.now() + st.secondsLeft * 1000) }, [st?.started, st?.secondsLeft])
@@ -42,6 +68,7 @@ export default function AiConsult() {
 
   if (loading) return <Spinner />
   if (error) return <ErrorNote message={error} onRetry={reload} />
+  const guide = st.guides?.find((g) => g.id === guideId) || st.guides?.[0] || { name: 'Samadhan AI' }
   const me = st.profiles.find((p) => p.id === profile) || st.profiles[0]
   const timed = st.freeMinutes > 0
   const secsLeft = !timed ? null : endsAt ? Math.max(0, Math.round((endsAt - now) / 1000)) : st.freeMinutes * 60
@@ -61,7 +88,7 @@ export default function AiConsult() {
     abort.current = ctrl
     let answered = false
     try {
-      const res = await fetch(API, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken('user')}` }, body: JSON.stringify({ messages: history.slice(-14), profile }) })
+      const res = await fetch(API, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken('user')}` }, body: JSON.stringify({ messages: history.slice(-14), profile, guide: guideId }) })
       if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).message || 'AI is not available right now.')
       const reader = res.body.getReader()
       const dec = new TextDecoder()
@@ -97,6 +124,14 @@ export default function AiConsult() {
     <div className="flex min-h-[calc(100vh-11rem)] flex-col pb-2">
       <PageHead title="AI Astrologer" subtitle="Ask questions based on your own birth chart" />
 
+      <div className="no-scrollbar mb-2 flex gap-2 overflow-x-auto px-4">
+        {st.guides?.map((g) => (
+          <button key={g.id} onClick={() => { if (g.id === guideId) return; abort.current?.abort(); setMsgs([]); setQuery({ guide: g.id }, { replace: true }) }} className={cn('shrink-0 rounded-xl px-3 py-1.5 text-left ring-1', g.id === guide.id ? 'bg-indigo-950 text-white ring-indigo-950' : 'bg-white text-slate-700 ring-amber-200')}>
+            <span className="flex items-center gap-2">{g.imageUrl && <img src={g.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover" />}<span><b className="block text-[12px]">{g.name}</b><span className="block text-[10px] opacity-70">{g.topic}</span></span></span>
+          </button>
+        ))}
+      </div>
+
       <div className="mx-4 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-[12px] shadow-sm ring-1 ring-amber-200/70">
         {st.profiles.length > 1
           ? <select value={profile} onChange={(e) => { abort.current?.abort(); setProfile(e.target.value); setMsgs([]) }} className="min-w-0 flex-1 bg-transparent font-semibold text-indigo-950 focus:outline-none">{st.profiles.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
@@ -114,28 +149,25 @@ export default function AiConsult() {
         {msgs.length === 0 && !out && (
           <div className="rounded-2xl bg-gradient-to-br from-[#fff9ec] to-[#e3ecfa] p-4 ring-1 ring-amber-300/60">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-950 text-amber-300"><MoonStar className="h-5 w-5" /></span>
-            <p className="mt-2 font-[Outfit] text-[15px] font-semibold text-indigo-950">Namaste! I am Samadhan AI.</p>
+            <p className="mt-2 font-[Outfit] text-[15px] font-semibold text-indigo-950">Namaste! I am {guide.name}.</p>
             <p className="mt-1 text-[12.5px] text-slate-600">Ask about career, marriage, Dasha or anything else. {st.limit} free questions{timed ? ` and ${st.freeMinutes} free minutes` : ''} every day{timed ? '. The timer starts with your first question.' : '.'}</p>
             <div className="mt-3 flex flex-wrap gap-1.5">{IDEAS.map((q) => <button key={q} onClick={() => send(q)} disabled={out} className="rounded-full bg-white px-3 py-1.5 text-[12px] font-medium text-indigo-900 ring-1 ring-amber-300 disabled:opacity-50">{q}</button>)}</div>
           </div>
         )}
         {msgs.map((m, i) => (
-          <div key={i} className={cn('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}>
+          <div key={i} translate="no" className={cn('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}>
             <div className={cn('max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed', m.role === 'user' ? 'bg-brand-900 text-white' : m.failed ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-200' : 'bg-white text-slate-800 shadow-sm ring-1 ring-amber-200/70')}>
               {m.content ? <Rich text={m.content} /> : <Loader2 className="h-4 w-4 animate-spin text-amber-500" />}
             </div>
           </div>
         ))}
-        {out && (
-          <div className="rounded-2xl bg-white p-3.5 text-center ring-1 ring-amber-300">
-            <p className="text-[13px] font-semibold text-indigo-950">{timeUp ? 'Your free time for today is over' : 'You have used all free questions for today'}</p>
-            <p className="mt-0.5 text-[12px] text-slate-500">Come back tomorrow, or talk to an astrologer now.</p>
-            <Link to="/user/astrology/astrologers" className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-brand-900 px-4 py-2 text-[12px] font-semibold text-white"><Phone className="h-3.5 w-3.5" />Talk to an astrologer</Link>
-          </div>
-        )}
+        {out && <KeepTalking timeUp={timeUp} />}
         <div ref={end} />
       </div>
 
+      {msgs.length > 0 && !out && !busy && !input && (
+        <div className="no-scrollbar mb-2 flex gap-1.5 overflow-x-auto px-3">{IDEAS.map((q) => <button key={q} onClick={() => send(q)} className="shrink-0 rounded-full bg-white px-3 py-1.5 text-[12px] font-medium text-indigo-900 ring-1 ring-amber-300">{q}</button>)}</div>
+      )}
       <form onSubmit={(e) => { e.preventDefault(); send() }} className="sticky bottom-2 mx-3 flex items-center gap-2 rounded-full bg-white p-1.5 shadow-lg ring-1 ring-amber-300">
         <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={500} disabled={out} placeholder={out ? (timeUp ? 'Free time is over' : 'Daily limit reached') : 'Type your question…'} className={cn(field, '!rounded-full !border-0 !py-2 !ring-0 focus:!ring-0')} />
         <button disabled={!input.trim() || busy || out} aria-label="Send" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-amber-300 to-amber-500 text-indigo-950 disabled:opacity-40">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</button>
