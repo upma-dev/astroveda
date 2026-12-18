@@ -17,6 +17,7 @@ import { themeVars } from '@/shared/utils/palette'
 import useAppConfig from '@/modules/auth/useAppConfig'
 import LegalLinks from '@/shared/components/LegalLinks'
 import useTranslation from '@/i18n/useTranslation'
+import AppClosed from '@/shared/components/AppClosed'
 import LanguageSelect from '@user/components/LanguageSelect'
 import SelfieCapture from './SelfieCapture'
 import AssistantChat from '@/shared/components/AssistantChat'
@@ -73,6 +74,9 @@ export default function VendorLayout() {
     try { const saved = await appAPI.patch('/vendor/me', { isOnline: switching, selfieId }); setMe((m) => ({ ...m, ...saved })) } catch (e) { toast.error(apiError(e)) }
     setSwitching(null)
   }
+
+  const control = app.control || {}
+  if (me && control[isVendor ? 'vendorApp' : 'astrologerApp'] === false) return <AppClosed message={control.message} />
 
   return (
     <div style={themeVars(app.theme?.light?.partner)} className="flex h-screen overflow-hidden bg-neutral-200">

@@ -89,8 +89,9 @@ const sendOrderMails = async (kind, order) => {
 };
 
 /** Moves an order along the workflow, refunding / restocking / crediting the vendor as needed. */
-export const applyOrderStatus = async (order, { status, courier, awb, returnReason }) => {
-  if (!NEXT[order.status]?.includes(status)) throw new ApiError(409, `Cannot move order from ${order.status} to ${status}`);
+export const applyOrderStatus = async (order, { status, courier, awb, returnReason }, { byCustomer = false } = {}) => {
+  // only the customer's own cancel may go past "shipped", and only when the admin allows it (checked by the caller)
+  if (!NEXT[order.status]?.includes(status) && !(byCustomer && status === 'cancelled' && order.status === 'shipped')) throw new ApiError(409, `Cannot move order from ${order.status} to ${status}`);
   const previous = order.status;
   order.status = status;
   order.history.push({ status, at: new Date() });
@@ -101,7 +102,7 @@ export const applyOrderStatus = async (order, { status, courier, awb, returnReas
   if (status === 'return_requested') {
     // returns are allowed only inside the window set for the category (the shortest one among the items)
     const days = Math.min(...order.items.map((i) => (i.returnWindowDays ?? 7)));
-    if (days <= 0) throw new ApiError(409, 'Items in this order cannot be returned');
+    if (days <= 0 || !(await getPricing()).shop.returnsEnabled) throw new ApiError(409, 'Items in this order cannot be returned');
     const since = new Date(order.deliveredAt || order.updatedAt).getTime();
     if (Date.now() - since > days * 86_400_000) throw new ApiError(409, `The return window of ${days} day${days > 1 ? 's' : ''} for this order has ended`);
     order.returnReason = String(returnReason || '').slice(0, 300);
@@ -111,7 +112,9 @@ export const applyOrderStatus = async (order, { status, courier, awb, returnReas
 
   if (['cancelled', 'returned'].includes(status)) {
     await restock(order);
-    if (order.paymentStatus === 'paid') {
+    // the admin may switch the automatic refund off; a cancel by the seller or admin is always refunded
+    const refund = (status === 'cancelled' && !byCustomer) || (await getPricing()).shop.refundEnabled;
+    if (refund && order.paymentStatus === 'paid') {
       // the paid amount goes back to the customer's wallet; flipping the flag first means it can happen only once
       const flipped = await Order.updateOne({ _id: order._id, paymentStatus: 'paid' }, { $set: { paymentStatus: 'refunded' } });
       order.paymentStatus = 'refunded';
@@ -132,7 +135,9 @@ export const applyOrderStatus = async (order, { status, courier, awb, returnReas
   await notify({ role: 'ADMIN', type: 'order', title: `Order ${order.orderId} ${status.replace('_', ' ')}`, body: `${order.customerName}: ₹${order.total}`, link: '/admin/ecommerce/orders' });
   // keep the people involved informed (the actor of a change already knows, so only the others are pinged)
   const USER_MSG = { confirmed: 'is confirmed', shipped: 'has been shipped', delivered: 'was delivered', returned: 'return is accepted. The money is in your wallet' };
+  if (status === 'returned' && order.paymentStatus !== 'refunded') USER_MSG.returned = 'return is accepted';
   if (USER_MSG[status] && order.customer) await notify({ role: 'USER', id: order.customer, type: 'order', title: `Order ${order.orderId}`, body: `Your order ${USER_MSG[status]}.`, link: '/user/shop/orders' });
+  if (status === 'cancelled' && byCustomer && order.vendorId) await notify({ role: 'VENDOR', id: order.vendorId, type: 'order', title: 'Order cancelled', body: `${order.orderId}: cancelled by the customer${previous === 'shipped' ? ' after shipping, call the parcel back' : ''}`, link: '/vendor/orders' });
   if (status === 'return_requested') {
     if (order.vendorId) await notify({ role: 'VENDOR', id: order.vendorId, type: 'order', title: 'Return requested', body: `${order.orderId}: ${order.returnReason}`, link: '/vendor/orders' });
   }

@@ -13,7 +13,11 @@ const FALLBACK = {
 
 let cache = null // shared by every screen so colours do not flash on each page change
 let inflight = null
-const load = () => (inflight ||= publicAPI.appConfig().then((c) => { cache = { ...FALLBACK, ...c }; return cache }).finally(() => { inflight = null }))
+const load = () => (inflight ||= publicAPI.appConfig().then((c) => {
+  cache = { ...FALLBACK, ...c }
+  if (c?.logos?.favicon) document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach((l) => { l.href = c.logos.favicon })
+  return cache
+}).finally(() => { inflight = null }))
 
 /** App-wide settings from Admin > Global > App customization: login images, colours, slider behaviour. */
 export default function useAppConfig() {

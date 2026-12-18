@@ -212,19 +212,23 @@ function AiRow() {
   const { data } = useApi('/user/ai-consult/status')
   if (!data?.enabled || !data.guides?.length) return null
   return (
-    <Section title="AI Astrologers" action={<SeeAll to="/user/astrology/ai">Chat</SeeAll>}>
+    <div className="mx-4 mt-4 overflow-hidden rounded-3xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-orange-500 p-4 shadow-lg">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div><h2 className="font-[Cormorant_Garamond] text-[22px] font-bold leading-tight text-white">AI Astrologers</h2><p className="text-[11px] text-white/85">Love, career, health and more</p></div>
+        <Link to="/user/astrology/ai-astrologers" className="shrink-0 rounded-full bg-[#ffffff] px-4 py-1.5 text-xs font-bold text-fuchsia-700 shadow">View all</Link>
+      </div>
       <div className="no-scrollbar -mx-4 flex gap-3.5 overflow-x-auto px-4 pb-1">
         {data.guides.map((g) => (
           <Link key={g.id} to={`/user/astrology/ai?guide=${g.id}`} className="flex w-[74px] shrink-0 flex-col items-center gap-1 text-center">
             {g.imageUrl
-              ? <img src={g.imageUrl} alt="" loading="lazy" className="h-16 w-16 rounded-full object-cover ring-2 ring-amber-300/70" />
-              : <span className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-indigo-900 to-indigo-700 text-amber-300 ring-2 ring-amber-300/70"><MoonStar className="h-7 w-7" /></span>}
-            <span className="w-full truncate text-[11.5px] font-semibold text-slate-800">{g.name}</span>
-            <span className="w-full truncate text-[10px] text-slate-500">{g.topic}</span>
+              ? <img src={g.imageUrl} alt="" loading="lazy" className="h-16 w-16 rounded-full object-cover ring-4 ring-white/40" />
+              : <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/20 text-white ring-4 ring-white/30"><MoonStar className="h-7 w-7" /></span>}
+            <span className="w-full truncate text-[11.5px] font-semibold text-white">{g.name}</span>
+            <span className="w-full truncate text-[10px] text-white/80">{g.topic}</span>
           </Link>
         ))}
       </div>
-    </Section>
+    </div>
   )
 }
 

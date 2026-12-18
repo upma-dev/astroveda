@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { Loader2, MessageCircle, Phone, Plus, Video, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { adminAPI, apiError } from '@/services/api'
 import { Button, Card, PageShell, Switch, inputClass } from '@/shared/components/ui'
 import { formatINR } from '@/shared/utils/format'
-import MapView from '@/shared/components/MapView'
+// DELIVERY BOY (OFF): import MapView from '@/shared/components/MapView'
 import { cn } from '@/shared/utils/cn'
 
 const TABS = [
@@ -159,60 +159,115 @@ function ToolPrices({ cfg, set }) {
   )
 }
 
+/** One stage of an order in the cancellation rules. */
+const Stage = ({ title, on, onChange, children }) => (
+  <div className={cn('rounded-lg border p-3', on ? 'border-emerald-200 bg-emerald-50' : 'border-rose-200 bg-rose-50')}>
+    <div className="flex items-center justify-between gap-2">
+      <p className="text-sm font-semibold text-slate-800">{title}</p>
+      {onChange && <Switch checked={on} onChange={onChange} />}
+    </div>
+    <p className={cn('mb-2 text-xs font-bold', on ? 'text-emerald-700' : 'text-rose-700')}>{on ? '✓ Can cancel' : '✕ Cannot cancel'}</p>
+    <div className="text-xs text-slate-600">{children}</div>
+  </div>
+)
+
 function Shop({ cfg, set }) {
   const s = cfg.shop
   const upd = (patch) => set((c) => ({ ...c, shop: { ...c.shop, ...patch } }))
-  const demo = useMemo(() => {
-    const items = 1000
-    const gst = s.gstInclusive ? items - items / (1 + s.gstPercent / 100) : (items * s.gstPercent) / 100
-    const ship = items >= s.freeShippingAbove ? 0 : s.baseCharge
-    return { items, gst, ship, cod: s.codEnabled ? s.codCharge : 0, fee: s.platformFee || 0, total: items + (s.gstInclusive ? 0 : gst) + ship + (s.codEnabled ? s.codCharge : 0) + (s.platformFee || 0) }
-  }, [s])
+  // the live calculator: a sample cart, worked out the same way the checkout does it
+  const [price, setPrice] = useState(500)
+  const [qty, setQty] = useState(1)
+  const [pay, setPay] = useState('cod')
+  const items = (Number(price) || 0) * (Number(qty) || 0)
+  const pct = Number(s.gstPercent) || 0
+  const gst = s.gstInclusive ? (items * pct) / (100 + pct) : (items * pct) / 100
+  const free = items >= (Number(s.freeShippingAbove) || 0)
+  const ship = free ? 0 : Number(s.baseCharge) || 0
+  const cod = pay === 'cod' && s.codEnabled ? Number(s.codCharge) || 0 : 0
+  const fee = Number(s.platformFee) || 0
+  const total = items + (s.gstInclusive ? 0 : gst) + ship + cod + fee
+  const beforeShip = s.cancelBeforeShip !== false
+  const returnsOn = s.returnsEnabled !== false
+  const refundOn = s.refundEnabled !== false
+  const line = (label, value, note) => (
+    <div className="flex items-start justify-between gap-3 py-1.5">
+      <span className="text-slate-600">{label}{note && <span className="block text-xs text-slate-400">{note}</span>}</span>
+      <span className="whitespace-nowrap font-semibold text-slate-900">{value}</span>
+    </div>
+  )
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card title="GST on products">
-        <div className="space-y-3">
-          <L label="Default GST (%)" hint="A single product can use its own GST % (set it in the product form)"><Num value={s.gstPercent} max="100" onChange={(v) => upd({ gstPercent: v })} /></L>
-          <Row label="Product prices already include GST" hint="Off = GST is added at checkout" checked={s.gstInclusive} onChange={(v) => upd({ gstInclusive: v })} />
-        </div>
-      </Card>
-      <Card title="Delivery charges">
-        <div className="space-y-3">
-          <L label="Delivery charge (₹)" hint={s.perKm > 0 ? `For the first ${s.baseKm} km` : 'Same for every order'}><Num value={s.baseCharge} onChange={(v) => upd({ baseCharge: v })} /></L>
-          <div className="grid grid-cols-2 gap-3">
-            <L label="Km included in it"><Num value={s.baseKm} onChange={(v) => upd({ baseKm: v })} /></L>
-            <L label="Then ₹ per extra km" hint="0 = no distance charge"><Num value={s.perKm} onChange={(v) => upd({ perKm: v })} /></L>
+    <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="space-y-3">
+        <Card title="GST & platform fee">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <L label="GST on products (%)" hint="A product or category can have its own"><Num value={s.gstPercent} max="100" onChange={(v) => upd({ gstPercent: v })} /></L>
+            <L label="Platform fee (₹ per order)" hint="0 = none"><Num value={s.platformFee} onChange={(v) => upd({ platformFee: v })} /></L>
           </div>
-          <L label="Free delivery on orders above (₹)" hint="Per vendor shipment"><Num value={s.freeShippingAbove} onChange={(v) => upd({ freeShippingAbove: v })} /></L>
-          <Row label="Cash on Delivery" checked={s.codEnabled} onChange={(v) => upd({ codEnabled: v })} />
-          <L label="Extra COD charge (₹)"><Num value={s.codCharge} onChange={(v) => upd({ codCharge: v })} /></L>
+          <div className="mt-3"><Row label="Product prices already include GST" hint="Off = GST is added at checkout" checked={s.gstInclusive} onChange={(v) => upd({ gstInclusive: v })} /></div>
+        </Card>
+        <Card title="Delivery & Cash on Delivery">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <L label="Delivery charge (₹)" hint="Per seller's parcel"><Num value={s.baseCharge} onChange={(v) => upd({ baseCharge: v })} /></L>
+            <L label="Free delivery from (₹)" hint="Order value of one seller"><Num value={s.freeShippingAbove} onChange={(v) => upd({ freeShippingAbove: v })} /></L>
+            <div className="self-end"><Row label="Cash on Delivery" checked={s.codEnabled} onChange={(v) => upd({ codEnabled: v })} /></div>
+            <L label="Extra COD charge (₹)"><Num value={s.codCharge} onChange={(v) => upd({ codCharge: v })} /></L>
+          </div>
+        </Card>
+        {/* DELIVERY BOY (OFF): "Delivery boy pay" and "Store pickup point (for distance)" cards were here; see git history */}
+        <Card title="Cancellation: till when can the customer cancel?">
+          <div className="grid gap-3 md:grid-cols-3">
+            <Stage title="1. After ordering" on={beforeShip} onChange={(v) => upd({ cancelBeforeShip: v })}>
+              {beforeShip ? (
+                <select aria-label="Till when before shipping" className={inputClass} value={s.cancelUntil || 'confirmed'} onChange={(e) => upd({ cancelUntil: e.target.value })}>
+                  <option value="placed">Till seller accepts</option>
+                  <option value="confirmed">Till it is shipped</option>
+                </select>
+              ) : <p>The customer cannot cancel before shipping.</p>}
+            </Stage>
+            <Stage title="2. After shipping" on={!!s.cancelShipped} onChange={(v) => upd({ cancelShipped: v })}>
+              <p>{s.cancelShipped ? 'Can cancel while the parcel is on the way. Stock is added back at once, so call the parcel back from the courier.' : 'The parcel is with the courier: cannot cancel.'}</p>
+            </Stage>
+            <Stage title="3. After delivery" on={false}>
+              <p>Cancel is not possible. The customer can only ask for a return{returnsOn ? '' : ', and returns are OFF'}.</p>
+            </Stage>
+          </div>
+        </Card>
+        <Card title="Return & refund">
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="space-y-3">
+              <Row label={`Return: ${returnsOn ? 'ON' : 'OFF'}`} hint={returnsOn ? 'Customer can ask; the seller has to accept' : 'No return button for any product'} checked={returnsOn} onChange={(v) => upd({ returnsEnabled: v })} />
+              {returnsOn && <L label="Return window (days after delivery)" hint="A category can set its own"><Num value={s.returnWindowDays} max="60" onChange={(v) => upd({ returnWindowDays: v })} /></L>}
+            </div>
+            <div className="space-y-2">
+              <Row label={`Automatic refund: ${refundOn ? 'ON' : 'OFF'}`} hint="On customer cancel or accepted return" checked={refundOn} onChange={(v) => upd({ refundEnabled: v })} />
+              <p className={cn('rounded-lg p-3 text-xs', refundOn ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900')}>{refundOn ? "Money paid online goes back to the customer's wallet in full, with delivery and platform fee." : 'Nothing goes back by itself. The order stays "paid" and you have to return the money to the customer yourself.'} Cash on Delivery orders not yet paid have nothing to refund. If the seller or admin cancels, the refund is always given.</p>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      <Card title="Live calculator: what the customer pays" className="xl:sticky xl:top-3">
+        <div className="grid grid-cols-2 gap-3">
+          <L label="Product price (₹)"><Num value={price} onChange={setPrice} /></L>
+          <L label="Quantity"><Num value={qty} onChange={setQty} /></L>
         </div>
-      </Card>
-      {/* DELIVERY BOY (OFF)
-      <Card title="Delivery boy pay">
-        <div className="space-y-3">
-          <L label="Pay per delivery (₹)" hint="Added to the delivery boy's pocket when an order is delivered"><Num value={s.riderPay} onChange={(v) => upd({ riderPay: v })} /></L>
-          <L label="Minimum withdrawal (₹)" hint="A delivery boy can ask for payment from this amount. Pay it under Payouts"><Num value={s.riderMinWithdrawal} onChange={(v) => upd({ riderMinWithdrawal: v })} /></L>
-        </div>
-      </Card>
-      */}
-      <Card title="Store pickup point (for distance)">
-        <p className="mb-2 text-sm text-slate-600">Tap your store on the map. A vendor or astrologer who has saved their own location is measured from there.</p>
-        <MapView points={s.storeLat != null ? [{ lat: s.storeLat, lng: s.storeLng, label: 'Store' }] : []} onPick={(lat, lng) => upd({ storeLat: lat, storeLng: lng })} className="h-64 rounded-xl border border-slate-200" />
-        {s.storeLat == null && s.perKm > 0 && <p className="mt-2 text-xs font-semibold text-rose-600">Mark the store, otherwise only the flat charge applies.</p>}
-      </Card>
-      <Card title="Platform fee & returns">
-        <div className="space-y-3">
-          <L label="Platform fee (₹ per order)" hint="Added to every order on top of the items (0 = none). Shown as its own line on the bill"><Num value={s.platformFee} onChange={(v) => upd({ platformFee: v })} /></L>
-          <L label="Return window (days)" hint="How long after delivery a customer can ask for a return. A category can set its own (Category rates). 0 = no returns"><Num value={s.returnWindowDays} max="60" onChange={(v) => upd({ returnWindowDays: v })} /></L>
-        </div>
-      </Card>
-      <Card title="Example: ₹1,000 cart, Cash on Delivery" className="lg:col-span-2">
-        <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-5">
-          {[['Items', demo.items], ['GST', demo.gst], ['Delivery', demo.ship], ['COD + platform fee', demo.cod + demo.fee], ['User pays', demo.total]].map(([l, v], i) => (
-            <div key={l} className={cn('rounded-lg p-3', i === 4 ? 'bg-indigo-600 text-white' : 'bg-slate-50')}><p className={cn('text-xs', i === 4 ? 'text-indigo-100' : 'text-slate-500')}>{l}</p><p className="font-bold">{formatINR(v)}</p></div>
+        <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
+          {[['cod', 'Cash on Delivery'], ['online', 'Online']].map(([k, l]) => (
+            <button key={k} type="button" disabled={k === 'cod' && !s.codEnabled} onClick={() => setPay(k)} className={cn('rounded-md px-2 py-1.5 text-sm font-semibold disabled:opacity-40', pay === k ? 'bg-white text-indigo-900 shadow-sm' : 'text-slate-600')}>{l}</button>
           ))}
         </div>
+        <div className="mt-3 divide-y divide-slate-100 text-sm">
+          {line('Items', formatINR(items))}
+          {line(`GST ${pct}%`, s.gstInclusive ? formatINR(gst) : `+ ${formatINR(gst)}`, s.gstInclusive ? 'already inside the price' : 'added on top')}
+          {line('Delivery', free ? 'FREE' : `+ ${formatINR(ship)}`, !free && s.freeShippingAbove > 0 ? `${formatINR(s.freeShippingAbove - items)} more for free delivery` : '')}
+          {pay === 'cod' && s.codEnabled && line('COD charge', `+ ${formatINR(cod)}`)}
+          {line('Platform fee', `+ ${formatINR(fee)}`)}
+        </div>
+        <div className="mt-2 flex items-center justify-between rounded-lg bg-indigo-600 px-4 py-3 text-white">
+          <span className="font-semibold">Customer pays</span>
+          <span className="text-xl font-bold">{formatINR(total)}</span>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">Coupons and plan benefits, if any, reduce this further.</p>
       </Card>
     </div>
   )
@@ -224,15 +279,9 @@ function Bill({ cfg, set }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card title="Business details on the bill">
-        <div className="space-y-3">
-          <L label="Business name"><input className={inputClass} value={b.name} onChange={(e) => upd({ name: e.target.value })} /></L>
-          <L label="GSTIN"><input className={inputClass} value={b.gstin} placeholder="e.g. 23ABCDE1234F1Z5" onChange={(e) => upd({ gstin: e.target.value })} /></L>
-          <L label="Address"><textarea className={inputClass} rows={2} value={b.address} onChange={(e) => upd({ address: e.target.value })} /></L>
-          <div className="grid grid-cols-2 gap-3">
-            <L label="Phone"><input className={inputClass} value={b.phone} onChange={(e) => upd({ phone: e.target.value })} /></L>
-            <L label="Invoice prefix"><input className={inputClass} value={b.invoicePrefix} maxLength={8} onChange={(e) => upd({ invoicePrefix: e.target.value })} /></L>
-          </div>
-        </div>
+        <p className="text-sm text-slate-600">Name, address, phone, e-mail and GSTIN are set in one place.</p>
+        <a href="/admin/global/business" className="mt-2 inline-block text-sm font-semibold text-indigo-700 underline">Open Business details</a>
+        <L className="mt-4" label="Invoice prefix"><input className={inputClass} value={b.invoicePrefix} maxLength={8} onChange={(e) => upd({ invoicePrefix: e.target.value })} /></L>
       </Card>
       <Card title="E-mail to users">
         <Row label="Send e-mails (price, bill, messages)" hint="Goes to the e-mail the user saved in their profile" checked={cfg.email.enabled} onChange={(v) => set((c) => ({ ...c, email: { ...c.email, enabled: v } }))} />

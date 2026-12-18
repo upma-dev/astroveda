@@ -9,7 +9,7 @@ export default function LegalLinks({ className, lead }) {
     <p className={cn('text-center text-xs text-slate-500', className)}>
       {lead && <span>{lead} </span>}
       {links.map((l, i) => (
-        <span key={l.slug}>{i > 0 && <span className="mx-1.5 text-slate-300">·</span>}<Link to={`/${l.slug}`} className="font-medium text-indigo-600 hover:underline">{l.title}</Link></span>
+        <span key={l.slug}>{i > 0 && <span className="mx-1.5 text-slate-300">·</span>}<Link to={l.to} className="font-medium text-indigo-600 hover:underline">{l.title}</Link></span>
       ))}
     </p>
   )

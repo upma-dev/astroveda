@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Search, Plus, Download, Pencil, Trash2, Loader2, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Eye, Search, Plus, Download, Pencil, Trash2, Loader2, ChevronLeft, ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { useNavigate } from 'react-router-dom'
 import { adminAPI, apiError } from '@/services/api'
@@ -45,6 +45,7 @@ export default function ResourcePage({ config }) {
   const [actionDlg, setActionDlg] = useState(null) // { action, row, values }
   const [viewDlg, setViewDlg] = useState(null) // { action, row }: an action that shows its own panel (action.render)
   const [openRow, setOpenRow] = useState(null) // detailOnClick: the record being looked at
+  const fromPanel = useRef(null) // id of the record whose panel started the action, so it can open again
   const [confirm, setConfirm] = useState(null) // { message, run }
   const [busy, setBusy] = useState(false)
   const reqId = useRef(0)
@@ -72,6 +73,7 @@ export default function ResourcePage({ config }) {
       setRows(data.items)
       setTotal(data.total)
       setPages(data.pages)
+      return data.items
     } catch (e) {
       if (id === reqId.current) setError(apiError(e, 'Failed to load data'))
     } finally {
@@ -88,7 +90,12 @@ export default function ResourcePage({ config }) {
     try {
       await fn()
       if (okMsg) toast.success(okMsg)
-      await load()
+      const fresh = await load()
+      // an action taken from the panel shows the record again, now with its next step
+      if (fromPanel.current) {
+        setOpenRow(fresh?.find((r) => r._id === fromPanel.current) || null)
+        fromPanel.current = null
+      }
       config.onChange?.()
       return true
     } catch (e) {
@@ -187,17 +194,26 @@ export default function ResourcePage({ config }) {
   }
 
   const showEdit = fields && canEdit
-  const detail = Boolean(config.detailOnClick)
-  const shown = columns.filter((c) => !c.inDetail) // what the list itself shows
+  // a long list or one with its own buttons shows the main columns; View has everything else and those buttons
+  const detail = config.detailOnClick ?? (actions.length > 0 || columns.length > 6)
+  const shown = (() => {
+    const list = columns.filter((c) => !c.inDetail)
+    if (!detail || list.length <= 6) return list
+    // the first columns say what the record is; status and switches must stay in view
+    const keep = new Set([...list.slice(0, 3), ...list.filter((c) => c.key === 'status' || c.type === 'toggle')].slice(0, 6))
+    for (const c of list) if (keep.size < 6) keep.add(c)
+    return list.filter((c) => keep.has(c))
+  })()
   // a click on a link, button or switch inside the row does its own job
-  const openFrom = (e, row) => { if (detail && !e.target.closest('a,button,input,label')) setOpenRow(row) }
+  const openFrom = (e, row) => { fromPanel.current = null; if (detail && !e.target.closest('a,button,input,label')) setOpenRow(row) }
+  const nextStep = (row) => actions.find((a) => (!a.when || a.when(row)) && a.tone !== 'danger')
   const hasActions = actions.length > 0 || Boolean(fields && (canEdit || canDelete))
 
   // the same buttons for a table row and a phone card
-  const rowActions = (row) => (
+  const rowActions = (row, next) => (
     <>
       {actions.filter((a) => !a.when || a.when(row)).map((a) => (
-        <Button key={a.label} size="sm" variant={a.tone || 'outline'} className="whitespace-nowrap px-2.5 py-1 text-[11px]" disabled={busy} onClick={() => onAction(a, row)}>{a.label}</Button>
+        <Button key={a.label} size="sm" variant={a === next ? 'gold' : a.tone || 'outline'} className="whitespace-nowrap px-2.5 py-1 text-[11px]" disabled={busy} onClick={() => onAction(a, row)}>{a === next ? `Next: ${a.label} →` : a.label}</Button>
       ))}
       {showEdit && <Button size="sm" variant="outline" className="px-2 py-1" onClick={() => openForm(row)} aria-label="Edit"><Pencil className="h-3 w-3" /></Button>}
       {canDelete && fields && <Button size="sm" variant="outline" className="px-2 py-1 text-rose-600" onClick={() => remove(row)} aria-label="Delete"><Trash2 className="h-3 w-3" /></Button>}
@@ -263,7 +279,7 @@ export default function ResourcePage({ config }) {
           <thead className="border-b border-slate-200 bg-slate-50 uppercase tracking-wider text-slate-700">
             <tr>
               {shown.map((c) => <th key={c.key + c.label} className="whitespace-nowrap px-4 py-3.5 text-[10px] font-bold">{c.label}</th>)}
-              {(hasActions || detail) && <th className="whitespace-nowrap px-4 py-3.5 text-center text-[10px] font-bold">{detail ? 'Details' : 'Actions'}</th>}
+              {(hasActions || detail) && <th className="actions-cell whitespace-nowrap px-4 py-3.5 text-center text-[10px] font-bold">Actions</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -279,10 +295,18 @@ export default function ResourcePage({ config }) {
             {!loading && !error && rows.map((row) => (
               <tr key={row._id} onClick={(e) => openFrom(e, row)} className={cn('transition-colors hover:bg-slate-50', detail && 'cursor-pointer')}>
                 {shown.map((c) => <td key={c.key + c.label} className="px-4 py-4 align-middle text-slate-700">{renderCell(c, row)}</td>)}
-                {detail && <td className="px-4 py-4 text-center"><Button size="sm" variant="outline" onClick={() => setOpenRow(row)}>View</Button></td>}
+                {detail && (
+                  <td className="actions-cell px-4 py-4">
+                    <div className="flex flex-nowrap items-center justify-center gap-1.5">
+                      <Button size="sm" variant="outline" className="px-2 py-1" onClick={() => setOpenRow(row)} aria-label="View details" title="View details and actions"><Eye className="h-3.5 w-3.5" /></Button>
+                      {showEdit && <Button size="sm" variant="outline" className="px-2 py-1" onClick={() => openForm(row)} aria-label="Edit" title="Edit"><Pencil className="h-3.5 w-3.5" /></Button>}
+                      {canDelete && fields && <Button size="sm" variant="outline" className="px-2 py-1 text-rose-600" onClick={() => remove(row)} aria-label="Delete" title="Delete"><Trash2 className="h-3.5 w-3.5" /></Button>}
+                    </div>
+                  </td>
+                )}
                 {!detail && hasActions && (
-                  <td className="px-4 py-4">
-                    <div className="ml-auto flex w-max max-w-[230px] flex-wrap items-center justify-center gap-1.5">{rowActions(row)}</div>
+                  <td className="actions-cell px-4 py-4">
+                    <div className="ml-auto flex w-max flex-nowrap items-center justify-end gap-1.5">{rowActions(row)}</div>
                   </td>
                 )}
               </tr>
@@ -305,9 +329,17 @@ export default function ResourcePage({ config }) {
           title={`${(config.itemName || 'record').replace(/^./, (l) => l.toUpperCase())} details`}
           onClose={() => setOpenRow(null)}
           // any button pressed here closes this panel first, then does its job
-          footer={<div className="flex flex-wrap justify-end gap-2" onClick={() => setOpenRow(null)}>{rowActions(openRow)}</div>}
+          footer={<div className="flex flex-wrap justify-end gap-2" onClick={() => { fromPanel.current = openRow._id; setOpenRow(null) }}>{rowActions(openRow, nextStep(openRow))}</div>}
         >
           <div className="mb-4">{renderCell(columns[0], openRow)}</div>
+          {config.steps && config.steps.list.includes(openRow[config.steps.key]) && (
+            <ol className="mb-4 flex flex-wrap items-center gap-2" aria-label="Progress">
+              {config.steps.list.map((st, i) => {
+                const at = config.steps.list.indexOf(openRow[config.steps.key])
+                return <li key={st} aria-current={i === at ? 'step' : undefined} className={cn('rounded-full px-3 py-1 text-xs font-semibold capitalize', i < at ? 'bg-emerald-100 text-emerald-700' : i === at ? 'bg-indigo-950 text-white' : 'bg-slate-100 text-slate-500')}>{i < at ? '✓ ' : ''}{st.replace(/_/g, ' ')}</li>
+              })}
+            </ol>
+          )}
           <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200">
             {columns.slice(1).map((c) => (
               <div key={c.key + c.label} className="grid gap-1 px-4 py-3 text-sm sm:grid-cols-[180px_1fr]"><dt className="font-semibold text-slate-500">{c.label}</dt><dd className="min-w-0 break-words text-slate-900">{renderCell(c, openRow)}</dd></div>

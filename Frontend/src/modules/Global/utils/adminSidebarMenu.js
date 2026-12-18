@@ -48,8 +48,7 @@ export const globalMenu = [
     type: 'section',
     label: 'SYSTEM',
     items: [
-      { type: 'link', label: 'Business & logos', path: '/admin/global/business', icon: 'Store' },
-      { type: 'link', label: 'General settings', path: '/admin/global/settings', icon: 'Settings' },
+      { type: 'link', label: 'Business details', path: '/admin/global/business', icon: 'Store' },
     ],
   },
   {
@@ -58,6 +57,7 @@ export const globalMenu = [
     items: [
       { type: 'link', label: 'Env keys', path: '/admin/global/env', icon: 'Settings' },
       { type: 'link', label: 'Developer settings', path: '/admin/global/developer', icon: 'ListChecks' },
+      { type: 'link', label: 'App control', path: '/admin/global/control', icon: 'Settings' },
     ],
   },
 ]

@@ -15,7 +15,7 @@ export const PRICING_DEFAULTS = {
     endReasons: ['Got my answer', 'Not satisfied with the answer', 'Astrologer was slow to reply', 'Price is too high', 'Technical problem', 'Other'],
   },
   // delivery: `baseCharge` covers the first `baseKm`; after that `perKm` for every started km (0 = one flat charge)
-  shop: { gstPercent: 0, gstInclusive: true, baseKm: 3, perKm: 0, storeLat: null, storeLng: null, baseCharge: 50, freeShippingAbove: 999, codCharge: 0, codEnabled: true, platformFee: 0, returnWindowDays: 7, riderPay: 30, riderMinWithdrawal: 100 },
+  shop: { gstPercent: 0, gstInclusive: true, baseKm: 3, perKm: 0, storeLat: null, storeLng: null, baseCharge: 50, freeShippingAbove: 999, codCharge: 0, codEnabled: true, platformFee: 0, returnWindowDays: 7, cancelBeforeShip: true, cancelUntil: 'confirmed', cancelShipped: false, returnsEnabled: true, refundEnabled: true, riderPay: 30, riderMinWithdrawal: 100 },
   // a new user's first chat is free for this many minutes (the platform pays the astrologer); the AI answers this many questions free per day
   freeChat: { enabled: true, minutes: 5, until: '' }, // until: last day of the offer (YYYY-MM-DD), blank = always
   // Kundli tools: price 0 = free; if a price is set it is charged from the wallet, except until the `freeUntil` date
@@ -66,13 +66,18 @@ export const normalizePricing = (raw = {}, legacyShipping = {}) => {
       gstInclusive: bool(s.gstInclusive, true),
       baseCharge: num(s.baseCharge, num(ls.baseCharge, d.shop.baseCharge)),
       baseKm: num(s.baseKm, d.shop.baseKm, 0, 500),
-      perKm: num(s.perKm, 0, 0, 10000),
+      perKm: 0, // DELIVERY BOY (OFF): num(s.perKm, 0, 0, 10000) — couriers are used, so there is no distance charge
       storeLat: s.storeLat === null || s.storeLat === '' || s.storeLat === undefined ? null : num(s.storeLat, null, -90, 90),
       storeLng: s.storeLng === null || s.storeLng === '' || s.storeLng === undefined ? null : num(s.storeLng, null, -180, 180),
       freeShippingAbove: num(s.freeShippingAbove, num(ls.freeShippingAbove, d.shop.freeShippingAbove)),
       codCharge: num(s.codCharge, 0),
       codEnabled: bool(s.codEnabled, bool(ls.codEnabled, true)),
       platformFee: num(s.platformFee, 0),
+      cancelBeforeShip: bool(s.cancelBeforeShip, true),
+      cancelUntil: s.cancelUntil === 'placed' ? 'placed' : 'confirmed', // before shipping: till when
+      cancelShipped: bool(s.cancelShipped, false),
+      returnsEnabled: bool(s.returnsEnabled, true),
+      refundEnabled: bool(s.refundEnabled, true), // automatic wallet refund on a customer's cancel or return
       returnWindowDays: Math.floor(num(s.returnWindowDays, d.shop.returnWindowDays, 0, 60)),
       riderPay: num(s.riderPay, d.shop.riderPay, 0, 10000), // what a delivery boy earns for one delivery
       riderMinWithdrawal: num(s.riderMinWithdrawal, d.shop.riderMinWithdrawal, 1, 100000),

@@ -38,12 +38,12 @@ const Banners = A('Banners')
 const Push = A('PushNotifications')
 const AstroReports = A('Reports')
 const Selfies = A('Selfies')
-const AstroSettings = A('Settings')
 const PriceManagement = lazy(() => import('../modules/Global/pages/admin/PriceManagement.jsx'))
 const LandingManagement = lazy(() => import('../modules/Global/pages/admin/LandingManagement.jsx'))
 const LegalPages = lazy(() => import('../modules/Global/pages/admin/LegalPages.jsx'))
 const MessagesEmails = lazy(() => import('../modules/Global/pages/admin/MessagesEmails.jsx'))
 const BusinessSettings = lazy(() => import('../modules/Global/pages/admin/BusinessSettings.jsx'))
+const AppControl = lazy(() => import('../modules/Global/pages/admin/AppControl.jsx'))
 const EnvKeys = lazy(() => import('../modules/Global/pages/admin/EnvKeys.jsx'))
 const DeveloperSettings = lazy(() => import('../modules/Global/pages/admin/DeveloperSettings.jsx'))
 const AppCustomization = lazy(() => import('../modules/Global/pages/admin/AppCustomization.jsx'))
@@ -75,6 +75,8 @@ const UHome = U('astrology/Home')
 const UAstrologers = U('astrology/Astrologers')
 const UAiConsult = U('astrology/AiConsult')
 const ULive = U('astrology/Live')
+const UAiAstrologers = U('astrology/AiAstrologers')
+const UHistory = U('History')
 const UKundli = U('astrology/Kundli')
 const UKundliMilan = U('astrology/KundliMilan')
 const URashifal = U('astrology/Rashifal')
@@ -101,6 +103,7 @@ const VOrders = V('Orders')
 const VEarnings = V('Earnings')
 const VProfile = V('Profile')
 const VLive = V('Live')
+const VHistory = V('History')
 const VSubscription = V('Subscription')
 
 // The same partner screens serve both apps; the layout sends an account to the app that matches its type.
@@ -113,6 +116,7 @@ const PARTNER_PAGES = [
   <Route key="subscription" path="subscription" element={<VSubscription />} />,
   <Route key="profile" path="profile" element={<VProfile />} />,
   <Route key="live" path="live" element={<VLive />} />,
+  <Route key="history" path="history" element={<VHistory />} />,
 ]
 // DELIVERY BOY (OFF): const DeliveryLogin = lazy(() => import('../modules/Delivery/DeliveryApp.jsx').then((m) => ({ default: m.DeliveryLogin })))
 // DELIVERY BOY (OFF): const DeliveryHome = lazy(() => import('../modules/Delivery/DeliveryApp.jsx'))
@@ -135,6 +139,7 @@ export default function AppRoutes() {
       <Route path="/terms" element={<LegalPage slug="terms" />} />
       <Route path="/privacy" element={<LegalPage slug="privacy" />} />
       <Route path="/refund" element={<LegalPage slug="refund" />} />
+      <Route path="/legal/:audience/:slug" element={<LegalPage />} />
 
       {/* ---- Admin ---- */}
       <Route path="/admin/login" element={<AdminLogin />} />
@@ -173,6 +178,7 @@ export default function AppRoutes() {
           <Route path="global">
             <Route path="business" element={<BusinessSettings />} />
             <Route path="env" element={<EnvKeys />} />
+            <Route path="images" element={<Navigate to="/admin/global/business" replace />} />
             <Route path="developer" element={<DeveloperSettings />} />
             <Route index element={<Navigate to="login-screens" replace />} />
             <Route path="customization" element={<Navigate to="/admin/global/login-screens" replace />} />
@@ -189,7 +195,8 @@ export default function AppRoutes() {
             <Route path="landing" element={<LandingManagement />} />
             <Route path="legal" element={<LegalPages />} />
             <Route path="messages" element={<MessagesEmails />} />
-            <Route path="settings" element={<AstroSettings />} />
+            <Route path="settings" element={<Navigate to="/admin/global/control" replace />} />
+            <Route path="control" element={<AppControl />} />
           </Route>
 
           <Route path="ecommerce">
@@ -229,6 +236,7 @@ export default function AppRoutes() {
             <Route path="astrologers" element={<UAstrologers />} />
             <Route path="astrologers/:id" element={<UAstrologer />} />
             <Route path="ai" element={<UAiConsult />} />
+            <Route path="ai-astrologers" element={<UAiAstrologers />} />
             <Route path="live" element={<ULive />} />
             <Route path="live/:id" element={<ULive />} />
             <Route path="kundli" element={<UKundli />} />
@@ -247,6 +255,7 @@ export default function AppRoutes() {
           <Route path="wallet" element={<UWallet />} />
           <Route path="profile" element={<UProfile />} />
           <Route path="plans" element={<UPlans />} />
+          <Route path="history" element={<UHistory />} />
         </Route>
         <Route path="/user/call/:id" element={<CallScreen role="user" />} />
         <Route path="/user/chat/:id" element={<ChatScreen role="user" />} />

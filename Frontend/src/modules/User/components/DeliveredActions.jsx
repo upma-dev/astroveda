@@ -17,7 +17,8 @@ export default function DeliveredActions({ order, onDone }) {
   const items = order.items.filter((i, n) => i.product && order.items.findIndex((x) => x.product === i.product) === n)
   const days = Math.min(...order.items.map((i) => i.returnWindowDays ?? 7))
   const until = new Date(new Date(order.deliveredAt || order.updatedAt).getTime() + days * 86_400_000)
-  const returnable = days > 0 && Date.now() <= until.getTime()
+  const returnsOff = order.canReturn === false // switched off by the admin
+  const returnable = !returnsOff && days > 0 && Date.now() <= until.getTime()
   const name = `${order.items[0]?.name || 'my order'}${order.items.length > 1 ? ` +${order.items.length - 1} more` : ''}`
 
   const review = async (item, body) => {
@@ -43,7 +44,7 @@ export default function DeliveredActions({ order, onDone }) {
         <Button size="sm" variant="outline" disabled={!returnable} onClick={() => setReason('')}><RotateCcw className="h-4 w-4" />Return / refund</Button>
         <Button size="sm" variant="outline" onClick={() => navigate(`/user/shop/support?order=${order._id}&name=${encodeURIComponent(name)}`)}><CircleAlert className="h-4 w-4" />Report a problem</Button>
       </div>
-      <p className="text-[11px] text-slate-500">{returnable ? `Return possible till ${formatDate(until)}` : days > 0 ? `Return time ended on ${formatDate(until)}` : 'These items cannot be returned'}</p>
+      <p className="text-[11px] text-slate-500">{returnable ? `Return possible till ${formatDate(until)}` : !returnsOff && days > 0 ? `Return time ended on ${formatDate(until)}` : 'These items cannot be returned'}</p>
 
       {rating && (
         <Modal title={`Review ${rating.name}`} onClose={() => setRating(null)}>

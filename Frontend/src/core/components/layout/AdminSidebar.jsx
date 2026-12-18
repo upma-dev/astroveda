@@ -144,7 +144,7 @@ export default function AdminSidebar({ isOpen, onClose, onCollapseChange }) {
 
   const tabClass = (on) =>
     cn(
-      'flex flex-1 items-center justify-center whitespace-nowrap rounded-lg px-2.5 py-2 text-[11px] font-bold transition-all duration-300',
+      'flex flex-1 items-center justify-center whitespace-nowrap rounded-lg px-2 py-2 text-[12px] font-bold transition-all duration-300',
       on ? 'scale-[1.02] bg-amber-400 text-indigo-950 shadow-[0_4px_12px_rgba(245,184,61,0.3)]' : 'text-indigo-200/70 hover:bg-white/5 hover:text-white'
     )
 
@@ -153,7 +153,7 @@ export default function AdminSidebar({ isOpen, onClose, onCollapseChange }) {
       className={cn(
         'fixed left-0 top-0 z-50 flex h-screen flex-col overflow-hidden border-r border-white/10 bg-brand-950 transition-all duration-300 ease-in-out lg:translate-x-0',
         isOpen ? 'translate-x-0' : '-translate-x-full',
-        isCollapsed ? 'w-20' : 'w-64'
+        isCollapsed ? 'w-20' : 'w-72'
       )}
     >
       <div className="shrink-0 border-b border-white/10 bg-brand-900 px-3 py-3">
@@ -180,7 +180,7 @@ export default function AdminSidebar({ isOpen, onClose, onCollapseChange }) {
         {!isCollapsed && (
           <>
             <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-indigo-200/80">Admin Panel</h2>
-            <div className="mb-4 flex gap-1.5 rounded-xl border border-white/5 bg-white/5 p-1.5 shadow-inner">
+            <div className="mb-4 flex gap-1 rounded-xl border border-white/5 bg-white/5 p-1.5 shadow-inner">
               <button type="button" onClick={() => navigate(ASTROLOGY_HOME)} className={tabClass(!isEcom && !isGlobal)}>
                 Astrology
               </button>

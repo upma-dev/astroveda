@@ -1,6 +1,6 @@
 import { getUiLanguage, putUiLanguage } from '../core/settings/uiLanguage.js';
+import { appGate } from '../core/settings/appControl.js';
 import systemRoutes from '../core/system/system.routes.js';
-// import { contentTranslations, liveTranslate } from '../modules/i18n/content.js';
 import { userLive, vendorLive } from '../modules/live/live.js';
 import express from 'express';
 import authRoutes from '../core/auth/auth.routes.js';
@@ -28,13 +28,11 @@ import { ask as askAssistant, landing } from '../modules/assistant/assistant.con
 
 const router = express.Router();
 
+router.use(appGate); // Admin > Global > App control
 router.get('/v1/health', (_req, res) => res.status(200).json({ status: 'UP', message: 'Server is healthy' }));
 
 // Public (no login): login-screen images etc. managed by the admin
 router.get('/v1/public/app-config', appConfig);
-// Translation is now done in the browser by Google (Frontend/src/i18n/translate.js)
-// router.get('/v1/public/translations/:lang', contentTranslations);
-// router.post('/v1/translate', authMiddleware, rateLimit({ windowMs: 60_000, max: 30, keyGenerator: (req) => req.user.sub }), liveTranslate);
 router.get('/v1/public/signup-config', getSignupConfig);
 router.get('/v1/public/partner-signup', getPartnerSignup);
 router.get('/v1/public/partner-options', partnerOptions);

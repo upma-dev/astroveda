@@ -190,14 +190,20 @@ const cleanLegal = (raw = {}) => Object.fromEntries(LEGAL_SLUGS.map((k) => [k, {
   content: (typeof raw[k]?.content === 'string' && raw[k].content.trim() ? raw[k].content : LEGAL_DEFAULTS[k].content).slice(0, 40000),
 }]));
 
-export const readLegal = async () => {
-  const doc = await Setting.findOne({ key: LEGAL_KEY }).lean();
-  return { pages: cleanLegal(doc?.value), updatedAt: doc?.updatedAt || null };
+// the website has its own set; customers, astrologers and vendors can each have theirs. Anything not written yet shows the website's.
+const AUDIENCES = ['website', 'customer', 'astrologer', 'vendor'];
+const audienceOf = (req) => (AUDIENCES.includes(req.query.for) ? req.query.for : 'website');
+const keyFor = (audience) => (audience === 'website' ? LEGAL_KEY : `${LEGAL_KEY}.${audience}`);
+
+export const readLegal = async (audience = 'website') => {
+  const [base, own] = await Promise.all([Setting.findOne({ key: LEGAL_KEY }).lean(), audience === 'website' ? null : Setting.findOne({ key: keyFor(audience) }).lean()]);
+  const merged = Object.fromEntries(LEGAL_SLUGS.map((k) => [k, own?.value?.[k]?.content?.trim() ? own.value[k] : base?.value?.[k]]));
+  return { pages: cleanLegal(merged), updatedAt: own?.updatedAt || base?.updatedAt || null };
 };
 
-/** Public: the list of legal pages (for footers and links). */
-export const legalList = asyncHandler(async (_req, res) => {
-  const { pages } = await readLegal();
+/** Public: the list of legal pages (for footers and links). ?for=customer|astrologer|vendor */
+export const legalList = asyncHandler(async (req, res) => {
+  const { pages } = await readLegal(audienceOf(req));
   sendResponse(res, 200, 'OK', LEGAL_SLUGS.map((slug) => ({ slug, title: pages[slug].title })));
 });
 
@@ -205,15 +211,15 @@ export const legalList = asyncHandler(async (_req, res) => {
 export const legalPage = asyncHandler(async (req, res) => {
   const slug = String(req.params.slug || '');
   if (!LEGAL_SLUGS.includes(slug)) throw new ApiError(404, 'Page not found');
-  const { pages, updatedAt } = await readLegal();
+  const { pages, updatedAt } = await readLegal(audienceOf(req));
   sendResponse(res, 200, 'OK', { slug, ...pages[slug], updatedAt });
 });
 
 /** Admin: all pages with the defaults filled in, so the editor never opens empty. */
-export const adminLegal = asyncHandler(async (_req, res) => sendResponse(res, 200, 'OK', (await readLegal()).pages));
+export const adminLegal = asyncHandler(async (req, res) => sendResponse(res, 200, 'OK', (await readLegal(audienceOf(req))).pages));
 export const saveLegal = asyncHandler(async (req, res) => {
   const value = cleanLegal(req.body);
-  await Setting.findOneAndUpdate({ key: LEGAL_KEY }, { $set: { value } }, { upsert: true });
+  await Setting.findOneAndUpdate({ key: keyFor(audienceOf(req)) }, { $set: { value } }, { upsert: true });
   sendResponse(res, 200, 'Saved', value);
 });
 

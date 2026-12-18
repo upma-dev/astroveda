@@ -16,6 +16,7 @@ const config = {
   fields: [
     { name: 'name', label: 'Name', required: true, placeholder: 'Arya AI' },
     { name: 'topic', label: 'Expert in (shown under the name)', placeholder: 'Career & money' },
+    { name: 'categories', label: 'Helps with (comma separated)', placeholder: 'Love, Relationship, Health, Career, Money, Remedies', full: true },
     { name: 'imageUrl', label: 'Picture', type: 'image', full: true },
     { name: 'style', label: 'How it should answer (instructions for the AI)', type: 'textarea', rows: 4, full: true },
     { name: 'sortOrder', label: 'Display order', type: 'number', defaultValue: 0 },

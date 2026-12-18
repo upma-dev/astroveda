@@ -11,6 +11,7 @@ import { formatDate } from '@/shared/utils/format'
 export default function LegalPage({ slug: fixed }) {
   const params = useParams()
   const slug = fixed || params.slug
+  const audience = params.audience || 'website'
   const navigate = useNavigate()
   const [page, setPage] = useState(null)
   const [footer, setFooter] = useState({})
@@ -19,11 +20,11 @@ export default function LegalPage({ slug: fixed }) {
   useEffect(() => {
     let alive = true
     setPage(null); setError('')
-    publicAPI.legalPage(slug).then((p) => { if (alive) { setPage(p); document.title = `${p.title} · Astro Samadhan` } }).catch(() => alive && setError('This page could not be found.'))
+    publicAPI.legalPage(slug, audience).then((p) => { if (alive) { setPage(p); document.title = `${p.title} · Astro Samadhan` } }).catch(() => alive && setError('This page could not be found.'))
     publicAPI.landing().then((d) => alive && setFooter(d.content?.footer || {})).catch(() => {})
     window.scrollTo(0, 0)
     return () => { alive = false }
-  }, [slug])
+  }, [slug, audience])
 
   return (
     <div className="flex min-h-screen flex-col bg-[#fdf8ee] font-[Poppins]">

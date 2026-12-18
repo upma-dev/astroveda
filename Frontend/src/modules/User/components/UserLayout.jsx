@@ -14,6 +14,7 @@ import { cn } from '@/shared/utils/cn'
 import { PageLoader } from '@/shared/components/Loader'
 import useLegalLinks from '@/shared/hooks/useLegalLinks'
 import AssistantChat from '@/shared/components/AssistantChat'
+import AppClosed from '@/shared/components/AppClosed'
 import LanguagePicker from '@user/components/LanguagePicker'
 import LanguageSelect from '@user/components/LanguageSelect'
 import { startTranslating } from '@/i18n/translate'
@@ -111,7 +112,7 @@ function Drawer({ open, onClose, user, balance, sectionKey, navigate, theme }) {
               ))}
               <p className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-wider text-slate-400">Legal</p>
               {legal.map((l) => (
-                <button key={l.slug} onClick={() => go(`/${l.slug}`)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-600 hover:bg-slate-100"><FileText className="h-4 w-4 text-slate-400" />{l.title}</button>
+                <button key={l.slug} onClick={() => go(l.to)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-600 hover:bg-slate-100"><FileText className="h-4 w-4 text-slate-400" />{l.title}</button>
               ))}
             </nav>
 
@@ -161,6 +162,11 @@ function Shell() {
 
   const iconBtn = 'relative flex h-9 w-8 items-center justify-center rounded-full text-indigo-950 transition-colors hover:bg-amber-100/70 dark:text-gold dark:hover:bg-white/10'
 
+  const control = app.control || {}
+  if (control.userApp === false) return <AppClosed message={control.message} />
+  const hidden = [control.liveVideo === false && '/user/astrology/live'].filter(Boolean)
+  const tabs = section.tabs.filter((t) => !hidden.includes(t.to))
+
   return (
     // data-section re-points the colour variables (see global.css): navy + gold for Astrology, wine + saffron for E-commerce.
     // The `dark` class switches the whole user app to the night theme.
@@ -207,8 +213,8 @@ function Shell() {
           </motion.div>
 
           {/* always-visible switch between the two sides of the app */}
-          <div role="tablist" aria-label="Choose section" className="relative mt-3 grid grid-cols-2 rounded-full bg-white/80 p-1.5 shadow-[inset_0_1px_3px_rgba(30,27,75,.12)] ring-1 ring-amber-300/60 backdrop-blur dark:bg-white/5 dark:ring-white/10">
-            {SWITCH.map(({ k, title, sub, Icon }) => {
+          <div role="tablist" aria-label="Choose section" className="relative mt-3 grid auto-cols-fr grid-flow-col rounded-full bg-white/80 p-1.5 shadow-[inset_0_1px_3px_rgba(30,27,75,.12)] ring-1 ring-amber-300/60 backdrop-blur dark:bg-white/5 dark:ring-white/10">
+            {SWITCH.filter((x) => x.k !== 'shop' || control.shop !== false).map(({ k, title, sub, Icon }) => {
               const on = key === k
               return (
                 <motion.button key={k} role="tab" aria-selected={on} whileTap={{ scale: 0.93 }} transition={{ type: 'spring', stiffness: 500, damping: 22 }} onClick={() => !on && navigate(SECTIONS[k].home)} className="relative flex items-center justify-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-3 text-left">
@@ -247,8 +253,8 @@ function Shell() {
           </Suspense>
         </main>
 
-        <nav style={{ gridTemplateColumns: `repeat(${section.tabs.length}, minmax(0, 1fr))` }} className="grid shrink-0 border-t border-amber-200/70 bg-white/95 backdrop-blur dark:border-amber-400/15 dark:bg-[#0f0b30]/95">
-          {section.tabs.map(({ to, label, icon: Icon, end, badge }) => (
+        <nav style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} className="grid shrink-0 border-t border-amber-200/70 bg-white/95 backdrop-blur dark:border-amber-400/15 dark:bg-[#0f0b30]/95">
+          {tabs.map(({ to, label, icon: Icon, end, badge }) => (
             <NavLink key={to} to={to} end={end} className={({ isActive }) => cn('relative flex flex-col items-center gap-0.5 pb-2 pt-2.5 text-[11px] font-medium', isActive ? 'text-indigo-950 dark:text-gold' : 'text-slate-500 dark:text-white/55')}>
               {({ isActive }) => (
                 <>

@@ -9,8 +9,9 @@ import { findCity, CITY_LIST } from '../../../utils/cities.js';
 import { streamAnswer, cleanHistory, aiReady } from '../../assistant/assistant.controller.js';
 import { AiUsage } from '../aiUsage.model.js';
 import { AiMessage } from '../aiMessage.model.js';
+import mongoose from 'mongoose';
 import { notify } from '../../../core/notifications/notify.js';
-import { activeGuides, guideOf, historyKey } from '../aiGuides.js';
+import { activeGuides, categoriesOf, guideOf, historyKey } from '../aiGuides.js';
 
 const istDay = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 
@@ -53,7 +54,7 @@ export const aiStatus = asyncHandler(async (req, res) => {
   sendResponse(res, 200, 'OK', {
     enabled: ai.enabled && aiReady(), limit: ai.dailyFree, used: Math.min(row.count || 0, ai.dailyFree), left: Math.max(0, ai.dailyFree - (row.count || 0)),
     freeMinutes: ai.freeMinutes, started: Boolean(row.startedAt), secondsLeft: timeLeft(row, ai.freeMinutes),
-    guides: (await activeGuides()).map(({ key, name, topic, imageUrl }) => ({ id: key, name, topic, imageUrl })),
+    guides: (await activeGuides()).map((g) => ({ id: g.key, name: g.name, topic: g.topic, imageUrl: g.imageUrl, categories: categoriesOf(g) })),
     profiles: await Promise.all(profilesOf(me || {}).map(async ({ id, label, complete, place }) => ({ id, label, complete, hasPlace: Boolean((await resolvePlace(place)) || cityOf(place)) }))),
   });
 });
@@ -132,6 +133,19 @@ export const startAiTimeUp = () => {
   };
   setInterval(sweep, 30_000).unref();
 };
+
+/** Every AI conversation the user has had, newest first (one line each). */
+export const aiChats = asyncHandler(async (req, res) => {
+  const rows = await AiMessage.aggregate([
+    { $match: { customer: new mongoose.Types.ObjectId(req.user.sub) } }, { $sort: { createdAt: 1 } },
+    { $group: { _id: '$profile', last: { $last: '$content' }, at: { $last: '$createdAt' }, count: { $sum: 1 } } }, { $sort: { at: -1 } }, { $limit: 50 },
+  ]);
+  const names = new Map((await activeGuides()).map((g) => [g.key, g.name]));
+  sendResponse(res, 200, 'OK', rows.map((r) => {
+    const guide = String(r._id).split('~')[1] || 'samadhan';
+    return { key: r._id, guide, name: names.get(guide) || 'AI chat', last: String(r.last).replace(/\*\*/g, '').slice(0, 90), at: r.at, count: r.count };
+  }));
+});
 
 /** Past AI conversation with one person (self or a family member), oldest first. Always readable, even when the free limit is over. */
 export const aiHistory = asyncHandler(async (req, res) => {

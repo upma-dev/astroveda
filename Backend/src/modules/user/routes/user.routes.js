@@ -37,6 +37,7 @@ router.get('/rashifal/:sign', kd.rashifal);
 // AI consultation: free up to the admin's daily limit (Price Management), answered from the person's birth chart
 router.get('/ai-consult/status', ai.aiStatus);
 router.get('/ai-consult/history', ai.aiHistory);
+router.get('/ai-consult/chats', ai.aiChats);
 router.post('/ai-consult', rateLimit({ windowMs: 60_000, max: 10, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Please wait a moment before asking again.' } }), ai.aiConsult);
 router.get('/meta', c.meta);
 router.get('/banners', c.banners);

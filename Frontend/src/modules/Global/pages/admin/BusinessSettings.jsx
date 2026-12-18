@@ -7,13 +7,13 @@ import { Button, Card, inputClass } from '@/shared/components/ui'
 import FormField from '@/shared/components/FormField'
 import SettingsHeader from './SettingsHeader'
 
-const LOGOS = [['userLogo', 'User app and website logo'], ['vendorLogo', 'Astrologer and vendor logo'], ['adminLogo', 'Admin panel logo']]
+const LOGOS = [['userLogo', 'User app and website logo'], ['vendorLogo', 'Astrologer and vendor logo'], ['adminLogo', 'Admin panel logo'], ['favicon', 'Browser tab icon']]
 const DETAILS = [['name', 'Business name'], ['address', 'Address'], ['phone', 'Phone'], ['email', 'E-mail'], ['gstin', 'GSTIN']]
 
 export default function BusinessSettings() {
-  const [logos, setLogos] = useState(null)
   const [pricing, setPricing] = useState(null) // the business details live with the bill settings
   const [busy, setBusy] = useState('')
+  const [logos, setLogos] = useState(null)
 
   useEffect(() => {
     Promise.all([adminAPI.getSetting('app.branding'), api.get('/admin/pricing')])
@@ -31,10 +31,10 @@ export default function BusinessSettings() {
 
   return (
     <div className="max-w-4xl space-y-5 p-4 sm:p-6">
-      <SettingsHeader icon={Building2} title="Business & logos" subtitle="Your logos, and the details shown at the bottom of the website and on bills." />
+      <SettingsHeader icon={Building2} title="Business details" subtitle="Your logos, and the details shown at the bottom of the website and on bills." />
       <Card title="Logos">
         <p className="mb-4 text-sm text-slate-500">A square picture works best. Leave one empty to keep the built-in logo.</p>
-        <div className="grid gap-5 md:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-2">
           {LOGOS.map(([name, label]) => <FormField key={name} field={{ name, label, type: 'image' }} value={logos[name] || ''} onChange={(v) => setLogos((l) => ({ ...l, [name]: v }))} />)}
         </div>
         <Button variant="gold" className="mt-4" loading={busy === 'logos'} onClick={() => save('logos', () => adminAPI.putSetting('app.branding', logos))}>Save logos</Button>

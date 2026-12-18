@@ -7,17 +7,22 @@ import { Button, Card, PageShell, inputClass } from '@/shared/components/ui'
 import LegalText from '@/shared/components/LegalText'
 import { cn } from '@/shared/utils/cn'
 
+const AUDIENCES = [['website', 'Website (landing page)'], ['customer', 'Customer app'], ['astrologer', 'Astrologer app'], ['vendor', 'Vendor app']]
 const TABS = [['terms', 'Terms & Conditions'], ['privacy', 'Privacy Policy'], ['refund', 'Refund Policy']]
 
 /** Admin > Global > Legal pages: the text shown at /terms, /privacy and /refund, in the website footer and inside every app. */
 export default function LegalPages() {
   const [params, setParams] = useSearchParams()
   const tab = TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'terms'
+  const audience = AUDIENCES.some(([k]) => k === params.get('for')) ? params.get('for') : 'website'
   const [pages, setPages] = useState(null)
   const [saved, setSaved] = useState('')
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => { adminAPI.request('GET', '/admin/legal').then((d) => { setPages(d); setSaved(JSON.stringify(d)) }).catch((e) => toast.error(apiError(e, 'Could not load'))) }, [])
+  useEffect(() => {
+    setPages(null)
+    adminAPI.request('GET', `/admin/legal?for=${audience}`).then((d) => { setPages(d); setSaved(JSON.stringify(d)) }).catch((e) => toast.error(apiError(e, 'Could not load')))
+  }, [audience])
   const dirty = useMemo(() => pages && JSON.stringify(pages) !== saved, [pages, saved])
   if (!pages) return <PageShell title="Legal pages"><Loader2 className="mx-auto h-6 w-6 animate-spin text-slate-400" /></PageShell>
 
@@ -25,7 +30,7 @@ export default function LegalPages() {
   const patch = (v) => setPages((x) => ({ ...x, [tab]: { ...x[tab], ...v } }))
   const save = async (next = pages) => {
     setSaving(true)
-    try { const d = await adminAPI.request('PUT', '/admin/legal', next); setPages(d); setSaved(JSON.stringify(d)); toast.success('Saved. The page is live.') } catch (e) { toast.error(apiError(e)) } finally { setSaving(false) }
+    try { const d = await adminAPI.request('PUT', `/admin/legal?for=${audience}`, next); setPages(d); setSaved(JSON.stringify(d)); toast.success('Saved. The page is live.') } catch (e) { toast.error(apiError(e)) } finally { setSaving(false) }
   }
   const reset = () => { if (window.confirm('Replace this page with the starter text? Your own text will be lost.')) save({ ...pages, [tab]: { ...pages[tab], content: '' } }) }
 
@@ -33,10 +38,14 @@ export default function LegalPages() {
     <PageShell
       title="Legal pages"
       subtitle="Terms, Privacy and Refund policy. They appear in the website footer, the login screens and the menus of every app"
-      actions={<><a href={`/${tab}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><ExternalLink className="h-4 w-4" />Open page</a><Button variant="gold" loading={saving} disabled={!dirty} onClick={() => save()}>{dirty ? 'Save changes' : 'Saved'}</Button></>}
+      actions={<><a href={audience === 'website' ? `/${tab}` : `/legal/${audience}/${tab}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><ExternalLink className="h-4 w-4" />Open page</a><Button variant="gold" loading={saving} disabled={!dirty} onClick={() => save()}>{dirty ? 'Save changes' : 'Saved'}</Button></>}
     >
+      <div className="mb-3 flex flex-wrap gap-2">
+        {AUDIENCES.map(([k, l]) => <button key={k} onClick={() => setParams({ tab, for: k }, { replace: true })} className={cn('rounded-full px-4 py-2 text-[13px] font-semibold', audience === k ? 'bg-indigo-950 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200')}>{l}</button>)}
+      </div>
+      <p className="mb-3 text-xs text-slate-500">A page you have not written for an app shows the website's text.</p>
       <div className="mb-4 flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-slate-200/70 p-1">
-        {TABS.map(([k, l]) => <button key={k} onClick={() => setParams({ tab: k }, { replace: true })} className={cn('rounded-lg px-3.5 py-1.5 text-[13px] font-medium transition-all', tab === k ? 'bg-white text-indigo-900 shadow-sm' : 'text-slate-600 hover:text-slate-900')}>{l}</button>)}
+        {TABS.map(([k, l]) => <button key={k} onClick={() => setParams({ tab: k, for: audience }, { replace: true })} className={cn('rounded-lg px-3.5 py-1.5 text-[13px] font-medium transition-all', tab === k ? 'bg-white text-indigo-900 shadow-sm' : 'text-slate-600 hover:text-slate-900')}>{l}</button>)}
       </div>
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card title="Edit">

@@ -70,11 +70,18 @@ function HomeScreen({ cfg, banners, services, shop }) {
   const i = useCycle(slides.length, cfg.slider.autoplaySeconds || 4.5, cfg.slider.autoplay !== false)
   const home = cfg.home
   const show = (k) => home[k] !== false && home[k] !== 'false'
+  // the same moving parts as the app: the sample question changes and the services row drifts
+  const questions = String(home.aiQuestions || '').split('\n').map((q) => q.trim()).filter(Boolean)
+  const list = questions.length ? questions : ['When will I get married?', 'How is my career this year?', 'Which gemstone suits me?']
+  const question = list[useCycle(list.length, 2.8)]
+  const items = services.length ? services : [1, 2, 3, 4, 5].map((n) => ({ _id: n, name: 'Service' }))
+  const step = useCycle(items.length, 1.6, items.length > 4)
+  const moving = [...items.slice(step), ...items.slice(0, step)].slice(0, 5)
   return (
     <>
       <Header shop={shop} />
       <div className="min-h-0 flex-1 space-y-3 overflow-hidden bg-slate-50 p-3 dark:bg-[#0a0722]">
-        <Slide banner={slides[i]} i={i} n={slides.length} fallback={shop ? 'Gemstones, Rudraksha & Puja' : 'Your slider title'} />
+        {(shop || show('showSlider')) && <Slide banner={slides[i]} i={i} n={slides.length} fallback={shop ? 'Gemstones, Rudraksha & Puja' : 'Your slider title'} />}
         {shop ? (
           <div className="grid grid-cols-3 gap-2">
             {[0, 1, 2].map((n) => (
@@ -86,28 +93,38 @@ function HomeScreen({ cfg, banners, services, shop }) {
           </div>
         ) : (
           <>
+            {show('showTools') && (
+              <div className="grid grid-cols-4 gap-1.5">
+                {[['kundli', 'Kundli AI'], ['milan', 'Milan'], ['rashifal', 'Rashifal'], ['predictions', 'Predictions']].map(([k, l]) => (
+                  <div key={k} className="flex flex-col items-center gap-1 rounded-lg bg-white py-1.5 ring-1 ring-amber-200 dark:bg-[#15103a]">
+                    {home[`tile_${k}`] ? <img src={home[`tile_${k}`]} alt="" className="h-7 w-7 rounded-md object-cover" /> : <span className="h-7 w-7 rounded-md bg-amber-100" />}
+                    <span className="text-[7px] font-semibold text-indigo-950 dark:text-cream">{l}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {show('showAi') && (
+              <div className="flex items-center gap-2 rounded-full bg-white p-1.5 ring-1 ring-amber-300 dark:bg-[#15103a]">
+                <span className="h-5 w-5 shrink-0 rounded-full bg-gradient-to-br from-amber-300 to-orange-500" />
+                <span key={question} className="min-w-0 flex-1 truncate text-[8px] text-slate-500">{question}</span>
+              </div>
+            )}
             {show('showServices') && (
               <div>
                 <p className="mb-1.5 text-[10px] font-semibold text-indigo-950 dark:text-cream">{home.servicesTitle || 'Our Services'}</p>
-                <div className="flex gap-1.5 overflow-hidden">
-                  {(services.length ? services : [{ _id: 1, name: 'Service' }, { _id: 2, name: 'Service' }, { _id: 3, name: 'Service' }, { _id: 4, name: 'Service' }]).slice(0, 5).map((s) => (
-                    <div key={s._id} className="flex w-[44px] shrink-0 flex-col items-center gap-1 rounded-lg bg-white p-1 ring-1 ring-amber-200/70 dark:bg-[#15103a] dark:ring-amber-400/20">
-                      {s.imageUrl ? <img src={s.imageUrl} alt="" className="h-8 w-8 rounded-md object-cover" /> : <span className="h-8 w-8 rounded-md bg-indigo-100" />}
+                <div className="flex gap-2 overflow-hidden">
+                  {moving.map((s, n) => (
+                    <div key={`${s._id}-${n}`} className="flex w-[42px] shrink-0 flex-col items-center gap-1">
+                      {s.imageUrl ? <img src={s.imageUrl} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-amber-300" /> : <span className="h-9 w-9 rounded-full bg-indigo-100" />}
                       <span className="line-clamp-2 text-center text-[6.5px] leading-tight text-slate-700 dark:text-white/75">{s.name}</span>
                     </div>
                   ))}
                 </div>
               </div>
             )}
-            {show('showDaily') && (
-              <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-amber-50 to-white p-3 ring-1 ring-amber-200 dark:from-brand-900 dark:to-brand-800 dark:ring-amber-400/30">
-                {home.dailyImage && <img src={home.dailyImage} alt="" className="absolute -right-2 top-0 h-full w-20 object-cover opacity-80" />}
-                <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[7px] font-semibold text-amber-700">{home.dailyBadge || 'Popular'}</span>
-                <p className="mt-1 max-w-[70%] text-[12px] font-semibold leading-tight text-indigo-950 dark:text-cream">{home.dailyTitle || 'Daily Horoscope'}</p>
-                <p className="mt-0.5 max-w-[65%] text-[8px] leading-snug text-slate-600 dark:text-white/65">{home.dailySubtitle || 'Know what the stars have in store for you today.'}</p>
-                <span className="mt-2 inline-block rounded-full bg-brand-900 px-2.5 py-1 text-[8px] font-semibold text-white dark:bg-amber-400 dark:text-indigo-950">{home.dailyCta || 'Read Now'}</span>
-              </div>
-            )}
+            {show('showAi') && <div className="rounded-xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-orange-500 p-2"><p className="text-[10px] font-bold text-white">AI Astrologers</p><div className="mt-1.5 flex gap-2">{[0, 1, 2, 3].map((n) => <span key={n} className="h-8 w-8 rounded-full bg-white/30" />)}</div></div>}
+            {show('showCallChat') && <p className="text-[10px] font-semibold text-indigo-950 dark:text-cream">Call &amp; Chat</p>}
+            {show('showExperts') && <p className="text-[10px] font-semibold text-indigo-950 dark:text-cream">{home.expertsTitle || 'Our Expert Astrologers'}</p>}
           </>
         )}
       </div>

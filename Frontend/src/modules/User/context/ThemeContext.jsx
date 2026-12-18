@@ -4,12 +4,10 @@ const KEY = 'as_user_theme'
 const ThemeContext = createContext({ theme: 'light', dark: false, toggle: () => {} })
 
 const initial = () => {
-  const saved = localStorage.getItem(KEY)
-  if (saved === 'light' || saved === 'dark') return saved
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  return localStorage.getItem(KEY) === 'dark' ? 'dark' : 'light'
 }
 
-/** Light / dark choice for the user app. Remembered on the device; defaults to the phone's setting. */
+/** Light / dark choice for the user app. Remembered on the device; light until the person chooses dark. */
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(initial)
   const toggle = useCallback(() => setTheme((t) => { const n = t === 'dark' ? 'light' : 'dark'; localStorage.setItem(KEY, n); return n }), [])

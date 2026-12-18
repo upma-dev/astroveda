@@ -1,3 +1,4 @@
+import { readControl } from './appControl.js';
 import { getPricing } from '../pricing/pricing.service.js';
 import { Setting } from './setting.model.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
@@ -58,7 +59,8 @@ export const appConfig = asyncHandler(async (_req, res) => {
   const v = look?.value || {};
   const userImages = [v.userLoginImage1, v.userLoginImage2, v.userLoginImage3].filter(isSafeUrl);
   sendResponse(res, 200, 'OK', {
-    logos: { user: logo('userLogo'), vendor: logo('vendorLogo'), admin: logo('adminLogo') },
+    control: await readControl(),
+    logos: { user: logo('userLogo'), vendor: logo('vendorLogo'), admin: logo('adminLogo'), favicon: logo('favicon') },
     business: { name, gstin, address, phone, email },
     userLoginImages: userImages.length ? userImages : DEFAULT_USER_IMAGES,
     vendorLoginImage: isSafeUrl(v.vendorLoginImage) ? v.vendorLoginImage : DEFAULT_VENDOR_IMAGE,

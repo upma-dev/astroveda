@@ -1,0 +1,52 @@
+/* The admin panel's own look (all three sections). The class is put on <body>, so dialogs and toasts follow it too. */
+body.admin-panel {
+  --spacing: 0.27rem; /* a little more room around everything (Tailwind's default is 0.25rem) */
+}
+
+/* only the side menu has bigger words; the pages keep their normal size */
+body.admin-panel aside nav a,
+body.admin-panel aside nav button,
+body.admin-panel aside input { font-size: 17px; }
+body.admin-panel aside nav h3,
+body.admin-panel aside nav p { font-size: 13.5px; }
+body.admin-panel aside nav a,
+body.admin-panel aside nav button { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+body.admin-panel aside nav svg { width: 1.3rem; height: 1.3rem; }
+body.admin-panel,
+body.admin-panel *:not(code, pre, code *, pre *) {
+  font-family: 'Inter Variable', system-ui, sans-serif !important;
+}
+
+/* lists: one record on one line; a wide table scrolls sideways instead of wrapping */
+body.admin-panel table th,
+body.admin-panel table td {
+  white-space: nowrap;
+}
+body.admin-panel table th { padding: 1rem 1.5rem; }
+body.admin-panel table td { padding: 1rem 1.5rem; }
+/* small second lines inside a cell (phone under a name, note under an amount) sit beside the first */
+body.admin-panel table td p {
+  display: inline;
+}
+body.admin-panel table td p + p {
+  margin-left: 0.6rem;
+}
+body.admin-panel table td p + p::before {
+  content: '·';
+  margin-right: 0.6rem;
+  color: #cbd5e1;
+}
+/* long text is cut with … rather than pushing the other columns away */
+body.admin-panel table td .line-clamp-2,
+body.admin-panel table td .line-clamp-1 {
+  display: inline-block;
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  -webkit-line-clamp: unset;
+}
+/* a little less side padding so the main columns fit without scrolling */
+@media (max-width: 1600px) {
+  body.admin-panel table th, body.admin-panel table td { padding-left: 0.9rem; padding-right: 0.9rem; }
+}

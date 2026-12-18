@@ -1,7 +1,7 @@
 import { currentLocation } from '@/shared/utils/location'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
-import { Plus, Trash2, User, IndianRupee, CalendarClock, MapPin, FileText, ShieldCheck, RotateCcw, Star, Save, ArrowLeft, MessagesSquare, Radio, Package, ShoppingBag, Wallet, Crown, ChevronRight, LogOut, UserX, Pencil, Camera, Loader2 } from 'lucide-react'
+import { Plus, Trash2, User, IndianRupee, CalendarClock, MapPin, FileText, ShieldCheck, RotateCcw, Star, Save, ArrowLeft, MessagesSquare, Radio, Package, ShoppingBag, Wallet, Crown, ChevronRight, LogOut, UserX, History as HistoryIcon, Pencil, Camera, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import useApi from '@/shared/hooks/useApi'
 import { clearSession } from '@/core/auth/auth.store'
@@ -67,9 +67,9 @@ export default function Profile() {
   const page = (path, label, icon) => ({ to: `${base}/${path}`, label, icon })
   const groups = [
     { title: 'My profile', items: [own('about', 'About me', User), ...(isVendor ? [] : [own('price', 'Price & services', IndianRupee), own('time', 'Timings', CalendarClock)]), own('pickup', 'Pickup location', MapPin)] },
-    { title: 'My work', items: [...(isVendor ? [] : [page('consultations', 'Consultations', MessagesSquare), page('live', 'Go live', Radio)]), page('products', 'My products', Package), page('orders', 'My orders', ShoppingBag)] },
+    { title: 'My work', items: [...(isVendor ? [] : [page('consultations', 'Consultations', MessagesSquare), page('live', 'Go live', Radio)]), page('products', 'My products', Package), page('orders', 'My orders', ShoppingBag), page('history', 'History', HistoryIcon)] },
     { title: 'Money', items: [page('earnings', 'Earnings & wallet', Wallet), ...(isVendor ? [] : [page('subscription', 'Subscription', Crown)])] },
-    { title: 'Help & legal', items: legal.map((l) => ({ to: `/${l.slug}`, label: l.title, icon: LEGAL_ICONS[l.slug] || FileText })) },
+    { title: 'Help & legal', items: legal.map((l) => ({ to: l.to, label: l.title, icon: LEGAL_ICONS[l.slug] || FileText })) },
   ]
   const current = groups[0].items.find((x) => x.key === section)
   // a new photo is saved at once

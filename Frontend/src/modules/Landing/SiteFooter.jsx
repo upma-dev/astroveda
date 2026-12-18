@@ -11,13 +11,16 @@ export default function SiteFooter({ footer = {} }) {
   const legal = useLegalLinks()
   const f = footer
   const { business = {} } = useAppConfig() // Global > Business & logos
-  const details = [business.name, business.address, business.gstin && `GSTIN ${business.gstin}`, business.phone, business.email].filter(Boolean)
+  // contact details come from Business details unless the landing page has its own
+  const phone = f.phone || business.phone
+  const email = f.email || business.email
+  const address = f.address || business.address
   const wa = f.whatsapp ? `https://wa.me/${f.whatsapp.replace(/\D/g, '')}` : ''
   const contact = [
-    f.phone && [Phone, f.phone, `tel:${f.phone.replace(/\s/g, '')}`],
+    phone && [Phone, phone, `tel:${phone.replace(/\s/g, '')}`],
     wa && [MessageCircle, 'WhatsApp us', wa],
-    f.email && [Mail, f.email, `mailto:${f.email}`],
-    f.address && [MapPin, f.address, null],
+    email && [Mail, email, `mailto:${email}`],
+    address && [MapPin, address, null],
   ].filter(Boolean)
   const socials = SOCIAL.filter(([k]) => f[k])
   return (
@@ -44,7 +47,7 @@ export default function SiteFooter({ footer = {} }) {
         <div>
           <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-amber-300">Legal</p>
           <ul className="space-y-2.5 text-sm">
-            {legal.map((l) => <li key={l.slug}><Link to={`/${l.slug}`} className="transition-colors hover:text-amber-300">{l.title}</Link></li>)}
+            {legal.map((l) => <li key={l.slug}><Link to={l.to} className="transition-colors hover:text-amber-300">{l.title}</Link></li>)}
           </ul>
         </div>
         <div>
@@ -58,9 +61,9 @@ export default function SiteFooter({ footer = {} }) {
           )}
         </div>
       </div>
-      {details.length > 1 && (
+      {business.gstin && (
         <div className="border-t border-white/10">
-          <p className="mx-auto max-w-6xl px-5 py-4 text-center text-xs leading-relaxed text-cream/60">{details.join('  ·  ')}</p>
+          <p className="mx-auto max-w-6xl px-5 py-4 text-center text-xs leading-relaxed text-cream/60">{business.name} · GSTIN {business.gstin}</p>
         </div>
       )}
       <div className="border-t border-white/10">

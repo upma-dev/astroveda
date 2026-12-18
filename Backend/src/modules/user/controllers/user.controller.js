@@ -346,16 +346,26 @@ const withReviewed = async (customer, orders) => {
   return orders.map((o) => ({ ...o, reviewed: o.items.map((i) => String(i.product)).filter((id) => done.has(id)) }));
 };
 
+// what the customer may still do with an order (admin: Shop GST & Delivery)
+const orderRights = async () => {
+  const { shop } = await getPricing();
+  const before = shop.cancelUntil === 'placed' ? ['placed'] : ['placed', 'confirmed'];
+  const cancel = [...(shop.cancelBeforeShip ? before : []), ...(shop.cancelShipped ? ['shipped'] : [])];
+  return (o) => Object.assign(o, { canCancel: cancel.includes(o.status), canReturn: shop.returnsEnabled });
+};
+
 export const myOrders = asyncHandler(async (req, res) => {
   const { p, limit, skip } = page(req);
   const q = { customer: req.user.sub };
   const [items, total] = await Promise.all([Order.find(q).select('+deliveryCode').sort({ createdAt: -1 }).skip(skip).limit(limit).lean(), Order.countDocuments(q)]);
+  items.forEach(await orderRights());
   sendResponse(res, 200, 'OK', { items: await withReviewed(req.user.sub, items), total, page: p, pages: Math.max(1, Math.ceil(total / limit)) });
 });
 
 export const myOrder = asyncHandler(async (req, res) => {
   const order = mongoose.isValidObjectId(req.params.id) && (await Order.findOne({ _id: req.params.id, customer: req.user.sub }).lean());
   if (!order) throw new ApiError(404, 'Order not found');
+  (await orderRights())(order);
   sendResponse(res, 200, 'OK', (await withReviewed(req.user.sub, [order]))[0]);
 });
 
@@ -365,8 +375,11 @@ const ownOrder = async (req) => {
   return order;
 };
 
-export const cancelMyOrder = asyncHandler(async (req, res) =>
-  sendResponse(res, 200, 'Order cancelled', await applyOrderStatus(await ownOrder(req), { status: 'cancelled' })));
+export const cancelMyOrder = asyncHandler(async (req, res) => {
+  const order = await ownOrder(req);
+  if (!(await orderRights())({ status: order.status }).canCancel) throw new ApiError(409, 'This order can no longer be cancelled');
+  sendResponse(res, 200, 'Order cancelled', await applyOrderStatus(order, { status: 'cancelled' }, { byCustomer: true }));
+});
 
 export const returnMyOrder = asyncHandler(async (req, res) => {
   const reason = str(req.body?.reason).trim();

@@ -184,12 +184,16 @@ export default function Profile() {
         <LanguageSelect />
       </div>
 
+      <Link to="/user/history" className="mx-4 mb-3 flex items-center justify-between rounded-2xl bg-white px-4 py-3.5 text-sm font-semibold text-slate-800 shadow-sm ring-1 ring-amber-200/70">
+        <span>My history (consultations, AI chats, payments)</span><span className="text-amber-600">›</span>
+      </Link>
+
       {/* shortcuts, help and legal */}
       <div className={cn('divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white', editing && 'opacity-60')}>
         <Row icon={Crown} label="Membership plans" to="/user/plans" />
         <Row icon={Package} label="My orders" to="/user/shop/orders" />
         <Row icon={LifeBuoy} label="Help & support" hint="Questions, complaints and order problems" to="/user/shop/support" />
-        {legal.map((l) => <Row key={l.slug} icon={FileText} label={l.title} to={`/${l.slug}`} />)}
+        {legal.map((l) => <Row key={l.slug} icon={FileText} label={l.title} to={l.to} />)}
       </div>
 
       <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">

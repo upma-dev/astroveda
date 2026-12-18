@@ -20,6 +20,8 @@ export const orderColumns = [
 
 const config = {
   title: 'Orders',
+  itemName: 'order',
+  steps: { key: 'status', list: ['placed', 'confirmed', 'shipped', 'delivered'] },
   endpoint: `${BASE}/orders`,
   searchPlaceholder: 'Search by order ID, customer, phone or AWB',
   filters: [
@@ -28,6 +30,10 @@ const config = {
   ],
   columns: orderColumns,
   actions: [
+    { label: 'Confirm', tone: 'success', when: (r) => r.status === 'placed', request: { url: statusUrl, body: { status: 'confirmed' } }, success: 'Order confirmed' },
+    { label: 'Picked up', tone: 'primary', when: (r) => r.status === 'confirmed' && Boolean(r.courier), confirm: 'Has the courier picked up this order?', request: { url: statusUrl, body: { status: 'shipped' } }, success: 'Order marked shipped' },
+    { label: 'Out for delivery', tone: 'primary', when: (r) => r.status === 'shipped' && !r.outForDeliveryAt, confirm: 'Tell the customer the order is out for delivery?', request: { url: (r) => `${BASE}/orders/${r._id}/tracking`, body: { outForDelivery: true } }, success: 'Customer updated' },
+    { label: 'Delivered', tone: 'success', when: (r) => r.status === 'shipped', request: { url: statusUrl, body: { status: 'delivered' } }, success: 'Order delivered' },
     {
       label: 'Assign courier',
       when: (r) => ['placed', 'confirmed', 'shipped'].includes(r.status),
@@ -38,8 +44,6 @@ const config = {
       request: { url: (r) => `${BASE}/orders/${r._id}/courier` },
       success: 'Courier assigned',
     },
-    { label: 'Confirm', tone: 'success', when: (r) => r.status === 'placed', request: { url: statusUrl, body: { status: 'confirmed' } }, success: 'Order confirmed' },
-    { label: 'Picked up', tone: 'primary', when: (r) => r.status === 'confirmed' && Boolean(r.courier), confirm: 'Has the courier picked up this order?', request: { url: statusUrl, body: { status: 'shipped' } }, success: 'Order marked shipped' },
     {
       label: 'Delivery date',
       when: (r) => ['placed', 'confirmed', 'shipped'].includes(r.status),
@@ -50,8 +54,6 @@ const config = {
       request: { url: (r) => `${BASE}/orders/${r._id}/tracking` },
       success: 'Customer updated',
     },
-    { label: 'Out for delivery', tone: 'primary', when: (r) => r.status === 'shipped' && !r.outForDeliveryAt, confirm: 'Tell the customer the order is out for delivery?', request: { url: (r) => `${BASE}/orders/${r._id}/tracking`, body: { outForDelivery: true } }, success: 'Customer updated' },
-    { label: 'Delivered', tone: 'success', when: (r) => r.status === 'shipped', request: { url: statusUrl, body: { status: 'delivered' } }, success: 'Order delivered' },
     {
       label: 'Cancel',
       tone: 'danger',

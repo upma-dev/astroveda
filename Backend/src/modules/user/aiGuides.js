@@ -10,6 +10,7 @@ const schema = new mongoose.Schema({
   topic: { type: String, default: '', maxlength: 60 },
   style: { type: String, default: '', maxlength: 600 },
   imageUrl: { type: String, default: '' },
+  categories: { type: String, default: '' }, // comma separated: Love, Career ... used by the user's filter
   sortOrder: { type: Number, default: 0 },
   active: { type: Boolean, default: true },
 }, { timestamps: true });
@@ -21,6 +22,10 @@ const DEFAULTS = [
   { key: 'meera', imageUrl: '/ai/meera.svg', name: 'Meera AI', topic: 'Love & marriage', style: 'You focus on love, marriage and family; be gentle and understanding.' },
   { key: 'somesh', imageUrl: '/ai/somesh.svg', name: 'Somesh AI', topic: 'Remedies', style: 'You focus on the dasha and simple, free or inexpensive remedies (mantra, daan, good habits).' },
 ];
+
+// what the ready-made ones help with, when the admin has not written it
+const CATEGORIES = { samadhan: 'Love, Relationship, Health, Career, Money, Remedies', arya: 'Career, Money', meera: 'Love, Relationship', somesh: 'Remedies, Health' };
+export const categoriesOf = (g) => String(g.categories || CATEGORIES[g.key] || '').split(',').map((c) => c.trim()).filter(Boolean);
 
 export const seedGuides = async () => {
   if (await AiGuide.exists({})) return;

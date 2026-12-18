@@ -38,8 +38,8 @@ export const publicAPI = {
   signupConfig: () => api.get('/public/signup-config').then(unwrap),
   partnerSignup: () => api.get('/public/partner-signup').then(unwrap),
   partnerOptions: () => api.get('/public/partner-options').then(unwrap),
-  legalList: () => api.get('/public/legal').then(unwrap),
-  legalPage: (slug) => api.get(`/public/legal/${slug}`).then(unwrap),
+  legalList: (audience) => api.get('/public/legal', { params: { for: audience } }).then(unwrap),
+  legalPage: (slug, audience) => api.get(`/public/legal/${slug}`, { params: { for: audience } }).then(unwrap),
   landing: () => api.get('/public/landing').then(unwrap),
 }
 

@@ -53,7 +53,7 @@ export default function Orders() {
               <span>Track order{o.expectedDate && ['placed', 'confirmed', 'shipped'].includes(o.status) ? ` · by ${formatDate(o.expectedDate)}` : ''}</span><ChevronRight className="h-4 w-4" />
             </Link>
             <div className="mt-3 flex gap-2">
-              {['placed', 'confirmed'].includes(o.status) && <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => appAPI.post(`/user/orders/${o._id}/cancel`), 'Order cancelled')}>Cancel order</Button>}
+              {o.canCancel && <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => appAPI.post(`/user/orders/${o._id}/cancel`), 'Order cancelled')}>Cancel order</Button>}
             </div>
             {o.status === 'delivered' && <DeliveredActions order={o} onDone={reload} />}
           </div>
