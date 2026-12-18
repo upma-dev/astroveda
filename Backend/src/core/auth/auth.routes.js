@@ -1,3 +1,4 @@
+import { shared } from '../sharedLimits.js';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import { login, me } from './auth.controller.js';
@@ -8,7 +9,8 @@ import { uploadImage } from '../../modules/uploads/upload.controller.js';
 import { uploadPrivate, viewPrivate } from '../secure/privateFiles.js';
 
 const router = express.Router();
-const limiter = (max) => rateLimit({ windowMs: 15 * 60 * 1000, max, standardHeaders: true, legacyHeaders: false });
+let limiters = 0;
+const limiter = (max) => rateLimit({ windowMs: 15 * 60 * 1000, max, standardHeaders: true, legacyHeaders: false, ...shared(`auth${limiters += 1}`) });
 
 router.post('/admin/login', limiter(20), login);
 router.get('/admin/me', authMiddleware, me);

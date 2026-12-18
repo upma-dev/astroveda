@@ -19,12 +19,22 @@ export const emitTo = (role, id, event, payload) => {
 /** Tells every user app that an astrologer went online / offline, so lists update without polling. */
 export const broadcastPresence = (id, isOnline) => { if (io) io.to('role:USER').emit('astrologer:presence', { id: String(id), isOnline }); };
 
-export const initSocket = (httpServer) => {
+export const initSocket = async (httpServer) => {
   io = new Server(httpServer, {
     cors: { origin: config.frontendUrl.split(',').map((s) => s.trim()), credentials: true },
     pingInterval: 20000,
     pingTimeout: 20000,
   });
+
+  // with several processes, Redis carries a message to whichever one the person is connected to
+  if (process.env.REDIS_URL) {
+    const [{ createClient }, { createAdapter }] = await Promise.all([import('redis'), import('@socket.io/redis-adapter')]);
+    const pub = createClient({ url: process.env.REDIS_URL });
+    const sub = pub.duplicate();
+    for (const c of [pub, sub]) c.on('error', (e) => console.error('redis:', e.message));
+    await Promise.all([pub.connect(), sub.connect()]);
+    io.adapter(createAdapter(pub, sub));
+  }
 
   // The same JWT the REST API uses authenticates the socket.
   io.use((socket, next) => {

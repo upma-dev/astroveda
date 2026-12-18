@@ -8,9 +8,10 @@ import { ApiError } from '../../utils/ApiError.js';
 import { sendResponse } from '../../utils/response.js';
 import { Admin } from '../admin/admin.model.js';
 import { listEnv, saveEnv } from './envSettings.js';
+import { shared } from '../sharedLimits.js';
 
 const router = express.Router();
-const careful = rateLimit({ windowMs: 10 * 60_000, max: 20, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Too many tries. Please wait a few minutes.' } });
+const careful = rateLimit({ ...shared('system'), windowMs: 10 * 60_000, max: 20, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Too many tries. Please wait a few minutes.' } });
 
 // 403, not 401: a wrong password here must not sign the admin out
 const checkPassword = async (req) => {

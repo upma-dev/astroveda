@@ -34,12 +34,15 @@ const startServer = async () => {
   await startEnvSettings(); // keys saved in the admin panel win over .env
   await prepareSubscriptions();
   server = http.createServer(app);
-  initSocket(server);
+  await initSocket(server);
   server.listen(config.port, () => {
-    startSessionSweeper();
-    startDailyMessages();
-    startHoroscopes();
-    startAiTimeUp();
+    // timers (session end, daily messages, horoscope) run in one process only; PM2 numbers them from 0
+    if ((process.env.NODE_APP_INSTANCE || '0') === '0') {
+      startSessionSweeper();
+      startDailyMessages();
+      startHoroscopes();
+      startAiTimeUp();
+    }
     console.log(`Astro Samadhan API running on port ${config.port} (${config.nodeEnv})`);
   });
 };

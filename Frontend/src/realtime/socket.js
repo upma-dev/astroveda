@@ -8,7 +8,7 @@ export const getSocket = (role) => {
   if (!sockets[role]) {
     sockets[role] = io(import.meta.env.VITE_API_URL || window.location.origin, {
       auth: (cb) => cb({ token: getToken(role) }),
-      transports: ['websocket', 'polling'],
+      transports: ['websocket'],
       reconnectionDelayMax: 8000,
     })
   }
