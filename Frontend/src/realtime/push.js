@@ -6,7 +6,11 @@ import { partnerBase } from '@/shared/utils/partnerBase'
 const KEY = 'as_push_token'
 const API = `${import.meta.env.VITE_API_URL || ''}/api/v1`
 
-export const pushSupported = () => typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window && window.isSecureContext
+// a web push public key is 65 bytes (87 letters, starting with B); a wrong copy would only give the person a browser error
+const keyLooksRight = /^B[A-Za-z0-9_-]{86}$/.test(vapidKey)
+if (!keyLooksRight) console.warn('Notifications are off: the Web Push key in config/firebase.js is incomplete.')
+
+export const pushSupported = () => keyLooksRight && typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window && window.isSecureContext
 
 /** Saves this device for the signed-in person. Permission must already be granted. */
 export const registerPush = async (role) => {
@@ -22,7 +26,12 @@ export const registerPush = async (role) => {
 /** Asks for permission (call from a button tap) and registers. */
 export const enablePush = async (role) => {
   if ((await Notification.requestPermission()) !== 'granted') throw new Error('Notifications are blocked. Allow them in your browser settings.')
-  await registerPush(role)
+  try {
+    await registerPush(role)
+  } catch (e) {
+    console.warn('push:', e) // the technical reason is for us, not for the person
+    throw new Error('Notifications could not be turned on right now. Please try again later.')
+  }
 }
 
 // logging out stops this device getting that person's notifications

@@ -20,7 +20,7 @@ const readRequest = (body = {}) => {
 
 // TODO: replace with the SMS provider (SOW 4: OTP Integration). Until then only test mode works.
 const ensureOtpAvailable = () => {
-  if (!config.useDefaultOtp) throw new ApiError(501, 'SMS OTP provider is not configured yet');
+  if (!config.useDefaultOtp || !config.defaultOtp) throw new ApiError(501, 'SMS OTP provider is not configured yet');
 };
 
 /**
@@ -42,7 +42,8 @@ export const sendOtp = asyncHandler(async (req, res) => {
   const r = readRequest(req.body);
   ensureOtpAvailable();
   await checkIntent(r); // fail before sending an OTP the person cannot use
-  sendResponse(res, 200, 'OTP sent', { testMode: true, hint: `Test mode: use OTP ${config.defaultOtp}` });
+  // on a public server the code is never told to the visitor: only whoever set it knows it
+  sendResponse(res, 200, 'OTP sent', { testMode: true, hint: config.nodeEnv === 'production' ? '' : `Test mode: use OTP ${config.defaultOtp}` });
 });
 
 export const verifyOtp = asyncHandler(async (req, res) => {

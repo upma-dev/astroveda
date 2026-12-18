@@ -178,23 +178,29 @@ function Shell() {
                   <span className="block text-amber-600 dark:text-gold">Samadhan</span>
                 </span>
               </span>
-              <span className="mt-2 text-[8px] font-medium tracking-wider text-slate-500 dark:text-white/55">Consult • Explore • Find Your Solution</span>
+              <span className="mt-2 text-[8px] font-medium tracking-wider max-[419px]:hidden text-slate-500 dark:text-white/55">Consult • Explore • Find Your Solution</span>
             </Link>
 
-            <div className={cn('flex items-center', key === 'shop' ? 'gap-1' : 'gap-3.5')}>
+            <div className="flex items-center gap-1">
               {key === 'shop' && (
                 <button onClick={() => navigate('/user/shop/cart')} className={iconBtn} aria-label="Cart">
                   <ShoppingCart className="h-5 w-5" />
                   <AnimatePresence>{count > 0 && <motion.span key={count} initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-indigo-950">{count}</motion.span>}</AnimatePresence>
                 </button>
               )}
-              <button onClick={() => navigate('/user/plans')} className={cn(iconBtn, 'h-11 flex-col gap-0.5 rounded-xl')} aria-label="Membership plans">
-                <Crown className="h-5 w-5" />
-                <span className="text-[9px] font-semibold leading-none">Plans</span>
-              </button>
+              {key !== 'shop' && (
+                <button onClick={() => navigate('/user/plans')} className={cn(iconBtn, 'h-11 flex-col gap-0.5 rounded-xl')} aria-label="Membership plans">
+                  <Crown className="h-5 w-5" />
+                  <span className="text-[9px] font-semibold leading-none">Plans</span>
+                </button>
+              )}
               <button onClick={() => navigate('/user/wallet')} className={cn(iconBtn, 'h-11 flex-col gap-0.5 rounded-xl')} aria-label="Wallet">
                 <Wallet className="h-5 w-5" />
                 <span className="text-[9px] font-semibold leading-none">Wallet</span>
+              </button>
+              <button onClick={theme.toggle} className={cn(iconBtn, 'h-11 flex-col gap-0.5 rounded-xl')} aria-label={theme.dark ? 'Switch to light theme' : 'Switch to dark theme'}>
+                {theme.dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+                <span className="text-[9px] font-semibold leading-none">{theme.dark ? 'Light' : 'Dark'}</span>
               </button>
               <NotificationBell buttonClass={iconBtn} />
             </div>

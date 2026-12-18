@@ -15,7 +15,7 @@ export const config = {
   bcryptSaltRounds: Number(process.env.BCRYPT_SALT_ROUNDS) || 10,
   // Test-mode switches: real SMS OTP and Razorpay are not integrated yet. Default ON outside production only.
   useDefaultOtp: process.env.USE_DEFAULT_OTP ? process.env.USE_DEFAULT_OTP === 'true' : (process.env.NODE_ENV || 'development') !== 'production',
-  defaultOtp: process.env.DEFAULT_OTP || '1234',
+  defaultOtp: process.env.DEFAULT_OTP || '', // no built-in code: without DEFAULT_OTP in .env, test login is off
   // Calls: Agora is primary; WebRTC (peer-to-peer over Socket.IO signalling) is the fallback.
   agoraAppId: process.env.AGORA_APP_ID || '',
   agoraAppCertificate: process.env.AGORA_APP_CERTIFICATE || '',
