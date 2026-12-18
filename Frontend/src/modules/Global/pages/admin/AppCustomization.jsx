@@ -230,7 +230,7 @@ export default function AppCustomization({ page }) {
                 {form(TILE_FIELDS, 'home')}{SaveBar}
               </Card>
               <Card title="Home sections (on / off and headings)">
-                <p className="mb-4 text-sm text-slate-500">Add, edit or switch off single services in Astrology > Services. The expert list comes from Astrologers.</p>
+                <p className="mb-4 text-sm text-slate-500">Add, edit or switch off single services in Astrology → Services. The expert list comes from Astrologers.</p>
                 {form(SECTION_FIELDS, 'home')}{SaveBar}
               </Card>
             </>

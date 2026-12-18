@@ -28,6 +28,7 @@ main() {
 
   PORT=$(grep -E '^PORT=' Backend/.env | tail -1 | cut -d= -f2 | tr -d '\r')
   sleep 8
+  for i in 1 2 3 4 5 6; do curl -fs "http://127.0.0.1:${PORT:-5000}/api/v1/health" >/dev/null && break; sleep 5; done
   curl -fsS "http://127.0.0.1:${PORT:-5000}/api/v1/health" && echo && echo "DEPLOY OK ($WANT process)"
 }
 main "$@"  # the whole script is read before it runs, so git pull may safely change this file
