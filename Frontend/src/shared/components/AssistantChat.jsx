@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Send, X, MoonStar, RotateCcw } from 'lucide-react'
 import { cn } from '@/shared/utils/cn'
+import { isTouch } from '@/shared/utils/touch'
 
 const NAME = 'Samadhan AI'
 const API = `${import.meta.env.VITE_API_URL || ''}/api/v1/public/assistant`
@@ -84,7 +85,7 @@ export default function AssistantChat({ section = 'landing', contained = false, 
       <AnimatePresence>
         {!open && (
           <motion.button key="fab" aria-label={`Chat with ${NAME}`} onClick={() => setOpen(true)} initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0, opacity: 0 }} whileTap={{ scale: 0.9 }} className={cn(pos, 'z-30 flex items-center gap-2')}>
-            <motion.span animate={{ y: [0, -5, 0] }} transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }} className="flex items-center gap-2">
+            <motion.span animate={isTouch ? undefined : { y: [0, -5, 0] }} transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }} className="flex items-center gap-2">
               <span className="hidden rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-indigo-950 shadow-lg ring-1 ring-amber-300/70 min-[380px]:block">Ask {NAME}</span>
               <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-indigo-950 via-indigo-800 to-indigo-700 text-amber-300 shadow-[0_10px_28px_-6px_rgba(30,27,75,.8)] ring-2 ring-amber-300">
                 <span className="absolute inset-0 animate-ping rounded-full bg-amber-300/30" />

@@ -151,3 +151,11 @@ body { margin: 0; }
 .light-sweep { animation: sweep 5.5s ease-in-out infinite; }
 @keyframes sweep { 0% { transform: translateX(-130%) skewX(-18deg); } 55%, 100% { transform: translateX(380%) skewX(-18deg); } }
 @media (prefers-reduced-motion: reduce) { .shine-text, .light-sweep { animation: none; } }
+
+/* phones: blur behind bars is redrawn on every scroll frame and makes scrolling stutter */
+@media (pointer: coarse) {
+  [class*='backdrop-blur'] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  main { overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+  /* wide soft shadows are costly to repaint while scrolling: a thin one looks nearly the same */
+  main [class*='shadow-['], main .shadow-md, main .shadow-lg { box-shadow: 0 1px 3px rgba(30, 27, 75, .12) !important; }
+}

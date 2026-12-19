@@ -1,6 +1,6 @@
 import { makeCrud } from '../../../../utils/crud.js';
 import { YearlyRashifal, MuhuratDate } from '../models/astroContent.model.js';
-import { recordList, recordOne, recordDelete, recordRestore, recordPdf } from '../../../user/controllers/kundliRecord.controller.js';
+import { recordList, recordOne, recordDelete, recordRestore, recordPurge, recordPdf } from '../../../user/controllers/kundliRecord.controller.js';
 import express from 'express';
 import { mountCrud } from '../../../../utils/crud.js';
 import * as c from '../controllers/astrology.controller.js';
@@ -27,6 +27,7 @@ router.get('/kundli-records', recordList);
 router.get('/kundli-records/:id', recordOne);
 router.delete('/kundli-records/:id', recordDelete);
 router.post('/kundli-records/:id/restore', recordRestore);
+router.delete('/kundli-records/:id/permanent', recordPurge);
 router.post('/kundli-records/:id/pdf', recordPdf);
 mountCrud(router, '/reports', c.reports);
 mountCrud(router, '/transactions', c.transactions, { create: false, update: false, remove: false });

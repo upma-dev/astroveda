@@ -9,6 +9,7 @@ import {
 import { PageLoader } from '@/shared/components/Loader'
 import { formatINR } from '@/shared/utils/format'
 import { cn } from '@/shared/utils/cn'
+import { isTouch } from '@/shared/utils/touch'
 
 export const ZODIAC = {
   Aries: GiAries, Taurus: GiTaurus, Gemini: GiGemini, Cancer: GiCancer, Leo: GiLeo, Virgo: GiVirgo,
@@ -31,17 +32,17 @@ export const initials = (s) => String(s || '?').split(' ').filter(Boolean).slice
 export const fadeUp = { hidden: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'easeOut' } } }
 export const stagger = { hidden: {}, show: { transition: { staggerChildren: 0.07 } } }
 
-/** Fades and lifts its children in when scrolled into view. */
-export const Reveal = ({ children, className, delay = 0 }) => (
+/** Fades and lifts its children in when scrolled into view. On a phone they are simply there: that effect made scrolling feel heavy. */
+export const Reveal = ({ children, className, delay = 0 }) => (isTouch ? <div className={className}>{children}</div> : (
   <motion.div className={className} initial={{ opacity: 0, y: 22 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }} transition={{ duration: 0.45, delay, ease: 'easeOut' }}>
     {children}
   </motion.div>
-)
+))
 
-export const StaggerList = ({ children, className }) => (
+export const StaggerList = ({ children, className }) => (isTouch ? <div className={className}>{children}</div> : (
   <motion.div className={className} variants={stagger} initial="hidden" animate="show">{children}</motion.div>
-)
-export const Item = ({ children, className }) => <motion.div variants={fadeUp} className={className}>{children}</motion.div>
+))
+export const Item = ({ children, className }) => (isTouch ? <div className={className}>{children}</div> : <motion.div variants={fadeUp} className={className}>{children}</motion.div>)
 
 // ---------- small pieces ----------
 export const Stars = ({ value = 0, className }) => (

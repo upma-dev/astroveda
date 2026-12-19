@@ -19,7 +19,9 @@ import useLegalLinks from '@/shared/hooks/useLegalLinks'
 import AssistantChat from '@/shared/components/AssistantChat'
 import AppClosed from '@/shared/components/AppClosed'
 import LanguagePicker from '@user/components/LanguagePicker'
-import { startTranslating } from '@/i18n/translate'
+import { startTranslating, hasChosenLanguage } from '@/i18n/translate'
+import { appAPI } from '@/services/api'
+import { isTouch } from '@/shared/utils/touch'
 
 // The user app has two sides, like Eqosy's Food / Taxi switch: Astrology consultations and the E-commerce store.
 const SECTIONS = {
@@ -192,7 +194,12 @@ function Shell() {
   const outlet = useOutlet()
   const { pathname } = useLocation()
   const [menu, setMenu] = useState(false)
-  const [askLanguage, setAskLanguage] = useState(() => !localStorage.getItem('as_lang_asked')) // once after signing in
+  // asked only if it was never chosen: not on this device (the login screen asks too) and not in the account
+  const [askLanguage, setAskLanguage] = useState(false)
+  useEffect(() => {
+    if (localStorage.getItem('as_lang_asked') || hasChosenLanguage()) return
+    appAPI.get('/user/language').then((r) => (r?.lang ? localStorage.setItem('as_lang_asked', '1') : setAskLanguage(true))).catch(() => {})
+  }, [])
   // the user's language, applied to the fixed text of every screen
   useEffect(() => {
     let stop = null
@@ -266,13 +273,13 @@ function Shell() {
                 <motion.button key={k} role="tab" aria-selected={on} whileTap={{ scale: 0.93 }} transition={{ type: 'spring', stiffness: 500, damping: 22 }} onClick={() => !on && navigate(SECTIONS[k].home)} className="relative flex items-center justify-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-3 text-left">
                   {on && (
                     <motion.span layoutId="sectionPill" transition={{ type: 'spring', stiffness: 340, damping: 28 }} className="absolute inset-0 overflow-hidden rounded-full bg-gradient-to-r from-indigo-950 via-indigo-900 to-indigo-800 ring-1 ring-amber-300/70">
-                      <motion.span aria-hidden animate={{ boxShadow: ['0 0 0 0 rgba(251,191,36,0)', '0 0 16px 2px rgba(251,191,36,.45)', '0 0 0 0 rgba(251,191,36,0)'] }} transition={{ duration: 2.6, repeat: Infinity }} className="absolute inset-0 rounded-full" />
-                      <motion.span aria-hidden initial={{ x: '-100%' }} animate={{ x: '300%' }} transition={{ duration: 1.8, repeat: Infinity, repeatDelay: 2.5, ease: 'easeInOut' }} className="absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+                      {!isTouch && <motion.span aria-hidden animate={{ boxShadow: ['0 0 0 0 rgba(251,191,36,0)', '0 0 16px 2px rgba(251,191,36,.45)', '0 0 0 0 rgba(251,191,36,0)'] }} transition={{ duration: 2.6, repeat: Infinity }} className="absolute inset-0 rounded-full" />}
+                      {!isTouch && <motion.span aria-hidden initial={{ x: '-100%' }} animate={{ x: '300%' }} transition={{ duration: 1.8, repeat: Infinity, repeatDelay: 2.5, ease: 'easeInOut' }} className="absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-white/20 to-transparent" />}
                     </motion.span>
                   )}
                   <span className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center">
                     <motion.span key={on ? 'on' : 'off'} initial={on ? { scale: 0.3, rotate: -120, opacity: 0 } : false} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 240, damping: 13 }} className={cn('flex h-9 w-9 items-center justify-center rounded-full', on ? 'bg-gradient-to-br from-amber-300 to-amber-500 text-indigo-950 shadow-md' : 'bg-amber-100 text-amber-700 dark:bg-white/10 dark:text-gold')}>
-                      <Icon live={on} className="h-5 w-5" />
+                      <Icon live={on && !isTouch} className="h-5 w-5" />
                     </motion.span>
                     {on && [0, 1, 2].map((i) => (
                       <motion.span key={i} aria-hidden initial={{ opacity: 1, scale: 0.4, x: 0, y: 0 }} animate={{ opacity: 0, scale: 1, x: [14, -14, 4][i], y: [-14, -10, 16][i] }} transition={{ duration: 0.7, ease: 'easeOut' }} className="absolute h-1.5 w-1.5 rounded-full bg-amber-300" />

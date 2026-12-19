@@ -104,6 +104,13 @@ const mark = (deleted) => asyncHandler(async (req, res) => {
 export const recordDelete = mark(true);
 export const recordRestore = mark(false);
 
+/** Removes it from the database now. Only for one already deleted, so a single tap can never lose a live record. */
+export const recordPurge = asyncHandler(async (req, res) => {
+  const r = /^[a-f\d]{24}$/i.test(req.params.id) && (await KundliRecord.findOneAndDelete({ _id: req.params.id, deletedAt: { $ne: null } }));
+  if (!r) throw new ApiError(404, 'Record not found in the deleted list');
+  sendResponse(res, 200, 'Deleted for good', { id: req.params.id });
+});
+
 /** The same PDF the person got, in the language they took it in. */
 export const recordPdf = asyncHandler(async (req, res) => {
   const r = /^[a-f\d]{24}$/i.test(req.params.id) && (await KundliRecord.findById(req.params.id).lean());

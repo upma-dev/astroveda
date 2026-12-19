@@ -99,7 +99,7 @@ function PdfButtons({ row, withView }) {
   )
 }
 
-function Record({ r, onDelete, onRestore, onView }) {
+function Record({ r, onDelete, onRestore, onView, onPurge }) {
   return (
     <tr className="hover:bg-slate-50">
       <td className="px-4 py-3">
@@ -122,7 +122,8 @@ function Record({ r, onDelete, onRestore, onView }) {
           <Button size="sm" variant="outline" className="px-2 py-1 text-indigo-700" onClick={() => onView(r._id)} aria-label="View history" title="View history"><Eye className="h-3.5 w-3.5" /></Button>
           <PdfButtons row={r} />
           {r.deletedAt
-            ? <Button size="sm" variant="outline" className="px-2 py-1" onClick={() => onRestore(r)} aria-label="Restore" title="Restore"><RotateCcw className="h-3.5 w-3.5" /></Button>
+            ? <><Button size="sm" variant="outline" className="px-2 py-1" onClick={() => onRestore(r)} aria-label="Restore" title="Restore"><RotateCcw className="h-3.5 w-3.5" /></Button>
+              <Button size="sm" variant="outline" className="px-2 py-1 text-rose-600" onClick={() => onPurge(r)} aria-label="Delete permanently" title="Delete permanently"><Trash2 className="h-3.5 w-3.5" /></Button></>
             : <Button size="sm" variant="outline" className="px-2 py-1 text-rose-600" onClick={() => onDelete(r)} aria-label="Delete" title="Delete"><Trash2 className="h-3.5 w-3.5" /></Button>}
         </div>
       </td>
@@ -138,6 +139,7 @@ export default function KundliRecords() {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [removing, setRemoving] = useState(null)
+  const [purging, setPurging] = useState(null)
   const [viewing, setViewing] = useState('')
 
   const load = useCallback(async () => {
@@ -150,6 +152,17 @@ export default function KundliRecords() {
   }, [kind, deleted, search, page])
 
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t) }, [load])
+
+  const purge = async () => {
+    try {
+      await adminAPI.request('DELETE', `${PATH}/${purging._id}/permanent`)
+      toast.success('Deleted permanently')
+      setPurging(null)
+      load()
+    } catch (e) {
+      toast.error(apiError(e))
+    }
+  }
 
   const restore = async (r) => {
     try {
@@ -205,7 +218,7 @@ export default function KundliRecords() {
             <thead className="border-b border-slate-200 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-700">
               <tr>{['User', 'Type', 'Birth details', 'PDF', 'Made on'].map((h) => <th key={h} className="whitespace-nowrap px-4 py-3.5 font-bold">{h}</th>)}<th className="px-4 py-3.5 text-right font-bold">Actions</th></tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">{data.items.map((r) => <Record key={r._id} r={r} onDelete={setRemoving} onRestore={restore} onView={setViewing} />)}</tbody>
+            <tbody className="divide-y divide-slate-100">{data.items.map((r) => <Record key={r._id} r={r} onDelete={setRemoving} onRestore={restore} onView={setViewing} onPurge={setPurging} />)}</tbody>
           </table>
         </div>
       )}
@@ -221,6 +234,12 @@ export default function KundliRecords() {
       )}
 
       {viewing && <History id={viewing} onClose={() => setViewing('')} />}
+
+      {purging && (
+        <Modal title="Delete permanently?" onClose={() => setPurging(null)} footer={<><Button variant="outline" onClick={() => setPurging(null)}>Cancel</Button><Button variant="danger" onClick={purge}>Delete permanently</Button></>}>
+          <p className="text-sm text-slate-700">“{purging.title}” will be removed from the database now. This cannot be undone.</p>
+        </Modal>
+      )}
 
       {removing && (
         <Modal title="Please confirm" onClose={() => setRemoving(null)} footer={<><Button variant="outline" onClick={() => setRemoving(null)}>Cancel</Button><Button variant="danger" onClick={remove}>Delete</Button></>}>

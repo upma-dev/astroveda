@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { cn } from '@/shared/utils/cn'
+import { isTouch } from '@/shared/utils/touch'
 
 /**
  * Horizontal row that drifts sideways on its own and loops forever. It pauses while the person touches, drags or hovers it
@@ -9,7 +10,8 @@ import { cn } from '@/shared/utils/cn'
 export default function AutoScrollRow({ items, render, speed = 0.5, minItems = 4, className }) {
   const ref = useRef(null)
   const paused = useRef(false)
-  const loop = items.length > minItems
+  // on a phone the row only moves with the finger: drifting by itself fights the swipe and keeps the screen busy
+  const loop = !isTouch && items.length > minItems
   useEffect(() => {
     const el = ref.current
     if (!el || !loop) return undefined
