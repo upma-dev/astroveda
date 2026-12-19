@@ -150,6 +150,7 @@ function ToolPrices({ cfg, set }) {
             <div className="mt-3 grid grid-cols-2 gap-3">
               <L label="Price per use (₹)"><Num value={cfg.tools[k].price} min="0" onChange={(v) => set((c) => ({ ...c, tools: { ...c.tools, [k]: { ...c.tools[k], price: v } } }))} /></L>
               <L label="Free until (date)"><input type="date" className={inputClass} value={cfg.tools[k].freeUntil || ''} onChange={(e) => set((c) => ({ ...c, tools: { ...c.tools, [k]: { ...c.tools[k], freeUntil: e.target.value } } }))} /></L>
+              {k === 'kundliPdf' && <L label="Free downloads for each user" hint="0 = none. After these, the price applies"><Num value={cfg.tools[k].freeDownloads ?? 0} min="0" onChange={(v) => set((c) => ({ ...c, tools: { ...c.tools, [k]: { ...c.tools[k], freeDownloads: v } } }))} /></L>}
             </div>
           </div>
         ))}

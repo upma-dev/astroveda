@@ -50,6 +50,7 @@ const TILE_FIELDS = [
   ['kundli', 'Kundli AI'], ['milan', 'Kundli Milan'], ['rashifal', 'Rashifal'], ['predictions', 'Predictions'], ['ai', 'AI Astrologer card'],
 ].map(([k, label]) => ({ name: `tile_${k}`, label: `${label} picture`, type: 'image' }))
 const SECTION_FIELDS = [
+  { name: 'showYearly', label: 'Yearly section', type: 'checkbox', checkboxLabel: 'Show yearly rashifal, gochar, muhurat, grahan and more', defaultValue: true },
   { name: 'showTools', label: 'Shortcuts', type: 'checkbox', checkboxLabel: 'Show Kundli AI, Kundli Milan, Rashifal and Predictions', defaultValue: true },
   { name: 'showAi', label: 'AI Astrologer', type: 'checkbox', checkboxLabel: 'Show the AI search bar and AI astrologers', defaultValue: true },
   { name: 'aiQuestions', label: 'Search bar questions (one per line)', type: 'textarea', placeholder: 'When will I get married?', full: true },

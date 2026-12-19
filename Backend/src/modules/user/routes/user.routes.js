@@ -5,6 +5,8 @@ import express from 'express';
 import { Customer } from '../../astrology/admin/models/customer.model.js';
 import * as c from '../controllers/user.controller.js';
 import * as kd from '../controllers/kundli.controller.js';
+import * as kr from '../controllers/kundliRecord.controller.js';
+import { yearly } from '../controllers/yearly.controller.js';
 import * as ai from '../controllers/aiConsult.controller.js';
 import { searchPlaces } from '../places.js';
 
@@ -29,10 +31,18 @@ const kundliLimit = rateLimit({ windowMs: 10 * 60_000, max: 20, keyGenerator: (r
 router.get('/kundli/cities', kd.cities);
 router.get('/places', rateLimit({ windowMs: 60_000, max: 40, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Please type a little slower.' } }), searchPlaces);
 router.get('/tools', kd.tools);
+router.get('/kundli/saved', kr.saved);
+router.get('/kundli/saved/:id', kr.savedOne);
+router.delete('/kundli/saved/:id', kr.forget);
+const previewLimit = rateLimit({ windowMs: 10 * 60_000, max: 40, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Too many requests. Please try again in a few minutes.' } });
+router.post('/kundli/preview', previewLimit, kd.kundliPreview);
+router.post('/kundli/match/preview', previewLimit, kd.milanPreview);
 router.post('/kundli', kundliLimit, kd.kundli);
 router.post('/kundli/pdf', kundliLimit, kd.kundliDownload);
 router.post('/kundli/match', kundliLimit, kd.milan);
+router.post('/kundli/match/pdf', kundliLimit, kd.milanDownload);
 router.get('/rashifal/:sign', kd.rashifal);
+router.post('/yearly/:topic', rateLimit({ windowMs: 60_000, max: 40, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Please go a little slower.' } }), yearly);
 
 // AI consultation: free up to the admin's daily limit (Price Management), answered from the person's birth chart
 router.get('/ai-consult/status', ai.aiStatus);

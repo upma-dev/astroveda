@@ -59,5 +59,9 @@ export const searchPlaces = asyncHandler(async (req, res) => {
 /** The position of a place text: from our city list, or one found by the search earlier. Null when unknown. */
 export const resolvePlace = async (text) => {
   if (!String(text || '').trim()) return null;
-  return findCity(text) || (await Place.findOne({ key: keyOf(text) }).select('name state lat lng -_id').lean());
+  const city = findCity(text);
+  if (city) return city;
+  // searched places are stored with `lng`; the charts read `lon`, as in our own city list
+  const p = await Place.findOne({ key: keyOf(text) }).select('name state lat lng -_id').lean();
+  return p && { name: p.name, state: p.state, lat: p.lat, lon: p.lng };
 };

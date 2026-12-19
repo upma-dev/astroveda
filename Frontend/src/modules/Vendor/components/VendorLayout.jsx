@@ -79,7 +79,7 @@ export default function VendorLayout() {
   if (me && control[isVendor ? 'vendorApp' : 'astrologerApp'] === false) return <AppClosed message={control.message} />
 
   return (
-    <div style={themeVars(app.theme?.light?.partner)} className="flex h-screen overflow-hidden bg-neutral-200">
+    <div style={themeVars(app.theme?.light?.partner)} className="flex h-screen overflow-hidden bg-neutral-200 supports-[height:100dvh]:h-[100dvh]">
       <aside className="fixed left-0 top-0 z-50 hidden h-screen w-72 flex-col border-r border-white/10 bg-brand-950 lg:flex">
         <div className="flex items-center justify-between border-b border-white/10 bg-brand-900 px-4 py-3">
           <div className="flex items-center gap-3"><LogoEmblem size={44} /><BrandName /></div>
@@ -151,15 +151,15 @@ export default function VendorLayout() {
         {me?.selfieRequired && <SelfieCapture purpose="login" closeLabel="Log out" onClose={logout} onDone={() => setMe((m) => ({ ...m, selfieRequired: false }))} />}
         {switching !== null && !me?.selfieRequired && <SelfieCapture purpose={switching ? 'online' : 'offline'} onClose={() => setSwitching(null)} onDone={saveOnline} />}
 
-        <AssistantChat section="partner" bottomOffset="bottom-24 lg:bottom-5" />
+        <AssistantChat section="partner" bottomOffset="bottom-28 lg:bottom-5" />
 
         {/* phone bottom bar */}
-        <nav className="relative z-30 grid shrink-0 grid-cols-5 rounded-t-[22px] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_-12px_rgba(30,27,75,.35)] lg:hidden" aria-label="Main">
+        <nav className="relative z-30 grid shrink-0 grid-cols-5 rounded-t-[22px] bg-white pb-[max(env(safe-area-inset-bottom),14px)] shadow-[0_-6px_24px_-12px_rgba(30,27,75,.35)] lg:hidden" aria-label="Main">
           {tabs.map(({ to, label, icon: Icon, end, main }) => (
-            <NavLink key={to} to={to} end={end} className={({ isActive }) => cn('flex flex-col items-center gap-1 pb-2 pt-2 text-[11px] font-semibold', isActive ? 'text-indigo-800' : 'text-slate-400')}>
+            <NavLink key={to} to={to} end={end} className={({ isActive }) => cn('flex min-h-[64px] flex-col items-center justify-center gap-1 py-3 text-[12px] font-semibold', isActive ? 'text-indigo-800' : 'text-slate-400')}>
               {({ isActive }) => (main
                 ? <><span className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lg ring-4 ring-white"><Icon className="h-6 w-6" /></span>{label}</>
-                : <><span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-amber-100')}><Icon className={cn('h-5 w-5', isActive && 'text-amber-600')} /></span>{label}</>)}
+                : <><span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-amber-100')}><Icon className={cn('h-6 w-6', isActive && 'text-amber-600')} /></span>{label}</>)}
             </NavLink>
           ))}
         </nav>

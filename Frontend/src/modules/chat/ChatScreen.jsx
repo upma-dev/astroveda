@@ -234,7 +234,7 @@ export default function ChatScreen({ role }) {
           )}
         </div>
       ) : (
-        <div className="border-t border-slate-200 bg-white">
+        <div className="border-t border-slate-200 bg-white pb-[max(env(safe-area-inset-bottom),14px)]">
           <div className="no-scrollbar flex gap-2 overflow-x-auto px-3 pt-2.5">
             {suggestions.map((s) => (
               <button key={s} type="button" onClick={() => setText(s)} className="shrink-0 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 active:scale-95">{s}</button>

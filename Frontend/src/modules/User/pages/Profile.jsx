@@ -192,7 +192,7 @@ export default function Profile() {
       <div className={cn('divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white', editing && 'opacity-60')}>
         <Row icon={Crown} label="Membership plans" to="/user/plans" />
         <Row icon={Package} label="My orders" to="/user/shop/orders" />
-        <Row icon={LifeBuoy} label="Help & support" hint="Questions, complaints and order problems" to="/user/shop/support" />
+        <Row icon={LifeBuoy} label="Help center" hint="Questions, complaints and order problems" to="/user/help" />
         {legal.map((l) => <Row key={l.slug} icon={FileText} label={l.title} to={l.to} />)}
       </div>
 

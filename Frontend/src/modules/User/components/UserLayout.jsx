@@ -1,7 +1,10 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Link, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Radio, Home, MoonStar, ShoppingBag, CalendarClock, User, ShoppingCart, Wallet, Loader2, Package, Users, Menu, Bell, Moon, Sun, X, FileText, Crown } from 'lucide-react'
+import { Radio, Home, MoonStar, ShoppingBag, CalendarClock, User, ShoppingCart, Wallet, Loader2, Package, Users, Menu, Bell, Moon, Sun, X, FileText, Crown, Globe, MessageSquarePlus, Star, Share2, Info, FilePen, LayoutGrid, History, Headphones, HelpCircle, ScrollText } from 'lucide-react'
+import { toast } from 'sonner'
+import { publicAPI } from '@/services/api'
+import { enablePush, pushSupported } from '@/realtime/push'
 import { LogoEmblem } from '@/shared/components/Logo'
 import { ThemeProvider, useTheme } from '@user/context/ThemeContext'
 import useAppConfig from '@/modules/auth/useAppConfig'
@@ -16,7 +19,6 @@ import useLegalLinks from '@/shared/hooks/useLegalLinks'
 import AssistantChat from '@/shared/components/AssistantChat'
 import AppClosed from '@/shared/components/AppClosed'
 import LanguagePicker from '@user/components/LanguagePicker'
-import LanguageSelect from '@user/components/LanguageSelect'
 import { startTranslating } from '@/i18n/translate'
 
 // The user app has two sides, like Eqosy's Food / Taxi switch: Astrology consultations and the E-commerce store.
@@ -78,50 +80,94 @@ function useSection() {
   return section
 }
 
-function Drawer({ open, onClose, user, balance, sectionKey, navigate, theme }) {
+/** Who is signed in, and the plan they are on. Mounted only while the menu is open, so the plan is read then. */
+function DrawerHead({ user }) {
+  const { data } = useApi('/user/subscription-plans')
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-900 font-[Outfit] text-lg font-semibold text-gold ring-1 ring-gold/60">{user?.photoUrl ? <img src={user.photoUrl} alt="" className="h-full w-full object-cover" /> : (user?.name || 'G')[0].toUpperCase()}</span>
+      <span className="min-w-0 leading-tight">
+        <span className="block truncate font-[Outfit] text-[16px] font-semibold text-slate-900">{user?.name || user?.phone || 'Guest'}</span>
+        <span className="block truncate text-[12px] text-slate-500">{data?.current?.[0]?.planName || 'Basic'}</span>
+      </span>
+    </span>
+  )
+}
+
+const MenuItem = ({ icon: Icon, label, onClick }) => (
+  <button onClick={onClick} className="flex w-full items-center gap-4 rounded-xl px-3 py-3 text-left text-[14px] font-medium text-slate-700 hover:bg-slate-100"><Icon className="h-5 w-5 shrink-0 text-slate-600" />{label}</button>
+)
+
+function Drawer({ open, onClose, user, balance, sectionKey, navigate, theme, onLanguage }) {
   const go = (to) => { onClose(); navigate(to) }
   const legal = useLegalLinks()
+  const [playStore, setPlayStore] = useState('') // set by the admin with the website's app links
+  useEffect(() => { publicAPI.landing().then((d) => setPlayStore(d?.apps?.playStore || '')).catch(() => {}) }, [])
+
+  const notifications = async () => {
+    onClose()
+    if (!pushSupported()) return toast.error('This device cannot receive notifications here.')
+    try { await enablePush('user'); toast.success('Notifications are on') } catch (e) { toast.error(e.message) }
+  }
+  const share = async () => {
+    onClose()
+    const url = playStore || window.location.origin
+    try {
+      if (navigator.share) await navigator.share({ title: 'Astro Samadhan', url })
+      else { await navigator.clipboard.writeText(url); toast.success('App link copied') }
+    } catch { /* the person closed the share sheet */ }
+  }
+
+  const items = [
+    { icon: Bell, label: 'Notification settings', onClick: notifications },
+    { icon: Globe, label: 'Change language', onClick: () => { onClose(); onLanguage() } },
+    { icon: Crown, label: 'Upgrade plan', onClick: () => go('/user/plans') },
+    { icon: MessageSquarePlus, label: 'Give a suggestion', onClick: () => go('/user/shop/support?subject=Suggestion') },
+    playStore && { icon: Star, label: 'Rate the app', onClick: () => window.open(playStore, '_blank', 'noopener') },
+    { icon: Share2, label: 'Share the app', onClick: share },
+    { icon: Info, label: 'About us', onClick: () => go('/') },
+    { icon: FilePen, label: 'Astrologer registration', onClick: () => go('/astrologer/login') },
+    { icon: LayoutGrid, label: 'My Kundli', onClick: () => go('/user/astrology/kundli') },
+    { icon: ScrollText, label: 'Past Kundlis', onClick: () => go('/user/history?tab=kundli') },
+    { icon: CalendarClock, label: 'My sessions', onClick: () => go('/user/astrology/sessions') },
+    { icon: Package, label: 'My orders', onClick: () => go('/user/shop/orders') },
+    { icon: History, label: 'My history', onClick: () => go('/user/history') },
+    { icon: User, label: 'My account', onClick: () => go('/user/profile') },
+    { icon: HelpCircle, label: 'Help center', onClick: () => go('/user/help') },
+    { icon: Headphones, label: 'Contact us', onClick: () => go('/user/shop/support') },
+  ].filter(Boolean)
+
   return (
     <AnimatePresence>
       {open && (
         <>
           <motion.div key="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="absolute inset-0 z-40 bg-black/50" />
-          <motion.aside key="panel" initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ type: 'tween', duration: 0.25 }} className="absolute inset-y-0 left-0 z-50 flex w-[78%] max-w-xs flex-col bg-white p-5 shadow-2xl">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full bg-brand-900 font-[Outfit] font-semibold text-gold ring-1 ring-gold/60">{user?.photoUrl ? <img src={user.photoUrl} alt="" className="h-full w-full object-cover" /> : (user?.name || 'G')[0].toUpperCase()}</span>
-                <span className="leading-tight"><span className="block text-[11px] text-slate-500">{greeting()}</span><span className="block max-w-[140px] truncate font-[Outfit] font-medium text-slate-900">{user?.name?.split(' ')[0] || 'Guest'}</span></span>
+          <motion.aside key="panel" initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ type: 'tween', duration: 0.25 }} className="absolute inset-y-0 left-0 z-50 flex w-[82%] max-w-xs flex-col bg-white shadow-2xl">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 p-4">
+              <DrawerHead user={user} />
+              <button onClick={onClose} aria-label="Close menu" className="shrink-0 rounded-full p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto p-3">
+              <button onClick={() => go('/user/wallet')} className="flex w-full items-center justify-between rounded-xl bg-amber-50 px-4 py-3 text-left ring-1 ring-amber-200">
+                <span className="flex items-center gap-2 text-sm font-medium text-slate-700"><Wallet className="h-4 w-4 text-amber-600" />Wallet balance</span>
+                <b className="text-slate-900">{balance == null ? '₹—' : `₹${Number(balance).toLocaleString('en-IN')}`}</b>
+              </button>
+
+              <div className="mt-3 flex rounded-xl bg-slate-100 p-0.5">
+                {Object.entries(SECTIONS).map(([k, sec]) => (
+                  <button key={k} onClick={() => go(sec.home)} className={cn('flex-1 rounded-[10px] py-2 text-xs font-semibold transition-colors', sectionKey === k ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-indigo-950 shadow' : 'text-slate-500')}>{sec.label}</button>
+                ))}
               </div>
-              <button onClick={onClose} aria-label="Close menu" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+
+              <nav className="mt-2">
+                {items.map((i) => <MenuItem key={i.label} {...i} />)}
+                <p className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-wider text-slate-400">Legal</p>
+                {legal.map((l) => <MenuItem key={l.slug} icon={FileText} label={l.title} onClick={() => go(l.to)} />)}
+              </nav>
             </div>
 
-            <button onClick={() => go('/user/wallet')} className="mt-5 flex items-center justify-between rounded-xl bg-amber-50 px-4 py-3 text-left ring-1 ring-amber-200">
-              <span className="flex items-center gap-2 text-sm font-medium text-slate-700"><Wallet className="h-4 w-4 text-amber-600" />Wallet balance</span>
-              <b className="text-slate-900">{balance == null ? '₹—' : `₹${Number(balance).toLocaleString('en-IN')}`}</b>
-            </button>
-
-            <div className="mt-5 flex rounded-xl bg-slate-100 p-0.5">
-              {Object.entries(SECTIONS).map(([k, sec]) => (
-                <button key={k} onClick={() => go(sec.home)} className={cn('flex-1 rounded-[10px] py-2 text-xs font-semibold transition-colors', sectionKey === k ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-indigo-950 shadow' : 'text-slate-500')}>{sec.label}</button>
-              ))}
-            </div>
-
-            <nav className="mt-4 flex-1 space-y-1 overflow-y-auto">
-              {[['/user/astrology/sessions', CalendarClock, 'My sessions'], ['/user/shop/orders', Package, 'My orders'], ['/user/wallet', Wallet, 'Wallet'], ['/user/plans', Crown, 'Membership plans'], ['/user/profile', User, 'Profile']].map(([to, Icon, label]) => (
-                <button key={to} onClick={() => go(to)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100"><Icon className="h-4.5 w-4.5 text-amber-600" />{label}</button>
-              ))}
-              <p className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-wider text-slate-400">Legal</p>
-              {legal.map((l) => (
-                <button key={l.slug} onClick={() => go(l.to)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-600 hover:bg-slate-100"><FileText className="h-4 w-4 text-slate-400" />{l.title}</button>
-              ))}
-            </nav>
-
-            <div className="mb-2 flex items-center justify-between rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-medium text-slate-700" translate="no">
-              <span>Language / भाषा</span>
-              <LanguageSelect />
-            </div>
-
-            <button onClick={theme.toggle} className="flex items-center justify-between rounded-xl bg-slate-100 px-4 py-3 text-sm font-medium text-slate-700">
+            <button onClick={theme.toggle} className="m-3 flex items-center justify-between rounded-xl bg-slate-100 px-4 py-3 text-sm font-medium text-slate-700">
               <span className="flex items-center gap-2">{theme.dark ? <Moon className="h-4 w-4 text-gold" /> : <Sun className="h-4 w-4 text-amber-600" />}{theme.dark ? 'Dark theme' : 'Light theme'}</span>
               <span className={cn('relative h-5 w-9 rounded-full transition-colors', theme.dark ? 'bg-amber-500' : 'bg-slate-300')}><span className={cn('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all', theme.dark ? 'left-[18px]' : 'left-0.5')} /></span>
             </button>
@@ -171,7 +217,7 @@ function Shell() {
     // data-section re-points the colour variables (see global.css): navy + gold for Astrology, wine + saffron for E-commerce.
     // The `dark` class switches the whole user app to the night theme.
     <div data-section={key} style={themeVars(app.theme?.[theme.dark ? 'dark' : 'light']?.[key])} className={cn('min-h-screen bg-brand-950 transition-colors duration-300 sm:py-4', theme.dark && 'dark')}>
-      <div className="relative mx-auto flex h-screen w-full max-w-md flex-col overflow-hidden bg-gradient-to-b from-[#e4edfa] via-[#fdf9f1] to-[#fdf4df] sm:h-[calc(100vh-2rem)] sm:rounded-[2rem] sm:shadow-2xl sm:shadow-black/60 sm:ring-1 sm:ring-amber-400/30 dark:from-[#0a0722] dark:via-[#0a0722] dark:to-[#0a0722]">
+      <div className="relative mx-auto flex h-screen w-full max-w-md flex-col supports-[height:100dvh]:h-[100dvh] overflow-hidden bg-gradient-to-b from-[#e4edfa] via-[#fdf9f1] to-[#fdf4df] sm:!h-[calc(100vh-2rem)] sm:rounded-[2rem] sm:shadow-2xl sm:shadow-black/60 sm:ring-1 sm:ring-amber-400/30 dark:from-[#0a0722] dark:via-[#0a0722] dark:to-[#0a0722]">
         <header className="relative z-20 shrink-0 bg-gradient-to-b from-white/70 to-transparent px-3.5 pb-2 pt-3 dark:from-brand-800/60">
           <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="flex items-center justify-between">
             <button onClick={() => setMenu(true)} className={iconBtn} aria-label="Open menu"><Menu className="h-6 w-6" /></button>
@@ -246,19 +292,19 @@ function Shell() {
           <Suspense fallback={<PageLoader />}>
             <AnimatePresence mode="wait" initial={false}>
               {/* room at the end, so the floating assistant button never covers the last lines */}
-              <motion.div key={pathname} className={pathname.startsWith('/user/shop/product/') ? '' : 'pb-24'} initial={{ opacity: 0, y: dir ? 0 : 12, x: dir * 60 }} animate={{ opacity: 1, y: 0, x: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: dir ? 0.28 : 0.18, ease: 'easeOut' }}>
+              <motion.div key={pathname} className={pathname.startsWith('/user/shop/product/') ? '' : 'pb-32'} initial={{ opacity: 0, y: dir ? 0 : 12, x: dir * 60 }} animate={{ opacity: 1, y: 0, x: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: dir ? 0.28 : 0.18, ease: 'easeOut' }}>
                 {outlet}
               </motion.div>
             </AnimatePresence>
           </Suspense>
         </main>
 
-        <nav style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} className="grid shrink-0 border-t border-amber-200/70 bg-white/95 backdrop-blur dark:border-amber-400/15 dark:bg-[#0f0b30]/95">
+        <nav style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))`, paddingBottom: 'max(env(safe-area-inset-bottom), 14px)' }} className="grid shrink-0 border-t border-amber-200/70 bg-white/95 backdrop-blur dark:border-amber-400/15 dark:bg-[#0f0b30]/95">
           {tabs.map(({ to, label, icon: Icon, end, badge }) => (
-            <NavLink key={to} to={to} end={end} className={({ isActive }) => cn('relative flex flex-col items-center gap-0.5 pb-2 pt-2.5 text-[11px] font-medium', isActive ? 'text-indigo-950 dark:text-gold' : 'text-slate-500 dark:text-white/55')}>
+            <NavLink key={to} to={to} end={end} className={({ isActive }) => cn('relative flex min-h-[64px] flex-col items-center justify-center gap-1 py-3 text-[12px] font-medium', isActive ? 'text-indigo-950 dark:text-gold' : 'text-slate-500 dark:text-white/55')}>
               {({ isActive }) => (
                 <>
-                  <motion.span animate={{ scale: isActive ? 1.12 : 1 }}><Icon className={cn('h-5 w-5', isActive && 'text-amber-500 dark:text-gold')} /></motion.span>
+                  <motion.span animate={{ scale: isActive ? 1.12 : 1 }}><Icon className={cn('h-6 w-6', isActive && 'text-amber-500 dark:text-gold')} /></motion.span>
                   {label}
                   {isActive && <motion.span layoutId="navIndicator" className="absolute inset-x-6 bottom-0 h-0.5 rounded-full bg-amber-500" transition={{ type: 'spring', stiffness: 400, damping: 30 }} />}
                   {badge && count > 0 && <span className="absolute right-4 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-indigo-950">{count}</span>}
@@ -269,9 +315,9 @@ function Shell() {
         </nav>
 
         {/* not on a product page: the floating button would cover the description and "Add to cart" */}
-        {!pathname.startsWith('/user/shop/product/') && <AssistantChat section={key} contained bottomOffset="bottom-20" />}
+        {!pathname.startsWith('/user/shop/product/') && <AssistantChat section={key} contained bottomOffset="bottom-28" />}
         {askLanguage && <LanguagePicker onDone={() => { localStorage.setItem('as_lang_asked', '1'); setAskLanguage(false) }} />}
-        <Drawer open={menu} onClose={() => setMenu(false)} user={user} balance={balance} sectionKey={key} navigate={navigate} theme={theme} />
+        <Drawer open={menu} onClose={() => setMenu(false)} user={user} balance={balance} sectionKey={key} navigate={navigate} theme={theme} onLanguage={() => setAskLanguage(true)} />
       </div>
     </div>
   )

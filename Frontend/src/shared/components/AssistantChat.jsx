@@ -76,7 +76,7 @@ export default function AssistantChat({ section = 'landing', contained = false, 
 
   const reset = () => { abort.current?.abort(); setMsgs([]); setBusy(false) }
 
-  const pos = contained ? `absolute ${bottomOffset} right-3` : `fixed ${bottomOffset} right-4`
+  const pos = contained ? `absolute ${bottomOffset} right-4` : `fixed ${bottomOffset} right-4`
   const panel = contained ? 'absolute inset-x-2 bottom-2 top-16' : 'fixed inset-x-3 bottom-3 top-16 sm:inset-x-auto sm:bottom-24 sm:right-5 sm:top-auto sm:h-[560px] sm:max-h-[78vh] sm:w-[380px]'
 
   return (

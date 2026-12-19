@@ -27,7 +27,7 @@ const meanNode = (date) => {
 };
 
 /** Rising sign longitude (tropical) for a place and moment. */
-const ascendant = (date, lat, lon) => {
+export const ascendant = (date, lat, lon) => {
   const T = (date.getTime() - Date.UTC(2000, 0, 1, 12)) / (36525 * 86_400_000);
   const eps = (23.4392911 - 0.0130042 * T) * RAD;
   const ramc = norm(Astronomy.SiderealTime(date) * 15 + lon) * RAD;
@@ -35,11 +35,11 @@ const ascendant = (date, lat, lon) => {
   return norm(asc);
 };
 
-export const parseBirth = (dob, time) => {
+export const parseBirth = (dob, time, future = false) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dob || ''))) return null;
   const t = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(time || '')) ? time : null;
   const born = new Date(`${dob}T${t || '12:00'}:00+05:30`);
-  if (Number.isNaN(born.getTime()) || born.getUTCFullYear() < 1900 || born > new Date()) return null;
+  if (Number.isNaN(born.getTime()) || born.getUTCFullYear() < 1900 || (!future && born > new Date())) return null;
   return { born, timeKnown: Boolean(t) };
 };
 
@@ -82,10 +82,11 @@ const dashas = (moonLon, born, now = new Date()) => {
 
 const MANGLIK_HOUSES = [1, 2, 4, 7, 8, 12];
 
-export function buildKundli({ dob, time, place }) {
-  const b = parseBirth(dob, time);
+export function buildKundli({ dob, time, place, future = false }) {
+  const b = parseBirth(dob, time, future);
   if (!b) return null;
   const { born } = b;
+  if (place && place.lon === undefined) place = { ...place, lon: place.lng };
   const ay = ayanamsa(born);
   const sid = (trop) => norm(trop - ay);
   const hasPlace = place && Number.isFinite(place.lat);

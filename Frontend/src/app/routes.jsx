@@ -29,6 +29,7 @@ const ChatTranscript = A('ChatTranscript')
 const Services = A('Services')
 const AiAstrologers = A('AiAstrologers')
 const Horoscope = A('Horoscope')
+const KundliRecords = A('KundliRecords')
 const AstroTransactions = A('Transactions')
 const AstroPayouts = A('Payouts')
 const AstroCommission = A('Commission')
@@ -80,6 +81,7 @@ const UHistory = U('History')
 const UKundli = U('astrology/Kundli')
 const UKundliMilan = U('astrology/KundliMilan')
 const URashifal = U('astrology/Rashifal')
+const UYearly = U('astrology/Yearly')
 const UAstrologer = U('astrology/AstrologerDetail')
 const USessions = U('astrology/Sessions')
 const UShop = U('shop/ShopHome')
@@ -91,6 +93,7 @@ const USupport = U('shop/Support')
 const UWallet = U('Wallet')
 const UProfile = U('Profile')
 const UPlans = U('Plans')
+const UHelp = U('Help')
 
 // ---------- Vendor app ----------
 const VendorLayout = lazy(() => import('@vendor/components/VendorLayout'))
@@ -162,6 +165,7 @@ export default function AppRoutes() {
             <Route path="services" element={<Services />} />
             <Route path="ai-astrologers" element={<AiAstrologers />} />
             <Route path="horoscope" element={<Horoscope />} />
+            <Route path="kundli-records" element={<KundliRecords />} />
             <Route path="transactions" element={<AstroTransactions />} />
             <Route path="payouts" element={<AstroPayouts />} />
             <Route path="commission" element={<AstroCommission />} />
@@ -242,6 +246,7 @@ export default function AppRoutes() {
             <Route path="kundli" element={<UKundli />} />
             <Route path="kundli-milan" element={<UKundliMilan />} />
             <Route path="rashifal" element={<URashifal />} />
+            <Route path="yearly/:topic" element={<UYearly />} />
             <Route path="sessions" element={<USessions />} />
           </Route>
           <Route path="shop">
@@ -255,6 +260,7 @@ export default function AppRoutes() {
           <Route path="wallet" element={<UWallet />} />
           <Route path="profile" element={<UProfile />} />
           <Route path="plans" element={<UPlans />} />
+          <Route path="help" element={<UHelp />} />
           <Route path="history" element={<UHistory />} />
         </Route>
         <Route path="/user/call/:id" element={<CallScreen role="user" />} />

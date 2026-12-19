@@ -22,7 +22,7 @@ export default function Support() {
   const latest = useRealtime()?.items?.[0]?._id
   useEffect(() => { if (latest) reload() }, [latest]) // eslint-disable-line react-hooks/exhaustive-deps
   const [openId, setOpenId] = useState('')
-  const [form, setForm] = useState({ subject: orderName ? `Help with ${orderName}`.slice(0, 100) : '', message: '' })
+  const [form, setForm] = useState({ subject: orderName ? `Help with ${orderName}`.slice(0, 100) : (params.get('subject') || '').slice(0, 100), message: '' })
   const [reply, setReply] = useState('')
   const [busy, setBusy] = useState(false)
 

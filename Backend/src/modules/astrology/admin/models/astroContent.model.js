@@ -49,3 +49,31 @@ export const AstroReport = mongoose.model(
     { timestamps: true }
   )
 );
+
+/** The astrologer's own words for a yearly page; where there is none the app's ready text is shown. */
+export const YearlyRashifal = mongoose.model(
+  'YearlyRashifal',
+  new Schema(
+    {
+      topic: { type: String, required: true, enum: ['rashifal', 'love', 'career', 'education', 'finance', 'lalkitab'] },
+      sign: { type: String, required: true },
+      year: { type: Number, required: true, min: 2000, max: 2100 },
+      content: { type: String, required: true },
+    },
+    { timestamps: true }
+  )
+);
+
+/** A muhurat date the astrologer adds to, or takes out of, the calculated list. */
+export const MuhuratDate = mongoose.model(
+  'MuhuratDate',
+  new Schema(
+    {
+      ceremony: { type: String, required: true, enum: ['vivah', 'mundan', 'grihapravesh', 'namkaran', 'annaprashan', 'karnavedh', 'vidyarambh'] },
+      date: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
+      action: { type: String, enum: ['add', 'remove'], default: 'add' },
+      note: { type: String, default: '', maxlength: 200 },
+    },
+    { timestamps: true }
+  )
+);

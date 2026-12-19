@@ -1,3 +1,4 @@
+import { remember, noteLanguage, findRecord, unlockedUntil, freeQuota } from './kundliRecord.controller.js';
 import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { ApiError } from '../../../utils/ApiError.js';
 import { sendResponse } from '../../../utils/response.js';
@@ -10,7 +11,8 @@ import { debitWallet, creditWallet, logTransaction } from '../../../core/service
 import { Customer } from '../../astrology/admin/models/customer.model.js';
 import { Horoscope } from '../../astrology/admin/models/astroContent.model.js';
 import { Transaction } from '../../astrology/admin/models/finance.model.js';
-import { kundliPdf } from '../../../core/mail/pdf.js';
+import { detailedKundliPdf, milanPdf } from '../../../core/mail/kundliReport.js';
+import { reportLanguage } from '../../../core/mail/reportLang.js';
 import { completeText } from '../../assistant/assistant.controller.js';
 import { cachedAnswer } from '../../../core/aiCache.js';
 
@@ -42,7 +44,7 @@ async function aiReading(k, name) {
 
 /** What the admin set for a tool (Price Management): on/off, price, and the date it stays free until. */
 const toolInfo = (pricing, key) => ({ enabled: pricing.tools[key].enabled, price: pricing.tools[key].price, freeUntil: pricing.tools[key].freeUntil, charge: toolPrice(pricing, key) });
-export const tools = asyncHandler(async (_req, res) => { const p = await getPricing(); sendResponse(res, 200, 'OK', { kundli: toolInfo(p, 'kundli'), milan: toolInfo(p, 'milan'), kundliPdf: toolInfo(p, 'kundliPdf') }); });
+export const tools = asyncHandler(async (req, res) => { const p = await getPricing(); sendResponse(res, 200, 'OK', { kundli: toolInfo(p, 'kundli'), milan: toolInfo(p, 'milan'), kundliPdf: { ...toolInfo(p, 'kundliPdf'), ...(await freeQuota(req.user.sub, p)) } }); });
 
 /** Takes the tool's price from the wallet (nothing while it is free). Returns a function that gives the money back. */
 async function charge(req, pricing, key, label) {
@@ -66,33 +68,105 @@ export const kundli = asyncHandler(async (req, res) => {
   let written;
   let reading;
   try { written = await aiReading(k, p.name); reading = written || plainReading(k); } catch (e) { await refund(); throw e; }
+  await remember(req.user.sub, 'kundli', { ...p, place: req.body?.place || '', city }, { reading, ai: Boolean(written) });
   sendResponse(res, 200, 'OK', { name: p.name, ...k, reading, ai: Boolean(written) });
 });
 
-/** The Kundli as a PDF, at the price the admin set. The same person's PDF can be downloaded again free for 24 hours. */
+/** A report PDF at the price the admin set for PDFs. The same one can be downloaded again free for 24 hours. */
+async function sendPdf(req, res, { label, file, fileName, record }) {
+  // the language chosen in the app: sent by the screen, else the one saved on the account
+  const lang = reportLanguage(req.body?.lang || (await Customer.findById(req.user.sub).select('language').lean())?.language || 'en');
+  const pricing = await getPricing();
+  if (!pricing.tools.kundliPdf.enabled) throw new ApiError(503, 'Kundli PDF is not available right now.');
+  const paid = await Transaction.exists({ customer: req.user.sub, reference: label, status: 'success', createdAt: { $gt: new Date(Date.now() - 24 * 3_600_000) } });
+  const earlier = await findRecord(req.user.sub, record.kind, record.input);
+  const again = Boolean(paid || unlockedUntil(earlier));
+  const price = toolPrice(pricing, 'kundliPdf');
+  const { freeLeft } = await freeQuota(req.user.sub, pricing);
+  // stop before the costly part if the wallet cannot pay
+  if (price > 0 && !again && !freeLeft && !(await Customer.exists({ _id: req.user.sub, walletBalance: { $gte: price } }))) throw new ApiError(400, `Please add money to your wallet. This PDF costs Rs. ${price}.`);
+  const bytes = await file(pricing.business, lang);
+
+  // only once the file is ready: again within a day, free because there is no price, one of the free ones, or paid
+  let how = again ? 'again' : 'free';
+  if (price > 0 && !again) {
+    const total = pricing.tools.kundliPdf.freeDownloads || 0;
+    const took = total > 0 && (await Customer.updateOne({ _id: req.user.sub, $or: [{ pdfFreeUsed: { $lt: total } }, { pdfFreeUsed: null }] }, { $inc: { pdfFreeUsed: 1 } })).modifiedCount;
+    how = took ? 'quota' : 'paid';
+    if (!took) await charge(req, pricing, 'kundliPdf', label);
+  }
+  const opens = how === 'quota' || how === 'paid';
+  await remember(req.user.sub, record.kind, record.input, { pdfAt: new Date(), pdfLang: lang, ...(opens && { unlockedAt: new Date() }) }, { at: new Date(), lang, amount: how === 'paid' ? price : 0, how });
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${fileName}"` }).send(bytes);
+}
+
+/**
+ * The PDF shown inside the app, free. While the PDF has a price and was not bought, only the first pages are drawn and
+ * the rest is a "download to read" page; downloading is what is paid for.
+ */
+async function sendPreview(req, res, { label, file, record }) {
+  const lang = reportLanguage(req.body?.lang || 'en');
+  await noteLanguage(req.user.sub, record.kind, record.input, lang);
+  const pricing = await getPricing();
+  if (!pricing.tools.kundliPdf.enabled) throw new ApiError(503, 'Kundli PDF is not available right now.');
+  const bought = toolPrice(pricing, 'kundliPdf') <= 0
+    || (await Transaction.exists({ customer: req.user.sub, reference: label, status: 'success', createdAt: { $gt: new Date(Date.now() - 24 * 3_600_000) } }))
+    || unlockedUntil(await findRecord(req.user.sub, record.kind, record.input));
+  res.set({ 'Content-Type': 'application/pdf', 'Cache-Control': 'no-store' }).send(await file(pricing.business, lang, Boolean(bought)));
+}
+const kundliLabel = (p, city) => `Kundli PDF · ${p.name || 'no name'} · ${p.dob} ${p.time} · ${city?.name || ''}`;
+const milanLabel = (boy, girl) => `Kundli Milan PDF · ${boy.name} ${boy.dob} ${boy.time} · ${girl.name} ${girl.dob} ${girl.time}`;
+
+export const kundliPreview = asyncHandler(async (req, res) => {
+  const p = person(req.body, 'Kundli');
+  const city = await resolvePlace(req.body?.place);
+  const k = buildKundli({ ...p, place: city });
+  if (!k) throw new ApiError(400, 'Please enter a valid date of birth (not in the future)');
+  await sendPreview(req, res, { label: kundliLabel(p, city), record: { kind: 'kundli', input: { ...p, city } }, file: (business, lang, bought) => detailedKundliPdf({ business, lang, kundli: k, name: p.name, place: city, limit: bought ? 0 : 3 }) });
+});
+
+export const milanPreview = asyncHandler(async (req, res) => {
+  const boy = person(req.body?.boy, 'Male');
+  const girl = person(req.body?.girl, 'Female');
+  const match = matchKundli(boy, girl);
+  if (!match) throw new ApiError(400, 'Please enter valid dates of birth');
+  await sendPreview(req, res, { label: milanLabel(boy, girl), record: { kind: 'milan', input: { boy, girl } }, file: (business, lang, bought) => milanPdf({ business, lang, match, boy, girl, limit: bought ? 0 : 2 }) });
+});
+
 export const kundliDownload = asyncHandler(async (req, res) => {
   const p = person(req.body, 'Kundli');
   const city = await resolvePlace(req.body?.place);
   const k = buildKundli({ ...p, place: city });
   if (!k) throw new ApiError(400, 'Please enter a valid date of birth (not in the future)');
-  const pricing = await getPricing();
-  if (!pricing.tools.kundliPdf.enabled) throw new ApiError(503, 'Kundli PDF is not available right now.');
-  const label = `Kundli PDF · ${p.name || 'no name'} · ${p.dob} ${p.time} · ${city?.name || ''}`;
-  const paid = await Transaction.exists({ customer: req.user.sub, reference: label, status: 'success', createdAt: { $gt: new Date(Date.now() - 24 * 3_600_000) } });
-  // stop before the costly part if the wallet cannot pay
-  const price = paid ? 0 : toolPrice(pricing, 'kundliPdf');
-  if (price > 0 && !(await Customer.exists({ _id: req.user.sub, walletBalance: { $gte: price } }))) throw new ApiError(400, `Please add money to your wallet. This PDF costs Rs. ${price}.`);
-  const reading = (await aiReading(k, p.name)) || plainReading(k);
-  const file = await kundliPdf({ business: pricing.business, kundli: k, name: p.name, reading });
-  if (price > 0) await charge(req, pricing, 'kundliPdf', label); // only once the file is ready
-  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="kundli.pdf"' }).send(file);
+  await sendPdf(req, res, {
+    label: kundliLabel(p, city),
+    fileName: 'kundli.pdf',
+    record: { kind: 'kundli', input: { ...p, place: req.body?.place || '', city } },
+    file: (business, lang) => detailedKundliPdf({ business, lang, kundli: k, name: p.name, place: city }),
+  });
+});
+
+export const milanDownload = asyncHandler(async (req, res) => {
+  const boy = person(req.body?.boy, 'Male');
+  const girl = person(req.body?.girl, 'Female');
+  const match = matchKundli(boy, girl);
+  if (!match) throw new ApiError(400, 'Please enter valid dates of birth');
+  await sendPdf(req, res, {
+    label: milanLabel(boy, girl),
+    fileName: 'kundli-milan.pdf',
+    record: { kind: 'milan', input: { boy, girl } },
+    file: (business, lang) => milanPdf({ business, lang, match, boy, girl }),
+  });
 });
 
 export const milan = asyncHandler(async (req, res) => {
-  const m = matchKundli(person(req.body?.boy, 'Male'), person(req.body?.girl, 'Female'));
+  const boy = person(req.body?.boy, 'Male');
+  const girl = person(req.body?.girl, 'Female');
+  const m = matchKundli(boy, girl);
   if (!m) throw new ApiError(400, 'Please enter valid dates of birth');
   await charge(req, await getPricing(), 'milan', 'Kundli Milan');
-  sendResponse(res, 200, 'OK', { ...m, boy: { ...m.boy, name: String(req.body.boy.name || '').trim().slice(0, 60) }, girl: { ...m.girl, name: String(req.body.girl.name || '').trim().slice(0, 60) } });
+  await remember(req.user.sub, 'milan', { boy, girl });
+  sendResponse(res, 200, 'OK', { ...m, boy: { ...m.boy, name: boy.name }, girl: { ...m.girl, name: girl.name } });
 });
 
 /** Rashifal for any of the 12 signs: the admin's published text if there is one, plus today's Moon-based note. */
