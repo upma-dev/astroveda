@@ -19,8 +19,7 @@ import useLegalLinks from '@/shared/hooks/useLegalLinks'
 import AssistantChat from '@/shared/components/AssistantChat'
 import AppClosed from '@/shared/components/AppClosed'
 import LanguagePicker from '@user/components/LanguagePicker'
-import { startTranslating, hasChosenLanguage } from '@/i18n/translate'
-import { appAPI } from '@/services/api'
+import { startTranslating } from '@/i18n/translate'
 import { isTouch } from '@/shared/utils/touch'
 
 // The user app has two sides, like Eqosy's Food / Taxi switch: Astrology consultations and the E-commerce store.
@@ -194,12 +193,13 @@ function Shell() {
   const outlet = useOutlet()
   const { pathname } = useLocation()
   const [menu, setMenu] = useState(false)
-  // asked only if it was never chosen: not on this device (the login screen asks too) and not in the account
-  const [askLanguage, setAskLanguage] = useState(false)
-  useEffect(() => {
-    if (localStorage.getItem('as_lang_asked') || hasChosenLanguage()) return
-    appAPI.get('/user/language').then((r) => (r?.lang ? localStorage.setItem('as_lang_asked', '1') : setAskLanguage(true))).catch(() => {})
-  }, [])
+  // asked right after signing in (login: after the OTP; new account: after the sign-up questions)
+  const [askLanguage, setAskLanguage] = useState(() => Boolean(sessionStorage.getItem('as_ask_language')))
+  const languageDone = () => {
+    sessionStorage.removeItem('as_ask_language')
+    setAskLanguage(false)
+    window.dispatchEvent(new Event('as:language-done'))
+  }
   // the user's language, applied to the fixed text of every screen
   useEffect(() => {
     let stop = null
@@ -323,7 +323,7 @@ function Shell() {
 
         {/* not on a product page: the floating button would cover the description and "Add to cart" */}
         {!pathname.startsWith('/user/shop/product/') && <AssistantChat section={key} contained bottomOffset="bottom-28" />}
-        {askLanguage && <LanguagePicker onDone={() => { localStorage.setItem('as_lang_asked', '1'); setAskLanguage(false) }} />}
+        {askLanguage && <LanguagePicker onDone={languageDone} />}
         <Drawer open={menu} onClose={() => setMenu(false)} user={user} balance={balance} sectionKey={key} navigate={navigate} theme={theme} onLanguage={() => setAskLanguage(true)} />
       </div>
     </div>

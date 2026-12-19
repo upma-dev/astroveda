@@ -19,7 +19,8 @@ export default function PlaceInput({ value, onChange, className, disabled, place
     <div className="relative">
       <input className={className} disabled={disabled} placeholder={placeholder} value={value} autoComplete="off" onChange={(e) => { setOpen(true); onChange(e.target.value) }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)} />
       {open && list.length > 0 && (
-        <ul className="absolute inset-x-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-xl bg-white py-1 shadow-xl ring-1 ring-amber-200" translate="no">
+        // in the flow of the page, so a form inside a scrolling sheet never cuts the list off
+        <ul className="mt-1 max-h-44 overflow-y-auto rounded-xl bg-white py-1 shadow-lg ring-1 ring-amber-200" translate="no">
           {list.map((p) => (
             <li key={p.label}>
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange(p.label); setOpen(false) }} className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[13px] text-slate-700 hover:bg-amber-50">

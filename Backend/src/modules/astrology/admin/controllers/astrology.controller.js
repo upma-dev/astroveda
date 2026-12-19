@@ -12,6 +12,8 @@ import { AstroService, Horoscope, AstroReport } from '../models/astroContent.mod
 import { AiGuide, seedGuides } from '../../../user/aiGuides.js';
 import { Transaction, Payout } from '../models/finance.model.js';
 import { Product } from '../../../ecommerce/admin/models/catalog.model.js';
+import { Order } from '../../../ecommerce/admin/models/order.model.js';
+import { erasePartner } from '../../../vendor/controllers/vendor.controller.js';
 import { Banner, PushNotification } from '../models/marketing.model.js';
 import mongoose from 'mongoose';
 import { AUDIENCE_RESOLVERS, THEMES, deliver } from '../../../../core/notifications/broadcast.service.js';
@@ -27,22 +29,58 @@ const refCustomer = { path: 'customer', select: 'name phone' };
 
 export const customers = makeCrud(Customer, { search: ['name', 'phone', 'city'], filters: ['status'] });
 export const astrologers = makeCrud(Astrologer, { search: ['name', 'phone', 'category', 'languages'], filters: ['status', 'category', 'accountType'] });
-/** Everyone who sells products: vendors, plus astrologers who have listed at least one. With their product counts. */
+/** The admin removes a vendor, with the same checks as when the vendor does it. Astrologers are managed on their own page. */
+export const removeSeller = asyncHandler(async (req, res) => {
+  const v = mongoose.isValidObjectId(req.params.id) && await Astrologer.findOne({ _id: req.params.id, accountType: 'vendor', status: { $ne: 'deleted' } });
+  if (!v) throw new ApiError(404, 'Vendor not found');
+  await erasePartner(v);
+  sendResponse(res, 200, 'Vendor deleted', { id: req.params.id });
+});
+/** Everyone who sells products: vendors, plus astrologers who have listed at least one. With their products, rating, earnings and orders. */
 export const sellers = asyncHandler(async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const limit = Math.min(1000, Math.max(1, parseInt(req.query.limit, 10) || 20));
   const listed = (await Product.distinct('vendorId')).filter(Boolean);
-  const and = [{ $or: [{ accountType: 'vendor' }, { _id: { $in: listed } }] }];
+  const and = [{ $or: [{ accountType: 'vendor' }, { _id: { $in: listed } }] }, { status: { $ne: 'deleted' } }];
   if (typeof req.query.status === 'string' && req.query.status) and.push({ status: req.query.status });
   if (typeof req.query.search === 'string' && req.query.search.trim()) {
     const rx = new RegExp(req.query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    and.push({ $or: [{ name: rx }, { phone: rx }] });
+    and.push({ $or: [{ name: rx }, { phone: rx }, { city: rx }] });
   }
   const q = { $and: and };
   const [items, total] = await Promise.all([Astrologer.find(q).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(), Astrologer.countDocuments(q)]);
-  const counts = await Product.aggregate([{ $match: { vendorId: { $in: items.map((i) => i._id) } } }, { $group: { _id: '$vendorId', total: { $sum: 1 }, pending: { $sum: { $cond: [{ $eq: ['$approval', 'pending'] }, 1, 0] } } } }]);
+  const match = { $match: { vendorId: { $in: items.map((i) => i._id) } } };
+  const [counts, money, orders] = await Promise.all([
+    Product.aggregate([match, { $group: {
+      _id: '$vendorId',
+      total: { $sum: 1 },
+      pending: { $sum: { $cond: [{ $eq: ['$approval', 'pending'] }, 1, 0] } },
+      reviews: { $sum: '$reviewCount' },
+      stars: { $sum: { $multiply: ['$rating', '$reviewCount'] } },
+    } }]),
+    Payout.aggregate([match, { $group: { _id: { vendor: '$vendorId', status: '$status' }, earned: { $sum: '$earned' }, commission: { $sum: '$commission' }, payable: { $sum: '$payable' } } }]),
+    Order.aggregate([match, { $group: { _id: '$vendorId', total: { $sum: 1 }, open: { $sum: { $cond: [{ $in: ['$status', ['placed', 'confirmed', 'shipped', 'return_requested']] }, 1, 0] } } } }]),
+  ]);
   const by = new Map(counts.map((c) => [String(c._id), c]));
-  for (const i of items) Object.assign(i, { productCount: by.get(String(i._id))?.total || 0, pendingCount: by.get(String(i._id))?.pending || 0 });
+  const ordersBy = new Map(orders.map((o) => [String(o._id), o]));
+  for (const i of items) {
+    const id = String(i._id);
+    const p = by.get(id);
+    const mine = money.filter((m) => String(m._id.vendor) === id);
+    const sum = (field, status) => mine.filter((m) => !status || m._id.status === status).reduce((n, m) => n + m[field], 0);
+    Object.assign(i, {
+      productCount: p?.total || 0,
+      pendingCount: p?.pending || 0,
+      reviewCount: p?.reviews || 0,
+      productRating: p?.reviews ? Math.round((p.stars / p.reviews) * 10) / 10 : 0,
+      earned: sum('earned'),
+      commission: sum('commission'),
+      unpaid: sum('payable', 'pending'),
+      paid: sum('payable', 'settled'),
+      orderCount: ordersBy.get(id)?.total || 0,
+      openOrders: ordersBy.get(id)?.open || 0,
+    });
+  }
   sendResponse(res, 200, 'OK', { items, total, page, pages: Math.max(1, Math.ceil(total / limit)) });
 });
 

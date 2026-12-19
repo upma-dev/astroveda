@@ -1,4 +1,5 @@
 import express from 'express';
+import { liveSession, logout } from '../../../core/auth/session.js';
 import * as c from '../controllers/vendor.controller.js';
 import { selfieRoutes } from '../../selfie/selfie.js';
 import { uploadPrivate, viewPrivate } from '../../../core/secure/privateFiles.js';
@@ -6,13 +7,9 @@ import { Astrologer } from '../../astrology/admin/models/astrologer.model.js';
 
 const router = express.Router();
 
-// a token of a deleted account stops working at once
-router.use(async (req, res, next) => {
-  try {
-    if (!(await Astrologer.exists({ _id: req.user.sub, status: { $ne: 'deleted' } }))) return res.status(401).json({ success: false, message: 'This account no longer exists' });
-    next();
-  } catch (e) { next(e); }
-});
+// a token of a deleted account, or one from before a logout, stops working at once
+router.use(liveSession(Astrologer));
+router.post('/logout', logout(Astrologer));
 router.use('/selfie', selfieRoutes);
 const myPhone = async (req) => (await Astrologer.findById(req.user.sub).select('phone').lean())?.phone;
 router.post('/private', uploadPrivate(myPhone));

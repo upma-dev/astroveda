@@ -11,7 +11,7 @@ const ROLES = ['USER', 'VENDOR'];
 
 const readRequest = (body = {}) => {
   const phone = normalizePhone(body.phone);
-  if (!phone) throw new ApiError(400, 'Enter a valid 10-digit mobile number');
+  if (!phone) throw new ApiError(400, 'Enter a valid mobile number: 10 digits, starting with 6, 7, 8 or 9');
   if (!ROLES.includes(body.role)) throw new ApiError(400, 'role must be USER or VENDOR');
   // "login" is the safe default: an app that forgets to say so can never create an account by accident.
   const accountType = body.role === 'VENDOR' && ['astrologer', 'vendor'].includes(body.accountType) ? body.accountType : null;

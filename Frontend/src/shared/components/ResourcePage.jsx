@@ -22,6 +22,8 @@ import useAutoRetry from '@/shared/hooks/useAutoRetry'
  *   canCreate, canEdit, canDelete,        // default true when `fields` / endpoint allow
  *   actions: [{ label, tone, when(row), patch | request{method,url(row),body(row)}, fields, confirm }],
  *   exportName, pageSize, embedded,
+ *   maxColumns,                           // columns kept in the short table (default 6)
+ *   actions[].icon                        // short table: also shown as an icon button in the row
  *   detailOnClick                         // short table; a click on a row opens every column (also `inDetail` ones) and the buttons
  * }
  */
@@ -29,7 +31,7 @@ export default function ResourcePage({ config }) {
   const {
     title, endpoint, columns, filters = [], baseParams, fields, defaultValues, actions = [],
     searchPlaceholder = 'Search…', pageSize = 10, exportName, embedded, canCreate = true, canEdit = true, canDelete = true,
-    addLabel = 'Add new',
+    addLabel = 'Add new', maxColumns = 6,
   } = config
 
   const [rows, setRows] = useState([])
@@ -118,8 +120,9 @@ export default function ResourcePage({ config }) {
     if (ok) setForm(null)
   }
 
+  const deletable = (row) => canDelete && fields && (!config.deleteWhen || config.deleteWhen(row))
   const remove = (row) =>
-    setConfirm({ message: 'Delete this record? This cannot be undone.', run: () => run(() => adminAPI.remove(endpoint, row._id), 'Deleted') })
+    setConfirm({ message: config.deleteMessage || 'Delete this record? This cannot be undone.', run: () => run(() => adminAPI.remove(endpoint, row._id), 'Deleted') })
 
   // ---------- row actions ----------
   const performAction = (action, row, extra = {}) => {
@@ -198,10 +201,10 @@ export default function ResourcePage({ config }) {
   const detail = config.detailOnClick ?? (actions.length > 0 || columns.length > 6)
   const shown = (() => {
     const list = columns.filter((c) => !c.inDetail)
-    if (!detail || list.length <= 6) return list
+    if (!detail || list.length <= maxColumns) return list
     // the first columns say what the record is; status and switches must stay in view
-    const keep = new Set([...list.slice(0, 3), ...list.filter((c) => c.key === 'status' || c.type === 'toggle')].slice(0, 6))
-    for (const c of list) if (keep.size < 6) keep.add(c)
+    const keep = new Set([...list.slice(0, 3), ...list.filter((c) => c.key === 'status' || c.type === 'toggle')].slice(0, maxColumns))
+    for (const c of list) if (keep.size < maxColumns) keep.add(c)
     return list.filter((c) => keep.has(c))
   })()
   // a click on a link, button or switch inside the row does its own job
@@ -216,7 +219,7 @@ export default function ResourcePage({ config }) {
         <Button key={a.label} size="sm" variant={a === next ? 'gold' : a.tone || 'outline'} className="whitespace-nowrap px-2.5 py-1 text-[11px]" disabled={busy} onClick={() => onAction(a, row)}>{a === next ? `Next: ${a.label} →` : a.label}</Button>
       ))}
       {showEdit && <Button size="sm" variant="outline" className="px-2 py-1" onClick={() => openForm(row)} aria-label="Edit"><Pencil className="h-3 w-3" /></Button>}
-      {canDelete && fields && <Button size="sm" variant="outline" className="px-2 py-1 text-rose-600" onClick={() => remove(row)} aria-label="Delete"><Trash2 className="h-3 w-3" /></Button>}
+      {deletable(row) && <Button size="sm" variant="outline" className="px-2 py-1 text-rose-600" onClick={() => remove(row)} aria-label="Delete"><Trash2 className="h-3 w-3" /></Button>}
     </>
   )
 
@@ -300,7 +303,8 @@ export default function ResourcePage({ config }) {
                     <div className="flex flex-nowrap items-center justify-center gap-1.5">
                       <Button size="sm" variant="outline" className="px-2 py-1" onClick={() => setOpenRow(row)} aria-label="View details" title="View details and actions"><Eye className="h-3.5 w-3.5" /></Button>
                       {showEdit && <Button size="sm" variant="outline" className="px-2 py-1" onClick={() => openForm(row)} aria-label="Edit" title="Edit"><Pencil className="h-3.5 w-3.5" /></Button>}
-                      {canDelete && fields && <Button size="sm" variant="outline" className="px-2 py-1 text-rose-600" onClick={() => remove(row)} aria-label="Delete" title="Delete"><Trash2 className="h-3.5 w-3.5" /></Button>}
+                      {actions.filter((a) => a.icon && (!a.when || a.when(row))).map((a) => <Button key={a.label} size="sm" variant="outline" className={cn('px-2 py-1', a.tone === 'danger' && 'text-amber-600', a.tone === 'success' && 'text-emerald-600')} disabled={busy} onClick={() => onAction(a, row)} aria-label={a.label} title={a.label}><a.icon className="h-3.5 w-3.5" /></Button>)}
+                      {deletable(row) && <Button size="sm" variant="outline" className="px-2 py-1 text-rose-600" onClick={() => remove(row)} aria-label="Delete" title="Delete"><Trash2 className="h-3.5 w-3.5" /></Button>}
                     </div>
                   </td>
                 )}

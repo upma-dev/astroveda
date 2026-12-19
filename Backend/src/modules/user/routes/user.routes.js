@@ -2,6 +2,7 @@ import rateLimit from 'express-rate-limit';
 import { uploadImage } from '../../uploads/upload.controller.js';
 import { supportUser } from '../../ecommerce/support/support.js';
 import express from 'express';
+import { liveSession, logout } from '../../../core/auth/session.js';
 import { Customer } from '../../astrology/admin/models/customer.model.js';
 import * as c from '../controllers/user.controller.js';
 import * as kd from '../controllers/kundli.controller.js';
@@ -12,13 +13,9 @@ import { searchPlaces } from '../places.js';
 
 const router = express.Router();
 
-// a token of a deleted account stops working at once
-router.use(async (req, res, next) => {
-  try {
-    if (!(await Customer.exists({ _id: req.user.sub, status: { $ne: 'deleted' } }))) return res.status(401).json({ success: false, message: 'This account no longer exists' });
-    next();
-  } catch (e) { next(e); }
-});
+// a token of a deleted account, or one from before a logout, stops working at once
+router.use(liveSession(Customer));
+router.post('/logout', logout(Customer));
 
 router.get('/me', c.getMe);
 router.patch('/me', c.updateMe);

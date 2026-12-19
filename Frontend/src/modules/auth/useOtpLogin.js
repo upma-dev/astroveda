@@ -39,6 +39,8 @@ export default function useOtpLogin({ mode, role, home, onboarding = false, acco
     // the popup's button: move to the other option, keeping the typed number
     switchFromNotice: () => setIntent(notice?.code === 'NOT_REGISTERED' ? 'signup' : 'login'),
     phone, otp, name, step, hint, loading,
+    // Indian mobile numbers start with 6, 7, 8 or 9: said as soon as the first digit is typed
+    phoneError: phone && !/^[6-9]/.test(phone) ? 'A mobile number starts with 6, 7, 8 or 9' : '',
     setPhone: (v) => setPhone(v.replace(/\D/g, '').slice(0, 10)),
     setOtp: (v) => setOtp(v.replace(/\D/g, '').slice(0, 6)),
     setName,

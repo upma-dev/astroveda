@@ -18,7 +18,7 @@ export const registerPartner = asyncHandler(async (req, res) => {
   const set = cleanPartnerProfile(req.body);
   const name = set.name || verifiedName;
   const profile = { ...set, name };
-  assertComplete(profile, await getRequirements(accountType));
+  assertComplete(profile, await getRequirements(accountType), accountType);
   // a vendor has no consultations, so nothing consultation-related is stored for them
   if (accountType === 'vendor') for (const k of ['category', 'experience', 'languages', 'servicesOffered', 'servicePrices', 'requestedCharge', 'availability']) delete profile[k];
 

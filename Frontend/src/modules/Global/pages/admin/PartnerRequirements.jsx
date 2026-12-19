@@ -36,11 +36,12 @@ export default function PartnerRequirements() {
             <ul className="space-y-1.5">
               {cfg.catalog.filter((f) => f.for.includes(type)).map((f) => {
                 const on = cfg[type].required.includes(f.key)
+                const locked = cfg[type].locked?.includes(f.key)
                 return (
                   <li key={f.key}>
                     <label className={cn('flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm', on ? 'border-indigo-300 bg-indigo-50 text-indigo-900' : 'border-slate-200 text-slate-600')}>
-                      <input type="checkbox" checked={on} onChange={() => toggle(type, f.key)} />{f.label}
-                      {on && <span className="ml-auto text-[11px] font-semibold uppercase tracking-wide text-indigo-600">Required</span>}
+                      <input type="checkbox" checked={on} disabled={locked} onChange={() => toggle(type, f.key)} />{f.label}
+                      {on && <span className="ml-auto text-[11px] font-semibold uppercase tracking-wide text-indigo-600">{locked ? 'Always required' : 'Required'}</span>}
                     </label>
                   </li>
                 )

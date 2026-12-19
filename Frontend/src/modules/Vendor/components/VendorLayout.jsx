@@ -66,7 +66,11 @@ export default function VendorLayout() {
     ? [{ ...links[0], label: 'Home' }, { ...byEnd('/products'), label: 'Products' }, { ...byEnd('/orders'), label: 'Orders', main: true }, { ...byEnd('/earnings'), label: 'Earnings' }, { ...byEnd('/profile'), label: 'Profile' }]
     : [{ ...links[0], label: 'Home' }, { ...byEnd('/consultations'), label: 'Consults' }, { ...byEnd('/live'), label: 'Go Live', main: true }, { ...byEnd('/earnings'), label: 'Earnings' }, { ...byEnd('/profile'), label: 'Profile' }]
 
-  const logout = () => { clearSession('vendor'); navigate(isVendor ? '/vendor/login' : '/astrologer/login', { replace: true }) }
+  const logout = async () => {
+    await appAPI.post('/vendor/logout').catch(() => {}) // the server forgets the session; offline we still sign out here
+    clearSession('vendor')
+    navigate(isVendor ? '/vendor/login' : '/astrologer/login', { replace: true })
+  }
   // the switch opens the camera first; the change is saved only with that selfie
   const [switching, setSwitching] = useState(null) // true / false: the state being asked for
   const toggleOnline = (isOnline) => setSwitching(isOnline)

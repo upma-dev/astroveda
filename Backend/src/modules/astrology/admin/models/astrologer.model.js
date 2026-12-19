@@ -43,6 +43,7 @@ const astrologerSchema = new mongoose.Schema(
     certifications: [{ title: String, url: String }],
     documents: [{ title: String, url: String }],
     city: { type: String, default: '' },
+    loggedOutAt: { type: Date, default: null }, // tokens issued before this no longer work
     // where parcels are picked up from, for distance-based delivery charges
     lat: { type: Number, default: null },
     lng: { type: Number, default: null },

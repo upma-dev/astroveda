@@ -11,6 +11,7 @@ import { formatINR } from '@/shared/utils/format'
 import { cn } from '@/shared/utils/cn'
 import { lineKey, useCart } from '@user/context/CartContext'
 import { Empty } from '@user/components/common'
+import AddressInput from '@user/components/AddressInput'
 
 export default function Cart() {
   const cart = useCart()
@@ -136,11 +137,10 @@ export default function Cart() {
         {(!useSaved) && (
           <div className="space-y-2">
             {spot && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">📍 Filled from your current location. Please add your house number.</p>}
-            <input className={inputClass} placeholder="House no, street, area" value={custom.line} onChange={(e) => setCustom({ ...custom, line: e.target.value })} />
-            <div className="grid grid-cols-2 gap-2">
-              <input className={inputClass} placeholder="City" value={custom.city} onChange={(e) => setCustom({ ...custom, city: e.target.value })} />
-              <input className={inputClass} placeholder="Pincode" value={custom.pincode} onChange={(e) => setCustom({ ...custom, pincode: e.target.value })} />
-            </div>
+            {/* a picked street also marks the delivery spot; a picked city alone is too rough for that */}
+            <AddressInput className={inputClass} placeholder="House no, street, area" value={custom.line} near={custom.city} onChange={(line) => setCustom({ ...custom, line })} onPick={(p) => { setCustom({ line: p.line || custom.line, city: p.city || custom.city, pincode: p.pincode || custom.pincode }); if (p.line) setSpot([p.lat, p.lng]) }} />
+            <AddressInput className={inputClass} placeholder="City" value={custom.city} onChange={(city) => setCustom({ ...custom, city })} onPick={(p) => setCustom({ ...custom, city: p.city || custom.city, pincode: p.pincode || custom.pincode })} />
+            <input className={inputClass} placeholder="Pincode" value={custom.pincode} onChange={(e) => setCustom({ ...custom, pincode: e.target.value })} />
           </div>
         )}
         <div className="mt-3 border-t border-slate-100 pt-3">

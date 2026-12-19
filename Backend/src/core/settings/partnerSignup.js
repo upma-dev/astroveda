@@ -31,11 +31,14 @@ const DEFAULTS = {
   vendor: ['bio', 'pan', 'aadhaar', 'bank'],
 };
 
+// a vendor sells goods for money, so these are compulsory whatever the admin's settings say
+const LOCKED = { astrologer: [], vendor: ['pan', 'aadhaar', 'bank', 'gst', 'businessProof'] };
+
 const sanitize = (v) => {
   const out = {};
   for (const type of BOTH) {
     const list = Array.isArray(v?.[type]?.required) ? v[type].required : DEFAULTS[type];
-    out[type] = { required: [...new Set(list)].filter((k) => PARTNER_FIELDS[k]?.for.includes(type)) };
+    out[type] = { required: [...new Set([...list, ...LOCKED[type]])].filter((k) => PARTNER_FIELDS[k]?.for.includes(type)), locked: LOCKED[type] };
   }
   return out;
 };
@@ -45,8 +48,12 @@ export const getRequirements = async (accountType) => sanitize((await Setting.fi
 // KYC items live inside `kyc`: each one needs all of its parts
 const KYC_PARTS = { pan: ['panNumber', 'panImageUrl'], aadhaar: ['aadhaarNumber', 'aadhaarFrontUrl'], bank: ['bankHolder', 'bankAccount', 'bankIfsc'], gst: ['gstin', 'gstImageUrl'], businessProof: ['businessProofUrl'] };
 
-const filled = (set, key) => {
-  if (KYC_PARTS[key]) return KYC_PARTS[key].every((p) => typeof set.kyc?.[p] === 'string' && set.kyc[p].trim() !== '');
+// a vendor also has to show the back of the Aadhaar card and a cheque / passbook
+const VENDOR_PARTS = { aadhaar: [...KYC_PARTS.aadhaar, 'aadhaarBackUrl'], bank: [...KYC_PARTS.bank, 'bankProofUrl'] };
+
+const filled = (set, key, accountType) => {
+  const parts = (accountType === 'vendor' && VENDOR_PARTS[key]) || KYC_PARTS[key];
+  if (parts) return parts.every((p) => typeof set.kyc?.[p] === 'string' && set.kyc[p].trim() !== '');
   const v = set[key];
   if (Array.isArray(v)) return v.length > 0;
   if (typeof v === 'number') return true; // 0 years of experience is still an answer
@@ -54,8 +61,8 @@ const filled = (set, key) => {
 };
 
 /** Throws a 400 naming every compulsory item that is still empty. */
-export const assertComplete = (set, required) => {
-  const missing = required.filter((k) => !filled(set, k));
+export const assertComplete = (set, required, accountType) => {
+  const missing = required.filter((k) => !filled(set, k, accountType));
   if (missing.length) {
     throw new ApiError(400, `Please complete: ${missing.map((k) => PARTNER_FIELDS[k].label).join(', ')}`, { code: 'INCOMPLETE_PROFILE', fields: missing });
   }

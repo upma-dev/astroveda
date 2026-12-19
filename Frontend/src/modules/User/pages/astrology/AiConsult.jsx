@@ -8,6 +8,7 @@ import { cn } from '@/shared/utils/cn'
 import { PageHead, field } from '@user/components/KundliBits'
 import { Spinner, ErrorNote, Avatar } from '@user/components/common'
 import { formatINR } from '@/shared/utils/format'
+import FreeChatPopup from '@user/components/FreeChatPopup'
 
 const API = `${import.meta.env.VITE_API_URL || ''}/api/v1/user/ai-consult`
 const IDEAS = ['When is a good time for my marriage?', 'What does my career look like?', 'How is my current Dasha?', 'Which gemstone or colour suits me?']
@@ -44,6 +45,7 @@ function KeepTalking({ timeUp }) {
 
 export default function AiConsult() {
   const { data: st, loading, error, reload, setData } = useApi('/user/ai-consult/status')
+  const { data: home } = useApi('/user/home') // for the admin's free chat card: this is the first page after login
   const [msgs, setMsgs] = useState([])
   const [query, setQuery] = useSearchParams()
   const [input, setInput] = useState(query.get('ask') || '') // a question picked on the home screen, ready to send
@@ -122,6 +124,7 @@ export default function AiConsult() {
 
   return (
     <div className="flex min-h-[calc(100vh-11rem)] flex-col pb-2">
+      {home && <FreeChatPopup cfg={home.homeConfig || {}} />}
       <PageHead title="AI Astrologer" subtitle="Ask questions based on your own birth chart" />
 
       <div className="no-scrollbar mb-2 flex gap-2 overflow-x-auto px-4">
@@ -141,7 +144,7 @@ export default function AiConsult() {
       </div>
 
       {!me.complete && (
-        <Link to="/user/profile" className="mx-4 mt-2 block rounded-xl bg-amber-50 p-2.5 text-[12px] text-amber-800">Add your date, time and place of birth in Profile so the AI can answer from your chart. <b className="underline">Open Profile</b></Link>
+        <Link to="/user/profile" className="mx-4 mt-2 block rounded-xl bg-amber-50 p-2.5 text-[12px] text-amber-800">Add your date of birth in Profile so the AI can answer from your chart. Time of birth is not required. <b className="underline">Open Profile</b></Link>
       )}
       {me.complete && !me.hasPlace && <p className="mx-4 mt-2 rounded-xl bg-amber-50 p-2.5 text-[12px] text-amber-800">Your place of birth did not match a city in our list, so the Ascendant could not be worked out. Enter the nearest large city in Profile.</p>}
 

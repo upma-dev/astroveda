@@ -132,7 +132,8 @@ function PartnerLogin({ kind, onSwitchKind, onBack }) {
                   <span className="flex items-center rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm text-slate-600">+91</span>
                   <input id="vphone" inputMode="numeric" className={inputClass} placeholder="10-digit number" value={f.phone} onChange={(e) => f.setPhone(e.target.value)} />
                 </div>
-                <Button type="submit" variant="gold" loading={f.loading} disabled={f.phone.length !== 10 || (needName && f.name.trim().length < 2)} className="mt-5 w-full">Send OTP</Button>
+                {f.phoneError && <p className="mt-2 text-xs font-medium text-rose-600">{f.phoneError}</p>}
+                <Button type="submit" variant="gold" loading={f.loading} disabled={f.phone.length !== 10 || Boolean(f.phoneError) || (needName && f.name.trim().length < 2)} className="mt-5 w-full">Send OTP</Button>
               </form>
             ) : (
               <form onSubmit={f.verify}>

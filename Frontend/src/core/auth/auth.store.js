@@ -23,6 +23,11 @@ export const getAdmin = () => getProfile('admin')
 export const setSession = (token, profile, role = 'admin') => {
   localStorage.setItem(KEYS[role][0], token)
   localStorage.setItem(KEYS[role][1], JSON.stringify(profile))
+  // after every login: the language screen first, then the free chat card
+  if (role === 'user') {
+    sessionStorage.setItem('as_ask_language', '1')
+    sessionStorage.removeItem('as_free_chat_popup')
+  }
 }
 
 export const updateProfile = (profile, role) => localStorage.setItem(KEYS[role][1], JSON.stringify(profile))
@@ -31,4 +36,6 @@ export const clearSession = (role = 'admin') => {
   window.dispatchEvent(new CustomEvent('as:logout', { detail: { role, auth: getToken(role) } }))
   localStorage.removeItem(KEYS[role][0])
   localStorage.removeItem(KEYS[role][1])
+  // things remembered only for that person's visit: the next login starts fresh (and sees the free chat card again)
+  if (role === 'user') for (const k of ['as_free_chat_popup', 'as_current_place', 'as_ask_language']) sessionStorage.removeItem(k)
 }

@@ -1,5 +1,6 @@
 import PlaceInput from '@user/components/PlaceInput'
 import LanguageSelect from '@user/components/LanguageSelect'
+import AddressInput from '@user/components/AddressInput'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Plus, Trash2, LogOut, Crown, ChevronRight, Camera, Loader2, Pencil, Package, LifeBuoy, FileText, UserX } from 'lucide-react'
@@ -10,6 +11,7 @@ import { appAPI, apiError, uploadImage } from '@/services/api'
 import { clearSession, updateProfile } from '@/core/auth/auth.store'
 import { Button, Modal, inputClass } from '@/shared/components/ui'
 import TimePicker12 from '@/shared/components/TimePicker12'
+import DateSelect from '@/shared/components/DateSelect'
 import shrinkImage from '@/shared/utils/shrinkImage'
 import { cn } from '@/shared/utils/cn'
 import { Spinner, ErrorNote, Avatar } from '@user/components/common'
@@ -40,6 +42,7 @@ export default function Profile() {
   if (loading || !form) return error ? <ErrorNote message={error} onRetry={reload} /> : <Spinner />
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
+  const fillAddr = (i, p) => setForm((f) => ({ ...f, addresses: f.addresses.map((a, n) => (n === i ? { ...a, line: p.line || a.line, city: p.city || a.city, pincode: p.pincode || a.pincode } : a)) }))
   const setAddr = (i, k, v) => setForm((f) => ({ ...f, addresses: f.addresses.map((a, n) => (n === i ? { ...a, [k]: v } : a)) }))
 
   const save = async (patch = form) => {
@@ -77,7 +80,10 @@ export default function Profile() {
   }
   const removePhoto = async () => { try { const saved = await appAPI.patch('/user/me', { photoUrl: '' }); updateProfile(saved, 'user'); set('photoUrl', '') } catch (err) { toast.error(apiError(err)) } }
 
-  const logout = () => { clearSession('user'); localStorage.removeItem('as_cart'); navigate('/user/login', { replace: true }) }
+  const logout = async () => {
+    await appAPI.post('/user/logout').catch(() => {}) // the server forgets the session; offline we still sign out here
+    clearSession('user'); localStorage.removeItem('as_cart'); navigate('/user/login', { replace: true })
+  }
   const deleteAccount = async () => {
     setBusy(true)
     try {
@@ -117,7 +123,7 @@ export default function Profile() {
             <F label="Mobile"><input className={`${inputClass} bg-slate-50`} value={form.phone} disabled /><p className="mt-1 text-[11px] text-slate-400">Your mobile number is your login, so it cannot be changed here. Contact support to change it.</p></F>
             <F label="Email"><input type="email" className={inputClass} value={form.email || ''} onChange={(e) => set('email', e.target.value)} /></F>
             <h2 className="pt-2 font-semibold text-slate-900">Birth details (used for Kundli)</h2>
-            <F label="Date of birth"><input type="date" className={inputClass} value={form.dob || ''} max={new Date().toISOString().slice(0, 10)} onChange={(e) => set('dob', e.target.value)} /></F>
+            <F label="Date of birth"><DateSelect value={form.dob || ''} onChange={(d) => set('dob', d)} /></F>
             <F label="Time of birth"><TimePicker12 value={form.birthTime || ''} onChange={(v) => set('birthTime', v)} /></F>
             <F label="Birth place">
               <PlaceInput className={inputClass} value={form.birthPlace || ''} onChange={(v) => set('birthPlace', v)} />
@@ -133,10 +139,11 @@ export default function Profile() {
             <View label="Name" value={form.name} />
             <View label="Mobile" value={form.phone} />
             <View label="Email" value={form.email} />
-            <View label="Date of birth" value={form.dob} />
+            <View label="Date of birth" value={form.dob && form.dob.split('-').reverse().join('-')} />
             <View label="Time of birth" value={form.birthTime && new Date(`1970-01-01T${form.birthTime}`).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })} />
             <View label="Birth place" value={form.birthPlace} />
             <View label="Gender" value={GENDERS[form.gender]} />
+            <View label="Interested in" value={(form.interests || []).join(', ')} />
           </div>
         )}
       </div>
@@ -161,11 +168,9 @@ export default function Profile() {
               <input className={inputClass} placeholder="Label (Home, Office)" value={a.label || ''} onChange={(e) => setAddr(i, 'label', e.target.value)} />
               <button onClick={() => set('addresses', form.addresses.filter((_, n) => n !== i))} className="text-rose-500" aria-label="Remove address"><Trash2 className="h-5 w-5" /></button>
             </div>
-            <input className={inputClass} placeholder="Address" value={a.line || ''} onChange={(e) => setAddr(i, 'line', e.target.value)} />
-            <div className="grid grid-cols-2 gap-2">
-              <input className={inputClass} placeholder="City" value={a.city || ''} onChange={(e) => setAddr(i, 'city', e.target.value)} />
-              <input className={inputClass} placeholder="Pincode" value={a.pincode || ''} onChange={(e) => setAddr(i, 'pincode', e.target.value)} />
-            </div>
+            <AddressInput className={inputClass} placeholder="Address" value={a.line || ''} near={a.city || ''} onChange={(t) => setAddr(i, 'line', t)} onPick={(p) => fillAddr(i, p)} />
+            <AddressInput className={inputClass} placeholder="City" value={a.city || ''} onChange={(t) => setAddr(i, 'city', t)} onPick={(p) => fillAddr(i, { ...p, line: '' })} />
+            <input className={inputClass} placeholder="Pincode" value={a.pincode || ''} onChange={(e) => setAddr(i, 'pincode', e.target.value)} />
           </div>
         ) : (
           <div key={i} className="mb-2 rounded-xl bg-slate-50 p-3 text-sm"><p className="font-semibold text-slate-800">{a.label}</p><p className="text-slate-600">{[a.line, a.city, a.pincode].filter(Boolean).join(', ')}</p></div>

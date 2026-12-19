@@ -112,7 +112,8 @@ export default function VendorOnboarding({ name, accountType = 'astrologer', reg
   const required = new Set(rules.data?.[accountType]?.required || [])
   const need = (k) => required.has(k)
   const star = (k) => (need(k) ? STAR : null)
-  const KYC_PARTS = { pan: ['panNumber', 'panImageUrl'], aadhaar: ['aadhaarNumber', 'aadhaarFrontUrl'], bank: ['bankHolder', 'bankAccount', 'bankIfsc'], gst: ['gstin', 'gstImageUrl'], businessProof: ['businessProofUrl'] }
+  const vendor = accountType === 'vendor' // a vendor also uploads the Aadhaar back side and a cheque / passbook
+  const KYC_PARTS = { pan: ['panNumber', 'panImageUrl'], aadhaar: ['aadhaarNumber', 'aadhaarFrontUrl', ...(vendor ? ['aadhaarBackUrl'] : [])], bank: ['bankHolder', 'bankAccount', 'bankIfsc', ...(vendor ? ['bankProofUrl'] : [])], gst: ['gstin', 'gstImageUrl'], businessProof: ['businessProofUrl'] }
   const kycOk = (...keys) => keys.every((k) => KYC_PARTS[k].every((p) => String(f.kyc[p] || '').trim() !== ''))
   const has = (k) => (KYC_PARTS[k] ? kycOk(k) : Array.isArray(f[k]) ? f[k].length > 0 : typeof f[k] === 'number' ? true : String(f[k] ?? '').trim() !== '')
   // a section can be passed only when every compulsory item in it is filled
@@ -215,7 +216,7 @@ export default function VendorOnboarding({ name, accountType = 'astrologer', reg
               {text('aadhaarNumber', 'Aadhaar number', { placeholder: '12 digit number', max: 14, mode: 'numeric' })}
               <div className="grid grid-cols-2 gap-3">
                 <ImageSlot label="Front side" url={f.kyc.aadhaarFrontUrl} onChange={(u) => kyc('aadhaarFrontUrl', u)} token={token} />
-                <ImageSlot label="Back side (optional)" url={f.kyc.aadhaarBackUrl} onChange={(u) => kyc('aadhaarBackUrl', u)} token={token} />
+                <ImageSlot label={vendor ? 'Back side' : 'Back side (optional)'} url={f.kyc.aadhaarBackUrl} onChange={(u) => kyc('aadhaarBackUrl', u)} token={token} />
               </div>
             </div>
             <div className="space-y-3 rounded-2xl border border-slate-200 p-3">
@@ -229,7 +230,7 @@ export default function VendorOnboarding({ name, accountType = 'astrologer', reg
                 {text('bankName', 'Bank name (optional)')}
                 {text('upi', 'UPI ID (optional)', { placeholder: 'name@bank' })}
               </div>
-              <ImageSlot label="Cancelled cheque / passbook (optional)" url={f.kyc.bankProofUrl} onChange={(u) => kyc('bankProofUrl', u)} token={token} />
+              <ImageSlot label={vendor ? 'Cancelled cheque / passbook' : 'Cancelled cheque / passbook (optional)'} url={f.kyc.bankProofUrl} onChange={(u) => kyc('bankProofUrl', u)} token={token} />
             </div>
             {accountType === 'vendor' && (
               <>

@@ -14,7 +14,6 @@ export const BUILTIN_FIELDS = {
   birthTime: { label: 'Time of birth', type: 'time' },
   birthPlace: { label: 'Birth place', type: 'text' },
   interests: { label: 'What do you need help with?', type: 'topics' },
-  language: { label: 'Preferred language for consultation', type: 'language' },
   address: { label: 'Delivery address', type: 'address' },
   familyMembers: { label: 'Family members', type: 'family' },
 };
@@ -23,7 +22,7 @@ const S = '/seed/signup/';
 export const DEFAULT_STEPS = [
   { key: 'about', title: 'About you', hint: 'So that astrologers can address you properly', image: `${S}name.jpg`, enabled: true, optional: false, fields: ['name', 'gender', 'email'] },
   { key: 'birth', title: 'Birth details', hint: 'Used to prepare your Kundli and daily horoscope', image: `${S}tob.jpg`, enabled: true, optional: true, fields: ['dob', 'birthTime', 'birthPlace'] },
-  { key: 'interests', title: 'What do you need help with?', hint: 'We will show the most relevant astrologers first', image: `${S}gender.jpg`, enabled: true, optional: true, fields: ['interests', 'language'] },
+  { key: 'interests', title: 'What do you need help with?', hint: 'We will show the most relevant astrologers first', image: `${S}gender.jpg`, enabled: true, optional: true, fields: ['interests'] },
   { key: 'address', title: 'Saved address', hint: 'For delivery of gemstones, rudraksha and other products', image: `${S}pob.jpg`, enabled: true, optional: true, fields: ['address'] },
   { key: 'family', title: 'Family members', hint: 'Book kundli and consultations for your family too', image: `${S}dob.jpg`, enabled: true, optional: true, fields: ['familyMembers'] },
 ].map((s) => ({ ...s, fields: s.fields.map((key) => ({ key, ...BUILTIN_FIELDS[key], required: key === 'name', enabled: true })) }));

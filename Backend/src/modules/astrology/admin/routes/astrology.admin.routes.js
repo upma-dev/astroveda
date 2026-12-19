@@ -52,7 +52,7 @@ router.post('/disputes/:id/resolve', c.resolveDispute);
 router.post('/payouts/:id/settle', c.settlePayout);
 router.post('/push-notifications/send', c.sendPush);
 // the Vendors page: its own list, the same create / edit as any partner
-mountCrud(router, '/sellers', { ...c.astrologers, list: c.sellers }, { remove: false });
+mountCrud(router, '/sellers', { ...c.astrologers, list: c.sellers, remove: c.removeSeller });
 mountCrud(router, '/auto-messages', sc.autoMessages);
 mountCrud(router, '/selfies', selfieCrud, { create: false, update: false, remove: false });
 router.get('/selfies/:id/image', selfieImage);

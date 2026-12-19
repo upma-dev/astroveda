@@ -14,7 +14,14 @@ const PERKS = ['Answers from your own birth chart', 'Instant reply, any time', '
 export default function FreeChatPopup({ cfg }) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(() => !sessionStorage.getItem(SEEN))
-  const on = open && cfg.showPopup !== false
+  // the language screen comes first: the card waits for it
+  const [waiting, setWaiting] = useState(() => Boolean(sessionStorage.getItem('as_ask_language')))
+  useEffect(() => {
+    const done = () => setWaiting(false)
+    window.addEventListener('as:language-done', done)
+    return () => window.removeEventListener('as:language-done', done)
+  }, [])
+  const on = open && !waiting && cfg.showPopup !== false
   const { data } = useApi('/user/ai-consult/status', undefined, { enabled: on })
   const ready = on && data?.enabled
   useEffect(() => { if (ready) sessionStorage.setItem(SEEN, '1') }, [ready])

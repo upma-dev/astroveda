@@ -12,8 +12,7 @@ import UserOnboarding from '@user/components/UserOnboarding'
 import AccountNotice from '@/shared/components/AccountNotice'
 import { cn } from '@/shared/utils/cn'
 import LegalLinks from '@/shared/components/LegalLinks'
-import LanguagePicker from '@user/components/LanguagePicker'
-import { hasChosenLanguage, startTranslating } from '@/i18n/translate'
+import { startTranslating } from '@/i18n/translate'
 
 const WORDS = ['Career', 'Marriage', 'Health', 'Money']
 
@@ -34,7 +33,6 @@ function useKeyboardHeight() {
 
 /** User app sign-in: photo slideshow (set by the admin) behind a bottom sheet. */
 export default function UserLogin() {
-  const [chooseLanguage, setChooseLanguage] = useState(() => !hasChosenLanguage())
   useEffect(() => {
     let stop = null
     let left = false
@@ -50,7 +48,6 @@ export default function UserLogin() {
 
   return (
     <div style={themeVars(theme?.light?.astrology)} className="min-h-screen bg-brand-950 sm:py-4">
-      {chooseLanguage && <LanguagePicker onDone={() => setChooseLanguage(false)} />}
       <div style={kb ? { height: kb, minHeight: 0 } : undefined} className="relative mx-auto flex min-h-screen w-full max-w-md flex-col overflow-hidden bg-brand-900 sm:min-h-[calc(100vh-2rem)] sm:rounded-[2rem] sm:shadow-2xl sm:shadow-black/60 sm:ring-1 sm:ring-amber-400/30">
         <Slideshow images={f.step === 'onboarding' && stepImage ? [stepImage] : userLoginImages} />
         <div className="absolute inset-0 bg-gradient-to-b from-brand-950/70 via-brand-950/30 to-brand-950/90" />
@@ -88,7 +85,8 @@ export default function UserLogin() {
                 <span className="flex items-center rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm font-medium text-slate-600">+91</span>
                 <input aria-label="Mobile number" inputMode="numeric" autoFocus className={`${inputClass} rounded-xl py-3 text-base tracking-wider`} placeholder="Mobile number" value={f.phone} onChange={(e) => f.setPhone(e.target.value)} />
               </div>
-              <Button type="submit" variant="gold" loading={f.loading} disabled={f.phone.length !== 10} className="mt-4 w-full rounded-xl py-3 text-base">Continue</Button>
+              {f.phoneError && <p className="mt-2 text-xs font-medium text-rose-600">{f.phoneError}</p>}
+              <Button type="submit" variant="gold" loading={f.loading} disabled={f.phone.length !== 10 || Boolean(f.phoneError)} className="mt-4 w-full rounded-xl py-3 text-base">Continue</Button>
             </form>
           ) : (
             <form onSubmit={f.verify} onFocus={(e) => setTimeout(() => e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 250)}>

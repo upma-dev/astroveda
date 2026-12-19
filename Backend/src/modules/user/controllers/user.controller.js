@@ -49,6 +49,7 @@ export const updateMe = asyncHandler(async (req, res) => {
   const b = req.body || {};
   const set = {};
   for (const k of ['name', 'email', 'city', 'dob', 'birthTime', 'birthPlace']) if (typeof b[k] === 'string') set[k] = b[k].trim().slice(0, 120);
+  if (set.dob && !(/^\d{4}-\d{2}-\d{2}$/.test(set.dob) && set.dob >= '1900-01-01' && set.dob <= new Date().toISOString().slice(0, 10))) throw new ApiError(400, 'Please choose your date of birth again: the year is not right');
   if (['male', 'female', 'other', ''].includes(b.gender)) set.gender = b.gender;
   if (typeof b.photoUrl === 'string') set.photoUrl = /^(\/|https?:\/\/)/.test(b.photoUrl.trim()) ? b.photoUrl.trim().slice(0, 300) : '';
   if (Array.isArray(b.familyMembers)) {

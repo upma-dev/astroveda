@@ -8,6 +8,7 @@ const customerSchema = new mongoose.Schema(
     gender: { type: String, enum: ['male', 'female', 'other', ''], default: '' },
     dob: { type: String, default: '' },
     birthTime: { type: String, default: '' },
+    loggedOutAt: { type: Date, default: null }, // tokens issued before this no longer work
     birthPlace: { type: String, default: '' },
     city: { type: String, default: '' },
     photoUrl: { type: String, default: '' }, // profile picture (an upload path)
