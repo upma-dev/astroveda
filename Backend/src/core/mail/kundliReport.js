@@ -76,6 +76,8 @@ async function make(business, subject, draw, lang, limit) {
   const code = reportLanguage(lang);
   const words = code === 'hi' ? null : dictionary(code);
   if (code !== 'hi' && !words) throw new Error(`report words for "${code}" are incomplete`);
+  // a Hindi report writes the brand in Devanagari too, so the cover is not half English
+  if (code === 'hi') business = { ...business, name: business.name.replace(/Astrology/gi, 'एस्ट्रोलॉजी').replace(/Samadhan/gi, 'समाधान') };
   return render({ business, subject, draw, fonts: fontsFor(code), words, limit });
 }
 

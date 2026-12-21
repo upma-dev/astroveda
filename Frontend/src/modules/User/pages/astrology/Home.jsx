@@ -15,6 +15,7 @@ import KundliIcon from '@user/components/KundliIcon'
 import ServiceIcon from '@user/components/ServiceIcon'
 import YearlyHub from '@user/components/YearlyHub'
 import { Section, SeeAll, Spinner, ErrorNote, Avatar, ZODIAC, StaggerList, Item } from '@user/components/common'
+import SignName from '@user/components/SignName'
 
 const PERIODS = [['daily', 'Today'], ['weekly', 'This week'], ['monthly', 'This month']]
 
@@ -42,7 +43,7 @@ function MyHoroscope({ horoscope, needsDob }) {
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-700">{Z && <Z className="h-6 w-6" />}</span>
         <div className="min-w-[110px] flex-1">
           <p className="text-[11px] text-slate-500">Your horoscope</p>
-          <p className="font-[Outfit] text-[15px] font-semibold text-slate-900">{horoscope.sign}</p>
+          <p className="font-[Outfit] text-[15px] font-semibold text-slate-900"><SignName sign={horoscope.sign} /></p>
         </div>
         <div className="flex rounded-lg bg-slate-100 p-0.5">
           {PERIODS.map(([k, l]) => (

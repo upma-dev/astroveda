@@ -5,6 +5,7 @@ import { appAPI, apiError } from '@/services/api'
 import { cn } from '@/shared/utils/cn'
 import { PageHead, BirthFields, emptyPerson, field } from '@user/components/KundliBits'
 import { ZODIAC, Spinner, ErrorNote } from '@user/components/common'
+import SignName from '@user/components/SignName'
 import { TOPICS, defaultYear } from '@user/components/yearlyTopics'
 
 const button = 'w-full rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 py-3 text-[14px] font-bold text-indigo-950 shadow-md disabled:opacity-60'
@@ -42,7 +43,7 @@ function Page({ topic }) {
           <div className="grid grid-cols-4 gap-2">
             {Object.entries(ZODIAC).map(([name, Z]) => (
               <button key={name} aria-pressed={sign === name} onClick={() => setSign(sign === name && input === 'optionalSign' ? '' : name)} className={cn('flex flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-medium ring-1', sign === name ? 'bg-amber-100 text-indigo-950 ring-amber-400' : 'bg-white text-slate-600 ring-amber-200/70')}>
-                <Z className="h-6 w-6 text-amber-600" />{name}
+                <Z className="h-6 w-6 text-amber-600" /><SignName sign={name} />
               </button>
             ))}
           </div>
