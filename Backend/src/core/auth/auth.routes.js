@@ -1,7 +1,7 @@
 import { shared } from '../sharedLimits.js';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
-import { login, me } from './auth.controller.js';
+import { login, me, refresh, revoke } from './auth.controller.js';
 import { sendOtp, verifyOtp } from './otp.controller.js';
 import { authMiddleware, registrationAuth } from './auth.middleware.js';
 import { registerPartner } from './partnerRegistration.controller.js';
@@ -14,6 +14,8 @@ const limiter = (max) => rateLimit({ windowMs: 15 * 60 * 1000, max, standardHead
 
 router.post('/admin/login', limiter(20), login);
 router.get('/admin/me', authMiddleware, me);
+router.post('/refresh', limiter(120), refresh);
+router.post('/revoke', limiter(60), revoke);
 
 router.post('/otp/send', limiter(20), sendOtp);
 router.post('/otp/verify', limiter(30), verifyOtp);

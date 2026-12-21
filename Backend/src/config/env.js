@@ -8,7 +8,8 @@ export const config = {
   mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017',
   mongoDbName: process.env.MONGODB_DB_NAME || 'astrology_samadhan',
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET || '',
-  jwtAccessExpires: process.env.JWT_ACCESS_EXPIRES || '12h',
+  jwtAccessExpires: process.env.JWT_ACCESS_EXPIRES || '1h',
+  refreshDays: Number(process.env.JWT_REFRESH_DAYS) || 60, // how long a person stays signed in without opening the app
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
   rateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
   rateLimitMax: Number(process.env.RATE_LIMIT_MAX) || 300,

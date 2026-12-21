@@ -128,8 +128,8 @@ export default function VendorOnboarding({ name, accountType = 'astrologer', reg
       if (body.requestedCharge === '') delete body.requestedCharge
       if (body.experience === '') delete body.experience
       if (registration) {
-        const { token: session, profile } = await authAPI.registerPartner(token, body)
-        setSession(session, profile, 'vendor')
+        const { token: session, refreshToken, profile } = await authAPI.registerPartner(token, body)
+        setSession(session, profile, 'vendor', refreshToken)
         toast.success('Submitted. Our team will verify and approve your profile.')
       } else {
         updateProfile(await appAPI.patch('/vendor/me', body), 'vendor')

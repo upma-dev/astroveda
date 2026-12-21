@@ -19,8 +19,8 @@ export default function AdminLogin() {
     e.preventDefault()
     setLoading(true)
     try {
-      const { token, admin } = await authAPI.login(email, password)
-      setSession(token, admin)
+      const { token, refreshToken, admin } = await authAPI.login(email, password)
+      setSession(token, admin, 'admin', refreshToken)
       navigate('/admin', { replace: true })
     } catch (err) {
       toast.error(apiError(err, 'Login failed'))

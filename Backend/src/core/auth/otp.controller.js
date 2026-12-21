@@ -2,7 +2,8 @@ import { config } from '../../config/env.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { sendResponse } from '../../utils/response.js';
-import { signToken, signScopedToken } from './auth.middleware.js';
+import { signScopedToken } from './auth.middleware.js';
+import { issueSession } from './refreshToken.js';
 import { normalizePhone } from './phone.util.js';
 import { Customer } from '../../modules/astrology/admin/models/customer.model.js';
 import { Astrologer } from '../../modules/astrology/admin/models/astrologer.model.js';
@@ -59,7 +60,7 @@ export const verifyOtp = asyncHandler(async (req, res) => {
     const isNew = intent === 'signup';
     if (isNew) user = await Customer.create({ phone, name: name || 'New User' });
     if (user.status === 'blocked') throw new ApiError(403, 'This account is blocked. Contact support.');
-    return sendResponse(res, 200, isNew ? 'Account created' : 'Login successful', { token: signToken({ sub: String(user._id), role }), profile: user, isNew });
+    return sendResponse(res, 200, isNew ? 'Account created' : 'Login successful', { ...(await issueSession(user._id, role)), profile: user, isNew });
   }
 
   // VENDOR = astrologer / vendor.
@@ -73,5 +74,5 @@ export const verifyOtp = asyncHandler(async (req, res) => {
   }
   const vendor = await Astrologer.findOne({ phone });
   if (['rejected', 'suspended'].includes(vendor.status)) throw new ApiError(403, `Your account is ${vendor.status}. Contact support.`);
-  sendResponse(res, 200, 'Login successful', { token: signToken({ sub: String(vendor._id), role }), profile: vendor, isNew: false });
+  sendResponse(res, 200, 'Login successful', { ...(await issueSession(vendor._id, role)), profile: vendor, isNew: false });
 });

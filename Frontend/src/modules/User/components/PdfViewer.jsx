@@ -21,11 +21,11 @@ export default function PdfViewer({ url, body }) {
       try {
         const [pdfjs, worker, res] = await Promise.all([
           import('pdfjs-dist/legacy/build/pdf.mjs'),
-          import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
+          import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker'), // bundled as a .js file: some servers send .mjs with the wrong type
           api.post(url, { ...JSON.parse(request), lang: currentLanguage() }, { responseType: 'arraybuffer', timeout: 120000 }),
         ])
         if (gone) return
-        pdfjs.GlobalWorkerOptions.workerSrc = worker.default
+        pdfjs.GlobalWorkerOptions.workerPort = new worker.default()
         task = pdfjs.getDocument({ data: new Uint8Array(res.data) })
         const doc = await task.promise
         const width = holder.current.clientWidth * Math.min(window.devicePixelRatio || 1, 2)

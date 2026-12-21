@@ -57,8 +57,8 @@ export default function useOtpLogin({ mode, role, home, onboarding = false, acco
           setStep('onboarding')
           return
         }
-        const { token, profile, isNew } = res
-        setSession(token, profile, mode)
+        const { token, refreshToken, profile, isNew } = res
+        setSession(token, profile, mode, refreshToken)
         // only a freshly created account answers the registration questions; existing accounts go straight in
         if (onboarding && isNew) { setStep('onboarding'); return }
         navigate(home, { replace: true })

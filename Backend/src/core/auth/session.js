@@ -1,6 +1,7 @@
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { sendResponse } from '../../utils/response.js';
 import { PushToken } from '../notifications/push.js';
+import { revokeAllRefreshTokens } from './refreshToken.js';
 
 /**
  * Router guard for a signed-in user / partner: the account must still exist, and the token must have been issued after
@@ -20,5 +21,6 @@ export const liveSession = (Model) => async (req, res, next) => {
 export const logout = (Model) => asyncHandler(async (req, res) => {
   await Model.updateOne({ _id: req.user.sub }, { $set: { loggedOutAt: new Date() } });
   await PushToken.deleteMany({ user: req.user.sub });
+  await revokeAllRefreshTokens(req.user.sub);
   sendResponse(res, 200, 'Logged out');
 });

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Send, MoonStar, Loader2, Timer } from 'lucide-react'
 import { appAPI } from '@/services/api'
+import { renewToken } from '@/services/api/axios'
 import useApi from '@/shared/hooks/useApi'
 import { getToken } from '@/core/auth/auth.store'
 import { cn } from '@/shared/utils/cn'
@@ -90,7 +91,9 @@ export default function AiConsult() {
     abort.current = ctrl
     let answered = false
     try {
-      const res = await fetch(API, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken('user')}` }, body: JSON.stringify({ messages: history.slice(-14), profile, guide: guideId }) })
+      const send = () => fetch(API, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken('user')}` }, body: JSON.stringify({ messages: history.slice(-14), profile, guide: guideId }) })
+      let res = await send()
+      if (res.status === 401 && (await renewToken('user').catch(() => null))) res = await send() // the access token ran out: renewed quietly
       if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).message || 'AI is not available right now.')
       const reader = res.body.getReader()
       const dec = new TextDecoder()
