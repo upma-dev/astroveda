@@ -9,6 +9,7 @@ import { PageHead, PriceBadge, BirthFields, emptyPerson } from '@user/components
 import PdfButton from '@user/components/PdfButton'
 import PdfViewer from '@user/components/PdfViewer'
 import PastKundlis from '@user/components/PastKundlis'
+import SavedCouples from '@user/components/SavedCouples'
 import { askAppRating, RateAppButton } from '@user/components/AppRating'
 
 export default function KundliMilan() {
@@ -59,6 +60,7 @@ export default function KundliMilan() {
     <div className="pb-6">
       <PageHead title="Kundli Milan" subtitle="Ashtakoota (36 Guna) compatibility for any couple" />
       <form onSubmit={submit} className="mx-4 mt-2 space-y-5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-amber-200/70">
+        <SavedCouples onOpen={(id) => setParams({ saved: id }, { replace: true })} />
         <div className="flex items-center justify-between"><span className="text-[12px] text-slate-500">Enter the birth details of both partners</span><PriceBadge tool={tool} /></div>
         <BirthFields label="Male" value={boy} onChange={setBoy} />
         <div className="h-px bg-amber-100" />

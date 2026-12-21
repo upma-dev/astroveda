@@ -1,4 +1,5 @@
 import PlaceInput from '@user/components/PlaceInput'
+import SavedPeople from '@user/components/SavedPeople'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
@@ -58,14 +59,17 @@ const Unknown = ({ checked, onChange, children }) => (
 
 /** Name, date of birth, time of birth (and optionally place of birth) of one person. `value` is { name, dob, time, place }.
  *  The time and the place can be skipped ("I don't know"): the chart then uses the Moon sign and noon. */
-export function BirthFields({ value, onChange, withPlace = false, label }) {
+export function BirthFields({ value, onChange, withPlace = false, label, saved = true }) {
   const [noTime, setNoTime] = useState(false)
   const [noPlace, setNoPlace] = useState(false)
+  // a saved person fills every box, so the "I don't know" ticks follow what they have
+  const fill = (p) => { setNoTime(!p.time); setNoPlace(withPlace && !p.place); onChange({ ...value, name: p.name, dob: p.dob, time: p.time, place: withPlace ? p.place : value.place }) }
   const set = (k) => (e) => onChange({ ...value, [k]: e.target.value })
   const today = new Date().toISOString().slice(0, 10)
   return (
     <div className="space-y-3">
       {label && <p className="text-[14px] font-semibold text-indigo-950">{label}</p>}
+      {saved && <SavedPeople onPick={fill} />}
       <input className={field} placeholder="Full name" value={value.name} onChange={set('name')} maxLength={60} />
       <label className="block text-[11px] text-slate-500">Date of birth
         <input type="date" required max={today} className={cn(field, 'mt-1 min-w-0 appearance-none')} value={value.dob} onChange={set('dob')} />
