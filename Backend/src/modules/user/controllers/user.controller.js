@@ -162,6 +162,23 @@ const addOffer = async (astrologers) => {
   for (const a of astrologers) if (a.consultationCharge > 0) a.offerRate = discountedRate(a.consultationCharge, consultation.offerPercent);
 };
 
+// The "what do you need help with" chips on the Astrologers screen. The admin makes and changes them (Admin > Astrology > Consult Chips);
+// until then these are shown. `keywords` are looked for in an astrologer's category, services and bio.
+export const DEFAULT_CONCERNS = [
+  ['love', '❤️', 'Love', 'love, relationship, romance'], ['marriage', '💍', 'Marriage', 'marriage, vivah, kundli milan, matchmaking'], ['career', '💼', 'Career', 'career, job, profession'],
+  ['business', '🤝', 'Business', 'business, vyapar, trade'], ['education', '📚', 'Education', 'education, study, student, exam'], ['health', '💗', 'Health', 'health, medical, wellness'],
+  ['finance', '📶', 'Finance', 'finance, money, wealth, investment'], ['pregnancy', '🤰', 'Pregnancy', 'pregnan, child, santan, baby'], ['legal', '⚖️', 'Legal', 'legal, court, law'],
+  ['property', '🏠', 'Property & Vastu', 'property, vastu, real estate, home'], ['travel', '✈️', 'Travel & Abroad', 'travel, abroad, foreign, visa'], ['numerology', '🔢', 'Numerology', 'numerolog'],
+  ['tarot', '🃏', 'Tarot', 'tarot'], ['palmistry', '🖐️', 'Palmistry', 'palm'], ['lalkitab', '📕', 'Lal Kitab', 'lal kitab'], ['vedic', '🪔', 'Vedic', 'vedic, jyotish'],
+  ['kp', '🧭', 'KP', 'kp , krishnamurti'], ['remedies', '💎', 'Remedies', 'remed, upay, gemstone, ratna, puja'],
+].map(([key, emoji, label, keywords]) => ({ key, emoji, label, keywords, active: true }));
+const concernList = async () => {
+  const saved = (await Setting.findOne({ key: 'astrology.concerns' }).lean())?.value?.items;
+  if (!Array.isArray(saved)) return DEFAULT_CONCERNS;
+  return saved.slice(0, 60).filter((c) => c && /^[a-z0-9-]{1,40}$/.test(c.key) && String(c.label || '').trim() && c.active !== false).map((c) => ({
+    key: c.key, emoji: String(c.emoji || '').slice(0, 8), label: String(c.label).trim().slice(0, 40), keywords: String(c.keywords || '').slice(0, 300),
+  }));
+};
 export const listAstrologers = asyncHandler(async (req, res) => {
   const { p, limit, skip } = page(req);
   const q = { status: 'approved', accountType: { $ne: 'vendor' } };
@@ -177,6 +194,12 @@ export const listAstrologers = asyncHandler(async (req, res) => {
   if (str(req.query.search).trim()) {
     const rx = new RegExp(escapeRegex(str(req.query.search).trim()), 'i');
     q.$or = [{ name: rx }, { category: rx }, { languages: rx }];
+  }
+  const concern = str(req.query.topic) && (await concernList()).find((c) => c.key === str(req.query.topic));
+  if (concern) {
+    const words = concern.keywords.split(',').map((w) => w.trim().toLowerCase()).filter(Boolean);
+    const rx = new RegExp((words.length ? words : [concern.label.toLowerCase()]).map(escapeRegex).join('|'), 'i');
+    q.$and = [...(q.$and || []), { $or: [{ category: rx }, { servicesOffered: rx }, { bio: rx }] }];
   }
   const sorts = { rating: { rating: -1 }, price_low: { consultationCharge: 1 }, price_high: { consultationCharge: -1 }, experience: { experience: -1 } };
   const sort = sorts[req.query.sort];
@@ -228,7 +251,7 @@ export const getAstrologer = asyncHandler(async (req, res) => {
 export const meta = asyncHandler(async (_req, res) => {
   const [categories, languages] = await Promise.all([AstroCategory.find({ active: true }).sort({ name: 1 }).lean(), Astrologer.distinct('languages', { status: 'approved' })]);
   const set = new Set(languages.flatMap((l) => l.split(',').map((x) => x.trim()).filter(Boolean)));
-  sendResponse(res, 200, 'OK', { categories, languages: [...set].sort() });
+  sendResponse(res, 200, 'OK', { categories, languages: [...set].sort(), concerns: (await concernList()).map(({ key, emoji, label }) => ({ key, emoji, label })) });
 });
 
 // ---------- subscription (users): paid from the wallet, starts at once ----------

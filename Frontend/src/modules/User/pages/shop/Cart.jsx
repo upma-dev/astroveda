@@ -12,6 +12,7 @@ import { cn } from '@/shared/utils/cn'
 import { lineKey, useCart } from '@user/context/CartContext'
 import { Empty } from '@user/components/common'
 import AddressInput from '@user/components/AddressInput'
+import { askAppRating } from '@user/components/AppRating'
 
 export default function Cart() {
   const cart = useCart()
@@ -90,6 +91,7 @@ export default function Cart() {
         address: { ...address, lat: spot?.[0], lng: spot?.[1] }, paymentMethod: payment, couponCode: quote?.coupon || undefined,
       })
       cart.clear()
+      askAppRating('order', 2500)
       toast.success(`Order placed${orders.length > 1 ? ` (${orders.length} shipments)` : ''}`)
       navigate('/user/shop/orders')
     } catch (e) {

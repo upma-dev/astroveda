@@ -18,6 +18,7 @@ import { PageLoader } from '@/shared/components/Loader'
 import useLegalLinks from '@/shared/hooks/useLegalLinks'
 import AssistantChat from '@/shared/components/AssistantChat'
 import AppClosed from '@/shared/components/AppClosed'
+import AppRatingHost, { openAppRating } from '@user/components/AppRating'
 import LanguagePicker from '@user/components/LanguagePicker'
 import { startTranslating } from '@/i18n/translate'
 import { isTouch } from '@/shared/utils/touch'
@@ -124,7 +125,7 @@ function Drawer({ open, onClose, user, balance, sectionKey, navigate, theme, onL
     { icon: Globe, label: 'Change language', onClick: () => { onClose(); onLanguage() } },
     { icon: Crown, label: 'Upgrade plan', onClick: () => go('/user/plans') },
     { icon: MessageSquarePlus, label: 'Give a suggestion', onClick: () => go('/user/shop/support?subject=Suggestion') },
-    playStore && { icon: Star, label: 'Rate the app', onClick: () => window.open(playStore, '_blank', 'noopener') },
+    { icon: Star, label: 'Rate the app', onClick: () => { onClose(); openAppRating('menu') } },
     { icon: Share2, label: 'Share the app', onClick: share },
     { icon: Info, label: 'About us', onClick: () => go('/') },
     { icon: FilePen, label: 'Astrologer registration', onClick: () => go('/astrologer/login') },
@@ -322,6 +323,7 @@ function Shell() {
         </nav>
 
         {/* not on a product page: the floating button would cover the description and "Add to cart" */}
+        <AppRatingHost />
         {!pathname.startsWith('/user/shop/product/') && <AssistantChat section={key} contained bottomOffset="bottom-28" />}
         {askLanguage && <LanguagePicker onDone={languageDone} />}
         <Drawer open={menu} onClose={() => setMenu(false)} user={user} balance={balance} sectionKey={key} navigate={navigate} theme={theme} onLanguage={() => setAskLanguage(true)} />

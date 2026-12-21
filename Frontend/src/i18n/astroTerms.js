@@ -1,0 +1,38 @@
+/**
+ * Names from the chart and the panchang (planets, signs, nakshatras, tithis, yogas and so on) in Hindi. Google's page
+ * translator turns some of them and leaves others in English, so a screen showed both languages at once. When the app is
+ * in Hindi these are written by hand; other languages are left to the translator.
+ */
+import { currentLanguage } from './translate'
+
+const list = (names, hi) => Object.fromEntries(names.split('|').map((n, i) => [n, hi.split('|')[i]]))
+
+const HI = {
+  ...list('Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu', 'सूर्य|चंद्र|मंगल|बुध|बृहस्पति|शुक्र|शनि|राहु|केतु'),
+  ...list('Aries|Taurus|Gemini|Cancer|Leo|Virgo|Libra|Scorpio|Sagittarius|Capricorn|Aquarius|Pisces', 'मेष|वृषभ|मिथुन|कर्क|सिंह|कन्या|तुला|वृश्चिक|धनु|मकर|कुंभ|मीन'),
+  ...list('Mesha|Vrishabha|Vrishabh|Mithuna|Mithun|Karka|Kark|Simha|Kanya|Tula|Vrishchika|Vrishchik|Dhanu|Makara|Makar|Kumbha|Kumbh|Meena|Meen', 'मेष|वृषभ|वृषभ|मिथुन|मिथुन|कर्क|कर्क|सिंह|कन्या|तुला|वृश्चिक|वृश्चिक|धनु|मकर|मकर|कुंभ|कुंभ|मीन|मीन'),
+  ...list('Ashwini|Bharani|Krittika|Rohini|Mrigashira|Ardra|Punarvasu|Pushya|Ashlesha|Magha|Purva Phalguni|Uttara Phalguni|Hasta|Chitra|Swati|Vishakha|Anuradha|Jyeshtha|Mula|Purva Ashadha|Uttara Ashadha|Shravana|Dhanishta|Shatabhisha|Purva Bhadrapada|Uttara Bhadrapada|Revati',
+    'अश्विनी|भरणी|कृत्तिका|रोहिणी|मृगशिरा|आर्द्रा|पुनर्वसु|पुष्य|आश्लेषा|मघा|पूर्व फाल्गुनी|उत्तर फाल्गुनी|हस्त|चित्रा|स्वाति|विशाखा|अनुराधा|ज्येष्ठा|मूल|पूर्वाषाढ़ा|उत्तराषाढ़ा|श्रवण|धनिष्ठा|शतभिषा|पूर्व भाद्रपद|उत्तर भाद्रपद|रेवती'),
+  ...list('Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday', 'रविवार|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार'),
+  ...list('Pratipada|Dwitiya|Tritiya|Chaturthi|Panchami|Shashthi|Saptami|Ashtami|Navami|Dashami|Ekadashi|Dwadashi|Trayodashi|Chaturdashi|Purnima|Amavasya|Shukla|Krishna', 'प्रतिपदा|द्वितीया|तृतीया|चतुर्थी|पंचमी|षष्ठी|सप्तमी|अष्टमी|नवमी|दशमी|एकादशी|द्वादशी|त्रयोदशी|चतुर्दशी|पूर्णिमा|अमावस्या|शुक्ल|कृष्ण'),
+  ...list('Vishkambha|Priti|Ayushman|Saubhagya|Shobhana|Atiganda|Sukarma|Dhriti|Shula|Ganda|Vriddhi|Dhruva|Vyaghata|Harshana|Vajra|Siddhi|Vyatipata|Variyana|Parigha|Shiva|Siddha|Sadhya|Shubha|Brahma|Indra|Vaidhriti', 'विष्कंभ|प्रीति|आयुष्मान|सौभाग्य|शोभन|अतिगंड|सुकर्मा|धृति|शूल|गंड|वृद्धि|ध्रुव|व्याघात|हर्षण|वज्र|सिद्धि|व्यतीपात|वरीयान|परिघ|शिव|सिद्ध|साध्य|शुभ|ब्रह्म|ऐंद्र|वैधृति'),
+  ...list('Bava|Balava|Kaulava|Taitila|Gara|Vanija|Vishti|Shakuni|Chatushpada|Naga|Kimstughna', 'बव|बालव|कौलव|तैतिल|गर|वणिज|विष्टि (भद्रा)|शकुनि|चतुष्पाद|नाग|किंस्तुघ्न'),
+  ...list('Chaitra|Vaishakha|Jyeshtha|Ashadha|Bhadrapada|Ashwin|Kartik|Margashirsha|Pausha|Phalguna', 'चैत्र|वैशाख|ज्येष्ठ|आषाढ़|भाद्रपद|आश्विन|कार्तिक|मार्गशीर्ष|पौष|फाल्गुन'),
+  ...list('Brahmin|Kshatriya|Vaishya|Shudra|Chatushpad|Manav|Jalchar|Vanchar|Keet|Deva|Manushya|Rakshasa|Adi|Madhya|Antya', 'ब्राह्मण|क्षत्रिय|वैश्य|शूद्र|चतुष्पद|मानव|जलचर|वनचर|कीट|देव|मनुष्य|राक्षस|आदि|मध्य|अंत्य'),
+  ...list('Horse|Elephant|Sheep|Serpent|Dog|Cat|Rat|Cow|Buffalo|Tiger|Deer|Monkey|Mongoose|Lion', 'अश्व (घोड़ा)|गज (हाथी)|मेष (भेड़)|सर्प|श्वान (कुत्ता)|मार्जार (बिल्ली)|मूषक (चूहा)|गौ|महिष (भैंस)|व्याघ्र (बाघ)|मृग (हिरण)|वानर (बंदर)|नकुल (नेवला)|सिंह (शेर)'),
+  'Agni (fire)': 'अग्नि', 'Prithvi (earth)': 'पृथ्वी', 'Vayu (air)': 'वायु', 'Jal (water)': 'जल',
+  'Swarna (gold)': 'स्वर्ण (सोना)', 'Rajat (silver)': 'रजत (चाँदी)', 'Tamra (copper)': 'ताम्र (तांबा)', 'Loha (iron)': 'लौह (लोहा)',
+  'Ruby (Manik)': 'माणिक्य', 'Pearl (Moti)': 'मोती', 'Red Coral (Moonga)': 'मूंगा', 'Emerald (Panna)': 'पन्ना', 'Yellow Sapphire (Pukhraj)': 'पुखराज', 'Diamond (Heera)': 'हीरा', 'Blue Sapphire (Neelam)': 'नीलम',
+  'Silver or platinum': 'चाँदी या प्लैटिनम', Gold: 'सोना', Silver: 'चाँदी', Copper: 'तांबा', Bronze: 'कांसा', Iron: 'लोहा',
+  'Moon sign (Rashi)': 'चंद्र राशि', 'Rashi lord': 'राशि स्वामी', 'Ascendant (Lagna)': 'लग्न', 'Lagna lord': 'लग्न स्वामी', 'Nakshatra lord': 'नक्षत्र स्वामी', 'Name letter': 'नामाक्षर', 'Running Mahadasha': 'चल रही महादशा',
+  'Moolank (birth number)': 'मूलांक (जन्म अंक)', 'Bhagyank (destiny number)': 'भाग्यांक (डेस्टिनी नंबर)',
+  Varna: 'वर्ण', Vashya: 'वश्य', Yoni: 'योनि', Gana: 'गण', Nadi: 'नाड़ी', Tatva: 'तत्व', Paya: 'पाया', Nakshatra: 'नक्षत्र', Avakhada: 'अवकहड़ा', Mahadasha: 'महादशा', Antardasha: 'अंतर्दशा', Lagna: 'लग्न', Rashi: 'राशि',
+  paksha: 'पक्ष', pada: 'पद', tithi: 'तिथि', Vimshottari: 'विंशोत्तरी', Panchang: 'पंचांग', Choghadiya: 'चौघड़िया', Muhurta: 'मुहूर्त', Muhurat: 'मुहूर्त', Hora: 'होरा', Panchak: 'पंचक', Bhadra: 'भद्रा', Amrit: 'अमृत', Labh: 'लाभ', Udveg: 'उद्वेग', Chal: 'चल', Rog: 'रोग', Kaal: 'काल',
+  'Rahu Kaal': 'राहु काल', Yamaganda: 'यमगण्ड', 'Gulika Kaal': 'गुलिक काल', Abhijit: 'अभिजित', Godhuli: 'गोधूलि', Nishita: 'निशीथ', 'Brahma Muhurta': 'ब्रह्म मुहूर्त',
+}
+
+const KEYS = Object.keys(HI).sort((a, b) => b.length - a.length)
+const RX = new RegExp(`(?<![A-Za-z])(${KEYS.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![A-Za-z])`, 'g')
+
+/** The text with these names in Hindi when the app is in Hindi; unchanged in every other language. */
+export const t = (text) => (currentLanguage() === 'hi' && typeof text === 'string' && text ? text.replace(RX, (m) => HI[m]) : text)

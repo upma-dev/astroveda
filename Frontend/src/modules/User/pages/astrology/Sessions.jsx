@@ -9,6 +9,7 @@ import { formatDateTime, formatINR } from '@/shared/utils/format'
 import { cn } from '@/shared/utils/cn'
 import { Spinner, ErrorNote, Empty } from '@user/components/common'
 import AstrologerRating from '@user/components/AstrologerRating'
+import { askAppRating } from '@user/components/AppRating'
 
 const FILTERS = [['', 'All'], ['pending', 'Pending'], ['accepted', 'Upcoming'], ['completed', 'Completed'], ['cancelled', 'Cancelled']]
 
@@ -31,7 +32,7 @@ export default function Bookings() {
     const asked = JSON.parse(localStorage.getItem('as_rate_asked') || '[]')
     localStorage.setItem('as_rate_asked', JSON.stringify([...asked, rating._id].slice(-50)))
     setRating(null)
-    if (done) reload()
+    if (done) { reload(); askAppRating('session', 800) }
   }
   const pricing = useApi('/user/pricing')
   const reasons = pricing.data?.session?.endReasons || []

@@ -8,6 +8,8 @@ import { ZODIAC, Spinner, ErrorNote } from '@user/components/common'
 import SignName from '@user/components/SignName'
 import PlaceInput from '@user/components/PlaceInput'
 import PageSections from '@user/components/PageSections'
+import { askAppRating, RateAppButton } from '@user/components/AppRating'
+import { t } from '@/i18n/astroTerms'
 import useApi from '@/shared/hooks/useApi'
 import { TOPICS, defaultYear, withConfig } from '@user/components/yearlyTopics'
 
@@ -35,7 +37,7 @@ function Page({ topic }) {
 
   const load = useCallback(async (person) => {
     setLoading(true); setError('')
-    try { setData(await appAPI.post(`/user/yearly/${key}`, { year, sign, ...person, ...(timed && { date, month, place }) })) } catch (e) { setData(null); setError(apiError(e)) } finally { setLoading(false) }
+    try { setData(await appAPI.post(`/user/yearly/${key}`, { year, sign, ...person, ...(timed && { date, month, place }) })); askAppRating('yearly', 6000) } catch (e) { setData(null); setError(apiError(e)) } finally { setLoading(false) }
   }, [key, year, sign, timed, date, month, place])
 
   // pages that need birth details wait for the button (unless they came with them); a changed year asks for it again
@@ -43,7 +45,7 @@ function Page({ topic }) {
 
   return (
     <div className="pb-6">
-      <PageHead title={label} subtitle={data?.title} />
+      <PageHead title={label} subtitle={t(data?.title)} />
       <div className="space-y-3 px-4">
         {key !== 'kp' && !NO_YEAR.includes(input) && (
           <div className="flex rounded-xl bg-amber-100/60 p-1">
@@ -92,6 +94,7 @@ function Page({ topic }) {
           <>
             <PageSections data={{ ...data, note: topic.note || data.note, sections: [...data.sections, ...(topic.extraText ? [{ heading: topic.extraTitle || 'Note', text: topic.extraText }] : [])] }} emptyText="No dates found for this year." />
             <Link to="/user/astrology/astrologers" className="flex items-center justify-center gap-2 rounded-xl bg-brand-900 py-3 text-[14px] font-semibold text-white shadow-md"><Phone className="h-4 w-4" />Consult an astrologer</Link>
+            <RateAppButton source="yearly" />
           </>
         )}
       </div>

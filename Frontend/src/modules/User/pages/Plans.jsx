@@ -8,6 +8,7 @@ import { appAPI, apiError } from '@/services/api'
 import { Badge, Button, Modal } from '@/shared/components/ui'
 import { formatDate, formatINR, planDuration } from '@/shared/utils/format'
 import { Spinner, ErrorNote, Empty } from '@user/components/common'
+import { askAppRating } from '@user/components/AppRating'
 
 export default function Plans() {
   const { data, loading, error, reload } = useApi('/user/subscription-plans')
@@ -21,6 +22,7 @@ export default function Plans() {
     setBusy(true)
     try {
       await appAPI.post('/user/subscriptions', { planId: choice._id })
+      askAppRating('plan', 2500)
       toast.success(`${choice.name} is now active`)
       setChoice(null)
       await reload()

@@ -6,6 +6,7 @@ import useApi from '@/shared/hooks/useApi'
 import usePresence from '@/shared/hooks/usePresence'
 import { inputClass } from '@/shared/components/ui'
 import { cn } from '@/shared/utils/cn'
+import ConcernChips from '@user/components/ConcernChips'
 import { AstrologerCard, Spinner, ErrorNote, Empty, StaggerList, Item } from '@user/components/common'
 
 const SORTS = [['', 'Recommended'], ['rating', 'Top rated'], ['experience', 'Experienced'], ['price_low', 'Price ↑'], ['price_high', 'Price ↓']]
@@ -18,6 +19,7 @@ export default function Astrologers() {
   const [showFilters, setShowFilters] = useState(false)
   const category = params.get('category') || ''
   const service = params.get('service') || ''
+  const topic = params.get('topic') || ''
   const language = params.get('language') || ''
   const sort = params.get('sort') || ''
   const online = params.get('online') === '1'
@@ -28,9 +30,9 @@ export default function Astrologers() {
   }, [search])
 
   const meta = useApi('/user/meta')
-  const { data, loading, error, reload, setData } = useApi('/user/astrologers', { search: debounced, category, service, language, sort, page, online: online ? '1' : undefined })
+  const { data, loading, error, reload, setData } = useApi('/user/astrologers', { search: debounced, category, service, topic, language, sort, page, online: online ? '1' : undefined })
   usePresence((id, isOnline) => setData((d) => (d ? { ...d, items: d.items.map((a) => (a._id === id ? { ...a, isOnline } : a)) } : d)))
-  const set = (k, v) => { const n = new URLSearchParams(params); if (k === 'category') n.delete('service'); v ? n.set(k, v) : n.delete(k); setParams(n, { replace: true }); setPage(1) }
+  const set = (k, v) => { const n = new URLSearchParams(params); if (k === 'category') { n.delete('service'); n.delete('topic') } if (k === 'topic') { n.delete('service'); n.delete('category') } v ? n.set(k, v) : n.delete(k); setParams(n, { replace: true }); setPage(1) }
   const chip = (on) => cn('shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors', on ? 'bg-indigo-700 text-white shadow' : 'bg-white text-slate-600 ring-1 ring-slate-200')
 
   return (
@@ -43,11 +45,17 @@ export default function Astrologers() {
         <motion.button whileTap={{ scale: 0.9 }} onClick={() => setShowFilters((s) => !s)} aria-label="Filters" className={cn('rounded-full p-3', showFilters || language ? 'bg-indigo-700 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200')}><SlidersHorizontal className="h-5 w-5" /></motion.button>
       </div>
 
-      <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
-        <button className={cn(chip(online), online && '!bg-emerald-600 !ring-emerald-600')} onClick={() => set('online', online ? '' : '1')}><span className={cn('mr-1.5 inline-block h-2 w-2 rounded-full align-middle', online ? 'bg-white' : 'bg-emerald-500')} />Online now</button>
-        <button className={chip(!category && !service)} onClick={() => set('category', '')}>All</button>
-        {meta.data?.categories.map((c) => <button key={c._id} className={chip(category === c.name)} onClick={() => set('category', c.name)}>{c.name}</button>)}
-      </div>
+      <ConcernChips
+        value={topic ? topic : category ? `c:${category}` : service ? 'svc' : ''}
+        onChange={(k) => (k.startsWith('c:') ? set('category', k.slice(2)) : set('topic', k))}
+        lead={<button className={cn('flex shrink-0 items-center gap-1.5 rounded-2xl border-2 px-3.5 py-1.5 text-[14px] font-semibold', online ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-emerald-300 bg-white text-slate-700')} onClick={() => set('online', online ? '' : '1')}><span className={cn('inline-block h-2 w-2 rounded-full', online ? 'bg-white' : 'bg-emerald-500')} />Online now</button>}
+        items={[
+          { key: '', label: 'All' },
+          // the chips and categories the admin made (Admin > Astrology > Consult Chips and Categories)
+          ...(meta.data?.concerns || []),
+          ...(meta.data?.categories || []).filter((c) => !(meta.data?.concerns || []).some((x) => x.label.toLowerCase() === c.name.toLowerCase())).map((c) => ({ key: `c:${c.name}`, label: c.name })),
+        ]}
+      />
 
       {service && <p className="mt-3 text-sm text-slate-600">Astrologers for <b className="text-indigo-800">{service}</b></p>}
 
@@ -68,7 +76,7 @@ export default function Astrologers() {
         {error && <ErrorNote message={error} onRetry={reload} />}
         {!loading && !error && data.items.length === 0 && <Empty>No astrologers match your search.</Empty>}
         {!loading && data && (
-          <StaggerList key={`${service}-${category}-${language}-${sort}-${debounced}-${page}`} className="space-y-3">
+          <StaggerList key={`${service}-${topic}-${category}-${language}-${sort}-${debounced}-${page}`} className="space-y-3">
             {data.items.map((a) => <Item key={a._id}><AstrologerCard a={a} service={service} /></Item>)}
           </StaggerList>
         )}

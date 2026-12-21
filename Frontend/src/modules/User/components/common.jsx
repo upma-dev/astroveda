@@ -2,7 +2,7 @@ import useAutoRetry from '@/shared/hooks/useAutoRetry'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Star, Loader2, BadgeCheck, ChevronRight } from 'lucide-react'
+import { Star, Loader2, BadgeCheck, ChevronRight, Phone, MessageCircle } from 'lucide-react'
 import {
   GiAries, GiTaurus, GiGemini, GiCancer, GiLeo, GiVirgo, GiLibra, GiScorpio, GiSagittarius, GiCapricorn, GiAquarius, GiPisces,
 } from 'react-icons/gi'
@@ -91,12 +91,15 @@ export function Avatar({ src, name, size = 64, className, ring }) {
 }
 
 export function AstrologerCard({ a, service }) {
+  const base = `/user/astrology/astrologers/${a._id}`
+  const svc = service && a.serviceTotal ? `service=${encodeURIComponent(service)}` : ''
+  const to = (mode) => `${base}?${[mode && `mode=${mode}`, svc].filter(Boolean).join('&')}`
   return (
-    <motion.div whileTap={{ scale: 0.98 }} whileHover={{ y: -2 }} transition={{ type: 'spring', stiffness: 400, damping: 25 }}>
-      <Link to={`/user/astrology/astrologers/${a._id}${service && a.serviceTotal ? `?service=${encodeURIComponent(service)}` : ''}`} className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+    <motion.div whileHover={{ y: -2 }} transition={{ type: 'spring', stiffness: 400, damping: 25 }} className="rounded-2xl border border-amber-200/80 bg-white p-3 shadow-sm">
+      <Link to={to('')} className="flex gap-3">
         <div className="relative">
-          <Avatar src={a.imageUrl} name={a.name} size={72} />
-          {a.isOnline && <span className="absolute -bottom-1 -right-1 flex h-4 w-4"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-4 w-4 rounded-full border-2 border-white bg-emerald-500" /></span>}
+          <Avatar src={a.imageUrl} name={a.name} size={72} className="!rounded-full ring-2 ring-amber-300/70" />
+          {a.isOnline && <span className="absolute bottom-0 right-0 flex h-4 w-4"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-4 w-4 rounded-full border-2 border-white bg-emerald-500" /></span>}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
@@ -105,12 +108,14 @@ export function AstrologerCard({ a, service }) {
           </div>
           <p className="truncate text-xs text-slate-500">{a.category || 'Astrologer'} · {a.experience} yrs · {a.totalConsultations?.toLocaleString('en-IN')} sessions</p>
           <p className="truncate text-xs text-slate-400">{a.languages}</p>
-          <div className="mt-1.5 flex items-center justify-between">
-            <p className="text-sm font-bold text-indigo-700">{a.offerRate != null && a.serviceTotal == null && <s className="mr-1 text-xs font-normal text-slate-400">{formatINR(a.consultationCharge)}</s>}{formatINR(a.serviceTotal ?? a.offerRate ?? a.consultationCharge)}<span className="text-xs font-normal text-slate-500">{a.serviceTotal ? ' for this service' : ' / min'}</span></p>
-            <span className={cn('rounded-full px-3 py-1 text-xs font-semibold', a.isOnline ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-slate-100 text-slate-500')}>{a.isOnline ? 'Online · Book' : 'Schedule'}</span>
-          </div>
+          <p className="mt-1 text-sm font-bold text-indigo-700">{a.offerRate != null && a.serviceTotal == null && <s className="mr-1 text-xs font-normal text-slate-400">{formatINR(a.consultationCharge)}</s>}{formatINR(a.serviceTotal ?? a.offerRate ?? a.consultationCharge)}<span className="text-xs font-normal text-slate-500">{a.serviceTotal ? ' for this service' : ' / min'}</span></p>
         </div>
       </Link>
+      {/* in the app's own colours: gold for chat, the deep indigo for call. An astrologer who is offline can be booked for later. */}
+      <div className="mt-3 grid grid-cols-2 gap-2.5">
+        <Link to={to('audio')} aria-label={`Call ${a.name}`} className={cn('flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[14px] font-bold shadow-sm active:scale-[0.97]', a.isOnline ? 'bg-brand-900 text-amber-300 shadow-[0_8px_18px_-10px_rgba(30,27,75,.9)]' : 'bg-brand-900/10 text-brand-900 ring-1 ring-brand-900/20')}><Phone className="h-4 w-4" />{a.isOnline ? 'Call' : 'Call later'}</Link>
+        <Link to={to('chat')} aria-label={`Chat with ${a.name}`} className={cn('flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[14px] font-bold active:scale-[0.97]', a.isOnline ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-indigo-950 shadow-[0_8px_18px_-10px_rgba(217,119,6,.9)]' : 'bg-amber-100 text-amber-800 ring-1 ring-amber-300')}><MessageCircle className="h-4 w-4" />{a.isOnline ? 'Chat' : 'Chat later'}</Link>
+      </div>
     </motion.div>
   )
 }

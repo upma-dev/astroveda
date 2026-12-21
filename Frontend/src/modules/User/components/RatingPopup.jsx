@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Loader2, Send, Sparkles, Star, X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -45,8 +46,9 @@ export default function RatingPopup({ title, subtitle, avatar, tags = [], placeh
     try { await onSubmit({ rating, comment: comment.trim(), tags: picked }); setDone(true) } catch (e) { toast.error(apiError(e)) } finally { setBusy(false) }
   }
 
-  return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[90] flex items-end justify-center bg-indigo-950/70 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose(done)}>
+  // drawn on the page itself, so no moving or clipped parent can hide it
+  return createPortal(
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[200] flex items-end justify-center bg-indigo-950/70 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose(done)}>
       <motion.div role="dialog" aria-modal="true" aria-label={title} initial={{ y: 80, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 60, opacity: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 28 }} className="relative w-full max-w-md overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]">
         <button onClick={() => onClose(done)} aria-label="Close" className="absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur hover:bg-white/30"><X className="h-4 w-4" /></button>
 
@@ -112,6 +114,7 @@ export default function RatingPopup({ title, subtitle, avatar, tags = [], placeh
           )}
         </AnimatePresence>
       </motion.div>
-    </motion.div>
+    </motion.div>,
+    document.body,
   )
 }

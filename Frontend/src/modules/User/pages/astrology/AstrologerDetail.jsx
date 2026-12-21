@@ -11,6 +11,7 @@ import { cn } from '@/shared/utils/cn'
 import { motion } from 'framer-motion'
 import { BadgeCheck } from 'lucide-react'
 import { Stars, Spinner, ErrorNote, Avatar } from '@user/components/common'
+import { askAppRating } from '@user/components/AppRating'
 
 const MODES = [
   { key: 'chat', label: 'Chat', icon: MessageCircle },
@@ -27,11 +28,11 @@ export default function AstrologerDetail() {
   const { data: a, loading, error, reload, setData } = useApi(`/user/astrologers/${id}`)
   usePresence((pid, isOnline) => { if (pid === id) setData((d) => (d ? { ...d, isOnline } : d)) })
   const wallet = useApi('/user/wallet', { limit: 1 })
-  const [mode, setMode] = useState('chat')
+  const [query] = useSearchParams()
+  const [mode, setMode] = useState(['chat', 'audio', 'video'].includes(query.get('mode')) ? query.get('mode') : 'chat') // Call / Chat on the list card
   const [duration, setDuration] = useState(15)
   const [when, setWhen] = useState(() => localInput(new Date(Date.now() + 3600000)))
   const [busy, setBusy] = useState(false)
-  const [query] = useSearchParams()
   const [serviceName, setServiceName] = useState(query.get('service') || '') // '' = a normal per-minute consultation
   const [choice, setChoice] = useState(null) // true = consult now, false = schedule; unset follows whether the astrologer is online
 
@@ -62,6 +63,7 @@ export default function AstrologerDetail() {
       await appAPI.post('/user/bookings', { astrologerId: a._id, mode, durationMinutes: dur, serviceName, scheduledAt: (asap ? new Date() : new Date(when)).toISOString() })
       toast.success(asap && mode !== 'chat' ? 'Request sent. Your phone will ring when the astrologer accepts.' : 'Booking requested. The astrologer will confirm shortly.')
       navigate('/user/astrology/sessions')
+      askAppRating('booking', 4000)
     } catch (e) {
       toast.error(apiError(e))
     } finally {

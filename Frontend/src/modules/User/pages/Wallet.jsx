@@ -5,6 +5,7 @@ import { appAPI, apiError } from '@/services/api'
 import { Badge, Button, inputClass } from '@/shared/components/ui'
 import { formatDateTime, formatINR } from '@/shared/utils/format'
 import { Spinner, ErrorNote, Empty } from '@user/components/common'
+import { askAppRating } from '@user/components/AppRating'
 
 const QUICK = [100, 500, 1000, 2000]
 
@@ -18,6 +19,7 @@ export default function Wallet() {
     setBusy(true)
     try {
       const d = await appAPI.post('/user/wallet/topup', { amount: Number(amount) })
+      askAppRating('wallet', 2500)
       toast.success(`Wallet updated. New balance ${formatINR(d.balance)}`)
       setAmount('')
       setPage(1)

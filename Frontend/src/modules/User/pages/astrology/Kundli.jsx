@@ -7,7 +7,7 @@ import PdfButton from '@user/components/PdfButton'
 import PdfViewer from '@user/components/PdfViewer'
 import PastKundlis from '@user/components/PastKundlis'
 import KundliTabs from '@user/components/KundliTabs'
-import { useAppRating } from '@user/components/AppRating'
+import { askAppRating, RateAppButton } from '@user/components/AppRating'
 import { toast } from 'sonner'
 import { appAPI, apiError } from '@/services/api'
 import useApi from '@/shared/hooks/useApi'
@@ -21,7 +21,6 @@ export default function Kundli() {
   const [k, setK] = useState(null)
   const { data: tools } = useApi('/user/tools')
   const tool = tools?.kundli
-  const [askRating, ratingPopup] = useAppRating('kundli')
   useEffect(() => {
     if (!savedId) return
     appAPI.get(`/user/kundli/saved/${savedId}`).then(({ input, result }) => { setP({ name: input.name, dob: input.dob, time: input.time, place: input.place }); setK(result) }).catch((e) => toast.error(apiError(e)))
@@ -39,7 +38,7 @@ export default function Kundli() {
     e.preventDefault()
     if (!p.dob) return toast.error('Please enter the date of birth')
     setBusy(true)
-    try { setK(await appAPI.post('/user/kundli', p)); askRating() } catch (err) { toast.error(apiError(err)) } finally { setBusy(false) }
+    try { setK(await appAPI.post('/user/kundli', p)); askAppRating('kundli') } catch (err) { toast.error(apiError(err)) } finally { setBusy(false) }
   }
 
   if (k) {
@@ -55,9 +54,9 @@ export default function Kundli() {
         <div className="space-y-3 px-4 pt-3">
           <Link to="/user/astrology/astrologers" className="flex items-center justify-center gap-2 rounded-xl bg-brand-900 py-3 text-[14px] font-semibold text-white shadow-md"><Phone className="h-4 w-4" />Consult an astrologer</Link>
           <button onClick={() => { setK(null); setParams({}, { replace: true }) }} className="w-full rounded-xl py-2 text-[13px] font-medium text-indigo-900 ring-1 ring-amber-300">Create another Kundli</button>
+          <RateAppButton source="kundli" />
           {savedId && <button onClick={deleteSaved} disabled={deleting} className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-[13px] font-medium text-rose-600 ring-1 ring-rose-200 disabled:opacity-50">{deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}Delete this Kundli</button>}
         </div>
-        {ratingPopup}
       </div>
     )
   }
@@ -74,7 +73,6 @@ export default function Kundli() {
         <p className="text-center text-[11px] text-slate-400">Saved in your history so you can open it again; you can delete it there.</p>
       </form>
       <PastKundlis kind="kundli" />
-      {ratingPopup}
     </div>
   )
 }
