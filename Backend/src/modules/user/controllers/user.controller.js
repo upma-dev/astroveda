@@ -95,6 +95,26 @@ const publicHomeConfig = (v = {}) => {
   for (const k of ['dailyImage', 'popupImage', ...TILE_KEYS]) if (out[k] && !/^(\/|https?:\/\/)/.test(out[k])) out[k] = '';
   return out;
 };
+/** What the admin changed on the home "Panchang, Reports & Astrology" tiles: name, picture, hidden, group. Admin > Astrology > Home tiles. */
+export const topicConfig = asyncHandler(async (_req, res) => {
+  const v = (await Setting.findOne({ key: 'astrology.topics' }).lean())?.value?.topics || {};
+  const out = {};
+  for (const [key, t] of Object.entries(v).slice(0, 200)) {
+    if (!/^[a-z0-9-]{1,40}$/.test(key) || !t || typeof t !== 'object') continue;
+    const img = typeof t.imageUrl === 'string' ? t.imageUrl.slice(0, 300) : '';
+    out[key] = {
+      label: typeof t.label === 'string' ? t.label.trim().slice(0, 40) : '',
+      imageUrl: /^(\/|https?:\/\/)/.test(img) ? img : '',
+      active: t.active !== false,
+      group: typeof t.group === 'string' ? t.group.slice(0, 20) : '',
+      note: typeof t.note === 'string' ? t.note.trim().slice(0, 600) : '',
+      extraTitle: typeof t.extraTitle === 'string' ? t.extraTitle.trim().slice(0, 80) : '',
+      extraText: typeof t.extraText === 'string' ? t.extraText.trim().slice(0, 2000) : '',
+    };
+  }
+  sendResponse(res, 200, 'OK', out);
+});
+
 export const home = asyncHandler(async (req, res) => {
   const me = await Customer.findById(req.user.sub).select('dob birthTime walletBalance').lean();
   const sign = moonSign(me?.dob, me?.birthTime);

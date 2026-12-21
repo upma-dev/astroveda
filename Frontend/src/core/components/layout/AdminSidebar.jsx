@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
-  Search, X, ChevronDown, ChevronLeft, ChevronRight, Moon, ShoppingBag, LayoutDashboard, Users, LifeBuoy, CalendarClock,
+  Search, X, Star, ChevronDown, ChevronLeft, ChevronRight, Moon, ShoppingBag, LayoutDashboard, Users, LifeBuoy, CalendarClock,
   AlertTriangle, Sparkles, Receipt, Wallet, Percent, Image, Bell, FileText, Settings, FolderTree, Package, Store, Boxes,
   Undo2, Truck, Ticket, Palette, Globe, LogIn, GalleryHorizontal, LayoutTemplate, ListChecks, MessagesSquare, Tags, Mail, Crown,
 } from 'lucide-react'
@@ -16,7 +16,7 @@ export const ECOMMERCE_HOME = '/admin/ecommerce'
 export const GLOBAL_HOME = '/admin/global'
 
 const iconMap = {
-  LayoutDashboard, Users, LifeBuoy, Moon, CalendarClock, AlertTriangle, Sparkles, Receipt, Wallet, Percent, Image, Bell,
+  LayoutDashboard, Users, LifeBuoy, Star, Moon, CalendarClock, AlertTriangle, Sparkles, Receipt, Wallet, Percent, Image, Bell,
   FileText, Settings, FolderTree, Package, Store, Boxes, ShoppingBag, Undo2, Truck, Ticket, Palette, Globe, LogIn, GalleryHorizontal, LayoutTemplate, ListChecks, MessagesSquare, Tags, Mail, Crown,
 }
 

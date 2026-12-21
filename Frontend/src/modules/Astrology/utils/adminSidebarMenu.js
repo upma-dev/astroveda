@@ -46,6 +46,7 @@ export const astrologyMenu = [
     items: [
       { type: 'link', label: 'Users', path: '/admin/astrology/users', icon: 'Users' },
       { type: 'link', label: 'Complaints & Support', path: '/admin/astrology/complaints', icon: 'LifeBuoy' },
+      { type: 'link', label: 'App Ratings', path: '/admin/astrology/app-ratings', icon: 'Star' },
     ],
   },
   {
@@ -62,6 +63,7 @@ export const astrologyMenu = [
     label: 'CONTENT',
     items: [
       { type: 'link', label: 'AI Astrologers', path: '/admin/astrology/ai-astrologers', icon: 'Sparkles' },
+      { type: 'link', label: 'Home Tiles', path: '/admin/astrology/home-tiles', icon: 'LayoutTemplate' },
       { type: 'link', label: 'Horoscope Content', path: '/admin/astrology/horoscope', icon: 'FileText' },
       { type: 'link', label: 'Kundli Records', path: '/admin/astrology/kundli-records', icon: 'FileText' },
     ],

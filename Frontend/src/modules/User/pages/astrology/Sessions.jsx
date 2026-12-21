@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MessageCircle, Star } from 'lucide-react'
+import { MessageCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import useApi from '@/shared/hooks/useApi'
 import { appAPI, apiError } from '@/services/api'
@@ -8,6 +8,7 @@ import { Badge, Button, Modal, inputClass } from '@/shared/components/ui'
 import { formatDateTime, formatINR } from '@/shared/utils/format'
 import { cn } from '@/shared/utils/cn'
 import { Spinner, ErrorNote, Empty } from '@user/components/common'
+import AstrologerRating from '@user/components/AstrologerRating'
 
 const FILTERS = [['', 'All'], ['pending', 'Pending'], ['accepted', 'Upcoming'], ['completed', 'Completed'], ['cancelled', 'Cancelled']]
 
@@ -16,9 +17,22 @@ export default function Bookings() {
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
   const { data, loading, error, reload } = useApi('/user/bookings', { status, page })
-  const [rating, setRating] = useState(null) // { booking, stars, text }
+  const [rating, setRating] = useState(null) // the completed booking being rated
   const [busy, setBusy] = useState(false)
   const [ending, setEnding] = useState(null) // { booking, reason, comment, cancel }
+  // a session that has just finished: ask for a rating right away, once
+  useEffect(() => {
+    if (!data?.items) return
+    const asked = JSON.parse(localStorage.getItem('as_rate_asked') || '[]')
+    const fresh = data.items.find((b) => b.status === 'completed' && !b.rating && !asked.includes(b._id) && Date.now() - new Date(b.updatedAt || b.scheduledAt).getTime() < 30 * 60_000)
+    if (fresh) setRating((r) => r || fresh)
+  }, [data])
+  const closeRating = (done) => {
+    const asked = JSON.parse(localStorage.getItem('as_rate_asked') || '[]')
+    localStorage.setItem('as_rate_asked', JSON.stringify([...asked, rating._id].slice(-50)))
+    setRating(null)
+    if (done) reload()
+  }
   const pricing = useApi('/user/pricing')
   const reasons = pricing.data?.session?.endReasons || []
 
@@ -62,7 +76,7 @@ export default function Bookings() {
               {b.status === 'accepted' && b.phase === 'expired' && <Button size="sm" variant="gold" onClick={() => navigate(b.mode === 'chat' ? `/user/chat/${b._id}` : '/user/astrology/sessions')}>Time over · Continue</Button>}
               {(b.status === 'pending' || (b.status === 'accepted' && new Date(b.startedAt) > new Date())) && <Button size="sm" variant="outline" disabled={busy} onClick={() => setEnding({ booking: b, reason: '', comment: '', cancel: true })}>Cancel &amp; refund</Button>}
               {b.status === 'accepted' && new Date(b.startedAt) <= new Date() && <Button size="sm" variant="outline" disabled={busy} onClick={() => setEnding({ booking: b, reason: '', comment: '', cancel: false })}>End session</Button>}
-              {b.status === 'completed' && !b.rating && <Button size="sm" variant="gold" onClick={() => setRating({ booking: b, stars: 5, text: '' })}>Rate session</Button>}
+              {b.status === 'completed' && !b.rating && <Button size="sm" variant="gold" onClick={() => setRating(b)}>Rate session</Button>}
             </div>
           </div>
         ))}
@@ -92,22 +106,7 @@ export default function Bookings() {
           {ending.cancel && <p className="mt-2 text-xs text-slate-500">The full amount goes back to your wallet.</p>}
         </Modal>
       )}
-      {rating && (
-        <Modal
-          title={`Rate ${rating.booking.astrologer?.name || 'session'}`}
-          onClose={() => setRating(null)}
-          footer={<><Button variant="outline" onClick={() => setRating(null)}>Cancel</Button><Button variant="gold" loading={busy} onClick={() => act(async () => { await appAPI.post(`/user/bookings/${rating.booking._id}/review`, { rating: rating.stars, review: rating.text }); setRating(null) }, 'Thanks for your feedback')}>Submit</Button></>}
-        >
-          <div className="mb-4 flex justify-center gap-1">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <button key={n} onClick={() => setRating((r) => ({ ...r, stars: n }))} aria-label={`${n} stars`}>
-                <Star className={cn('h-9 w-9', n <= rating.stars ? 'fill-amber-400 text-amber-400' : 'text-slate-300')} />
-              </button>
-            ))}
-          </div>
-          <textarea className={inputClass} rows={3} placeholder="Share your experience (optional)" value={rating.text} onChange={(e) => setRating((r) => ({ ...r, text: e.target.value }))} />
-        </Modal>
-      )}
+      <AstrologerRating booking={rating} onClose={closeRating} />
     </div>
   )
 }

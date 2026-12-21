@@ -115,7 +115,7 @@ export const dashboard = asyncHandler(async (req, res) => {
   ]);
   const by = Object.fromEntries(payouts.map((x) => [x._id, x]));
   sendResponse(res, 200, 'OK', {
-    status: v.status, accountType: v.accountType || 'astrologer', isOnline: v.isOnline, rating: v.rating, totalConsultations: v.totalConsultations,
+    status: v.status, accountType: v.accountType || 'astrologer', isOnline: v.isOnline, rating: v.rating, ratingCount: await Booking.countDocuments({ astrologer: v._id, rating: { $ne: null } }), totalConsultations: v.totalConsultations,
     pendingRequests: pending, upcoming, products, ordersToProcess,
     earnings: {
       totalEarned: (by.pending?.earned || 0) + (by.settled?.earned || 0),
@@ -124,6 +124,21 @@ export const dashboard = asyncHandler(async (req, res) => {
       settled: by.settled?.payable || 0,
     },
   });
+});
+
+// ---------- reviews ----------
+/** What users rated this astrologer: the average, how many of each star, and the latest comments. */
+export const reviews = asyncHandler(async (req, res) => {
+  const { p, limit, skip } = paged(req);
+  const q = { astrologer: req.user.sub, rating: { $ne: null } };
+  const [items, total, stars] = await Promise.all([
+    Booking.find(q).select('rating review mode updatedAt customer').populate('customer', 'name').sort({ updatedAt: -1 }).skip(skip).limit(limit).lean(),
+    Booking.countDocuments(q),
+    Booking.aggregate([{ $match: q }, { $group: { _id: '$rating', n: { $sum: 1 } } }]),
+  ]);
+  const counts = [1, 2, 3, 4, 5].map((n) => stars.find((s) => s._id === n)?.n || 0);
+  const average = total ? counts.reduce((a, c, i) => a + c * (i + 1), 0) / total : 0;
+  sendResponse(res, 200, 'OK', { ...shape(items, total, p, limit), average: Math.round(average * 10) / 10, counts });
 });
 
 // ---------- consultations ----------

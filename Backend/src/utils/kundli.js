@@ -9,8 +9,8 @@ const norm = (d) => ((d % 360) + 360) % 360;
 const RAD = Math.PI / 180;
 
 export const NAKSHATRAS = ['Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra', 'Punarvasu', 'Pushya', 'Ashlesha', 'Magha', 'Purva Phalguni', 'Uttara Phalguni', 'Hasta', 'Chitra', 'Swati', 'Vishakha', 'Anuradha', 'Jyeshtha', 'Mula', 'Purva Ashadha', 'Uttara Ashadha', 'Shravana', 'Dhanishta', 'Shatabhisha', 'Purva Bhadrapada', 'Uttara Bhadrapada', 'Revati'];
-const SIGN_HI = ['Mesh', 'Vrishabh', 'Mithun', 'Kark', 'Simha', 'Kanya', 'Tula', 'Vrishchik', 'Dhanu', 'Makar', 'Kumbh', 'Meen'];
-const SIGN_LORD = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
+export const SIGN_HI = ['Mesh', 'Vrishabh', 'Mithun', 'Kark', 'Simha', 'Kanya', 'Tula', 'Vrishchik', 'Dhanu', 'Makar', 'Kumbh', 'Meen'];
+export const SIGN_LORD = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
 
 const BODIES = [['Sun', Astronomy.Body.Sun], ['Moon', Astronomy.Body.Moon], ['Mars', Astronomy.Body.Mars], ['Mercury', Astronomy.Body.Mercury], ['Jupiter', Astronomy.Body.Jupiter], ['Venus', Astronomy.Body.Venus], ['Saturn', Astronomy.Body.Saturn]];
 
@@ -138,6 +138,8 @@ export function buildKundli({ dob, time, place, future = false }) {
     planets, houses, signsChart,
     manglik: { lagna: manglikLagna, moon: manglikMoon, isManglik: manglikLagna },
     dasha,
+    avakhada: avakhada({ planets, lagna, moonIdx, dasha }),
+    lucky: lucky({ moonIdx, dob }),
   };
 }
 
@@ -233,8 +235,8 @@ export function matchKundli(boy, girl) {
 }
 
 // ---------- plain reading (used when the AI is off or fails) ----------
-const LAGNA_TXT = ['You are courageous, direct and a natural leader.', 'You are calm, dependable and value comfort and stability.', 'You are intelligent, communicative and curious.', 'You are sensitive, caring and closely attached to family.', 'You are confident, generous and born to lead.', 'You are analytical, hardworking and well organised.', 'You are balanced, diplomatic and value relationships.', 'You are intense, determined and private by nature.', 'You are optimistic, philosophical and love to travel and learn.', 'You are disciplined, ambitious and stay focused on your goals.', 'You are original, humanitarian and independent in thought.', 'You are compassionate, imaginative and spiritually inclined.'];
-const DASHA_TXT = { Sun: 'A period of recognition, authority and confidence. Pay attention to your father and to government-related matters.', Moon: 'Home, mother and emotional well-being take centre stage. Keep your emotions balanced.', Mars: 'A period of energy and courage. Keep anger in check and think carefully before property decisions.', Rahu: 'Rapid change and new opportunities. Avoid risks taken without proper checking.', Jupiter: 'Generally favourable for knowledge, marriage, children and wealth.', Saturn: 'Hard work and patience are rewarded. Move ahead with discipline and responsibility.', Mercury: 'Good for business, studies and communication. Keep your accounts clear.', Ketu: 'A turn towards introspection and spirituality. A time to detach from distractions.', Venus: 'Favourable for love, comfort and the arts. Watch your spending.' };
+export const LAGNA_TXT = ['You are courageous, direct and a natural leader.', 'You are calm, dependable and value comfort and stability.', 'You are intelligent, communicative and curious.', 'You are sensitive, caring and closely attached to family.', 'You are confident, generous and born to lead.', 'You are analytical, hardworking and well organised.', 'You are balanced, diplomatic and value relationships.', 'You are intense, determined and private by nature.', 'You are optimistic, philosophical and love to travel and learn.', 'You are disciplined, ambitious and stay focused on your goals.', 'You are original, humanitarian and independent in thought.', 'You are compassionate, imaginative and spiritually inclined.'];
+export const DASHA_TXT = { Sun: 'A period of recognition, authority and confidence. Pay attention to your father and to government-related matters.', Moon: 'Home, mother and emotional well-being take centre stage. Keep your emotions balanced.', Mars: 'A period of energy and courage. Keep anger in check and think carefully before property decisions.', Rahu: 'Rapid change and new opportunities. Avoid risks taken without proper checking.', Jupiter: 'Generally favourable for knowledge, marriage, children and wealth.', Saturn: 'Hard work and patience are rewarded. Move ahead with discipline and responsibility.', Mercury: 'Good for business, studies and communication. Keep your accounts clear.', Ketu: 'A turn towards introspection and spirituality. A time to detach from distractions.', Venus: 'Favourable for love, comfort and the arts. Watch your spending.' };
 
 export function plainReading(k) {
   const cur = k.dasha.list.find((d) => d.current);
@@ -245,4 +247,63 @@ export function plainReading(k) {
   parts.push(k.manglik.isManglik ? '**Mangal Dosha**\nMangal Dosha is present from the Lagna. It is wise to have a marriage match checked by an astrologer.' : '**Mangal Dosha**\nNo Mangal Dosha from the Lagna.');
   if (!k.birth.timeKnown) parts.push('Birth time was not given, so the Lagna and houses are not reliable.');
   return parts.join('\n\n');
+}
+
+// ---------- Avakhada and lucky points ----------
+/** The first sound of the name for each nakshatra pada (27 x 4). */
+export const NAME_LETTERS = [
+  ['Chu', 'Che', 'Cho', 'La'], ['Li', 'Lu', 'Le', 'Lo'], ['A', 'I', 'U', 'E'], ['O', 'Va', 'Vi', 'Vu'], ['Ve', 'Vo', 'Ka', 'Ki'], ['Ku', 'Gha', 'Ng', 'Chha'],
+  ['Ke', 'Ko', 'Ha', 'Hi'], ['Hu', 'He', 'Ho', 'Da'], ['Di', 'Du', 'De', 'Do'], ['Ma', 'Mi', 'Mu', 'Me'], ['Mo', 'Ta', 'Ti', 'Tu'], ['Te', 'To', 'Pa', 'Pi'],
+  ['Pu', 'Sha', 'Na', 'Tha'], ['Pe', 'Po', 'Ra', 'Ri'], ['Ru', 'Re', 'Ro', 'Ta'], ['Ti', 'Tu', 'Te', 'To'], ['Na', 'Ni', 'Nu', 'Ne'], ['No', 'Ya', 'Yi', 'Yu'],
+  ['Ye', 'Yo', 'Bha', 'Bhi'], ['Bhu', 'Dha', 'Pha', 'Dha'], ['Bhe', 'Bho', 'Ja', 'Ji'], ['Khi', 'Khu', 'Khe', 'Kho'], ['Ga', 'Gi', 'Gu', 'Ge'], ['Go', 'Sa', 'Si', 'Su'],
+  ['Se', 'So', 'Da', 'Di'], ['Du', 'Tha', 'Jha', 'Na'], ['De', 'Do', 'Cha', 'Chi'],
+];
+const TATVA = ['Agni (fire)', 'Prithvi (earth)', 'Vayu (air)', 'Jal (water)'];
+const PAYA = ['Swarna (gold)', 'Rajat (silver)', 'Tamra (copper)', 'Loha (iron)'];
+export const PLANET_NUM = { Sun: 1, Moon: 2, Jupiter: 3, Rahu: 4, Mercury: 5, Venus: 6, Ketu: 7, Saturn: 8, Mars: 9 };
+export const PLANET_DAY = { Sun: 'Sunday', Moon: 'Monday', Mars: 'Tuesday', Mercury: 'Wednesday', Jupiter: 'Thursday', Venus: 'Friday', Saturn: 'Saturday' };
+export const PLANET_GEM = { Sun: ['Ruby (Manik)', 'Gold'], Moon: ['Pearl (Moti)', 'Silver'], Mars: ['Red Coral (Moonga)', 'Copper'], Mercury: ['Emerald (Panna)', 'Bronze'], Jupiter: ['Yellow Sapphire (Pukhraj)', 'Gold'], Venus: ['Diamond (Heera)', 'Silver or platinum'], Saturn: ['Blue Sapphire (Neelam)', 'Iron'] };
+
+function avakhada({ planets, lagna, moonIdx, dasha }) {
+  const moon = planets[1];
+  const nak = Math.floor(moon.longitude / (360 / 27));
+  const pada = Math.floor((moon.longitude % (360 / 27)) / (360 / 108));
+  const cur = dasha.list.find((d) => d.current);
+  const moonHouse = lagna == null ? null : ((moonIdx - lagna + 12) % 12) + 1;
+  const paya = moonHouse == null ? '' : PAYA[[0, 1, 2, 3, 1, 0, 2, 3, 1, 2, 0, 3][moonHouse - 1]];
+  return [
+    ['Varna', VARNA_NAME[VARNA[moonIdx]]], ['Vashya', VASHYA_NAME[vashyaOf(moon.longitude)]], ['Yoni', YONI[YONI_OF[nak]]], ['Gana', GANA[GANA_OF[nak]]],
+    ['Nadi', NADI[nadiOf(nak)]], ['Tatva', TATVA[[0, 1, 2, 3][moonIdx % 4]]], ...(paya ? [['Paya', paya]] : []),
+    ['Moon sign (Rashi)', SIGNS[moonIdx]], ['Rashi lord', SIGN_LORD[moonIdx]],
+    ...(lagna == null ? [] : [['Ascendant (Lagna)', SIGNS[lagna]], ['Lagna lord', SIGN_LORD[lagna]]]),
+    ['Nakshatra', `${NAKSHATRAS[nak]} (pada ${pada + 1})`], ['Nakshatra lord', DASHA[nak % 9][0]], ['Name letter', NAME_LETTERS[nak][pada]],
+    ...(cur ? [['Running Mahadasha', `${cur.lord} (${cur.from} to ${cur.to})`]] : []),
+  ].map(([label, value]) => ({ label, value }));
+}
+
+const digitSum = (n) => { let s = Math.abs(n); while (s > 9) s = String(s).split('').reduce((a, c) => a + Number(c), 0); return s; };
+
+/** Favourable and unfavourable points from the Moon sign: its lord, the lord's friends and enemies. */
+function lucky({ moonIdx, dob }) {
+  const lord = SIGN_LORD[moonIdx];
+  const friends = FRIEND[lord].f;
+  const enemies = FRIEND[lord].e;
+  const good = [lord, ...friends];
+  const signsOf = (planets) => SIGNS.filter((_, i) => planets.includes(SIGN_LORD[i]));
+  const d = Number(String(dob).split('-')[2]);
+  const [gem, metal] = PLANET_GEM[lord];
+  const lines = (arr) => arr.join(', ');
+  const rows = (list) => list.map(([label, value]) => ({ label, value }));
+  return {
+    favourable: rows([
+      ['Moolank (birth number)', String(digitSum(d || 0))], ['Bhagyank (destiny number)', String(digitSum(String(dob).replace(/-/g, '').split('').reduce((a, c) => a + Number(c), 0)))],
+      ['Lucky numbers', lines(good.map((p) => PLANET_NUM[p]).sort())], ['Lucky days', lines(good.map((p) => PLANET_DAY[p]))], ['Lucky planets', lines(good)],
+      ['Friendly signs', lines(signsOf(friends))], ['Lucky Lagna', lines([0, 4, 8].map((i) => SIGNS[(moonIdx + i) % 12]))], ['Lucky metal', metal], ['Lucky gemstone', gem],
+    ]),
+    unfavourable: rows([
+      ['Numbers to avoid', enemies.length ? lines(enemies.map((p) => PLANET_NUM[p]).sort()) : 'None in particular'], ['Days to be careful', enemies.length ? lines(enemies.map((p) => PLANET_DAY[p])) : 'None in particular'],
+      ['Planets to be careful with', enemies.length ? lines(enemies) : 'None in particular'], ['Signs to be careful with', enemies.length ? lines(signsOf(enemies)) : 'None in particular'],
+    ]),
+    note: `Worked out from the Moon sign ${SIGNS[moonIdx]} (lord ${lord}). Indicative only.`,
+  };
 }

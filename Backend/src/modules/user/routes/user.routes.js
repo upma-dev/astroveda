@@ -8,6 +8,7 @@ import * as c from '../controllers/user.controller.js';
 import * as kd from '../controllers/kundli.controller.js';
 import * as kr from '../controllers/kundliRecord.controller.js';
 import { yearly } from '../controllers/yearly.controller.js';
+import * as af from '../controllers/appFeedback.controller.js';
 import * as ai from '../controllers/aiConsult.controller.js';
 import { searchPlaces } from '../places.js';
 
@@ -22,6 +23,7 @@ router.patch('/me', c.updateMe);
 router.delete('/me', c.deleteMe);
 
 router.get('/home', c.home);
+router.get('/topic-config', c.topicConfig);
 
 // Kundli, Kundli Milan and Rashifal: free for everyone signed in, for anyone's birth details. Limited per account (the AI reading costs money).
 const kundliLimit = rateLimit({ windowMs: 10 * 60_000, max: 20, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Too many requests. Please try again in a few minutes.' } });
@@ -39,6 +41,8 @@ router.post('/kundli/pdf', kundliLimit, kd.kundliDownload);
 router.post('/kundli/match', kundliLimit, kd.milan);
 router.post('/kundli/match/pdf', kundliLimit, kd.milanDownload);
 router.get('/rashifal/:sign', kd.rashifal);
+router.get('/app-feedback', af.mine);
+router.post('/app-feedback', rateLimit({ windowMs: 60_000, max: 10, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Please wait a moment.' } }), af.rateApp);
 router.post('/yearly/:topic', rateLimit({ windowMs: 60_000, max: 40, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Please go a little slower.' } }), yearly);
 
 // AI consultation: free up to the admin's daily limit (Price Management), answered from the person's birth chart

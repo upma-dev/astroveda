@@ -19,6 +19,8 @@ const A = (name) => lazy(() => import(`../modules/Astrology/pages/admin/${name}.
 const AstroHome = A('AdminHome')
 const AstroUsers = A('Users')
 const AstroComplaints = A('Complaints')
+const AstroAppRatings = A('AppRatings')
+const AstroHomeTiles = A('HomeTiles')
 const AstroList = A('Astrologers')
 const AstroRequests = A('JoiningRequests')
 const AstroCategories = A('AstrologerCategories')
@@ -155,6 +157,8 @@ export default function AppRoutes() {
             <Route index element={<AstroHome />} />
             <Route path="users" element={<AstroUsers />} />
             <Route path="complaints" element={<AstroComplaints />} />
+            <Route path="app-ratings" element={<AstroAppRatings />} />
+            <Route path="home-tiles" element={<AstroHomeTiles />} />
             <Route path="astrologers" element={<AstroList />} />
             <Route path="astrologers/requests" element={<AstroRequests />} />
             <Route path="astrologers/categories" element={<AstroCategories />} />

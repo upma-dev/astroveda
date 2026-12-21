@@ -21,6 +21,7 @@ router.get('/service-options', c.serviceOptions);
 router.get('/astro-categories', c.astroCategories);
 router.get('/dashboard', c.dashboard);
 
+router.get('/reviews', c.reviews);
 router.get('/bookings', c.listBookings);
 router.get('/bookings/:id/customer', c.bookingCustomer);
 router.post('/bookings/:id/accept', c.acceptBooking);

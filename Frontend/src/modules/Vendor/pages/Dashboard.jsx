@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Radio, CalendarClock, IndianRupee, ShoppingBag, Star, Package, Wallet, UserCog, MessageCircle, Phone, Video, User, Check, X, Crown } from 'lucide-react'
@@ -8,6 +8,7 @@ import { appAPI, apiError } from '@/services/api'
 import { PageShell } from '@/shared/components/ui'
 import { formatINR, formatDateTime } from '@/shared/utils/format'
 import { cn } from '@/shared/utils/cn'
+import { getSocket } from '@/realtime/socket'
 import CustomerProfileModal from '@/modules/Vendor/components/CustomerProfileModal'
 
 const MODE = { chat: MessageCircle, audio: Phone, video: Video }
@@ -20,6 +21,45 @@ function Section({ title, to, children }) {
         {to && <Link to={to} className="shrink-0 text-xs font-semibold text-indigo-600">See all</Link>}
       </div>
       {children}
+    </section>
+  )
+}
+
+/** The astrologer's rating: the average, how many gave each star, and what the latest users wrote. Updates the moment a user rates. */
+function Reviews({ data, count }) {
+  const total = data.total || 0
+  return (
+    <section className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+      <h2 className="text-sm font-semibold text-slate-800">My ratings</h2>
+      {!total ? <p className="py-5 text-center text-sm text-slate-400">No ratings yet. They appear here as soon as a user rates a finished session.</p> : (
+        <>
+          <div className="mt-3 flex items-center gap-4">
+            <div className="text-center">
+              <p className="text-4xl font-bold leading-none text-indigo-950">{data.average.toFixed(1)}</p>
+              <div className="mt-1 flex justify-center">{[1, 2, 3, 4, 5].map((n) => <Star key={n} className={cn('h-3.5 w-3.5', n <= Math.round(data.average) ? 'fill-amber-400 text-amber-400' : 'text-slate-200')} />)}</div>
+              <p className="mt-0.5 text-[11px] text-slate-500">{count ?? total} {(count ?? total) === 1 ? 'rating' : 'ratings'}</p>
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              {[5, 4, 3, 2, 1].map((n) => (
+                <div key={n} className="flex items-center gap-2 text-[11px] text-slate-500">
+                  <span className="w-3 text-right">{n}</span>
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-amber-400" style={{ width: `${(data.counts[n - 1] / total) * 100}%` }} /></span>
+                  <span className="w-5">{data.counts[n - 1]}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <ul className="mt-3 divide-y divide-slate-100">
+            {data.items.map((r) => (
+              <li key={r._id} className="py-2.5">
+                <div className="flex items-center justify-between gap-2"><b className="truncate text-[13px] text-slate-800">{r.customer?.name || 'User'}</b><span className="flex shrink-0">{[1, 2, 3, 4, 5].map((n) => <Star key={n} className={cn('h-3 w-3', n <= r.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-200')} />)}</span></div>
+                {r.review && <p className="mt-0.5 text-[12.5px] leading-snug text-slate-600">{r.review}</p>}
+                <p className="mt-0.5 text-[10.5px] capitalize text-slate-400">{r.mode} · {formatDateTime(r.updatedAt)}</p>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   )
 }
@@ -53,8 +93,19 @@ export default function Dashboard() {
   const isAstro = !!data && data.accountType !== 'vendor'
   const pend = useApi('/vendor/bookings', { status: 'pending', limit: 5 }, { enabled: isAstro })
   const upc = useApi('/vendor/bookings', { status: 'accepted', limit: 5 }, { enabled: isAstro })
+  const rev = useApi('/vendor/reviews', { limit: 5 }, { enabled: isAstro })
   const [profileFor, setProfileFor] = useState(null)
   const [busy, setBusy] = useState(false)
+
+  // a user's new rating arrives as a notification: show it at once
+  useEffect(() => {
+    if (!isAstro) return undefined
+    const s = getSocket('vendor')
+    const onNote = (n) => { if (n?.type === 'review') rev.reload() }
+    s.on('notification', onNote)
+    return () => s.off('notification', onNote)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAstro])
 
   if (loading) return <PageShell title="Home"><p className="text-slate-500">Loading…</p></PageShell>
   if (error) return <PageShell title="Home"><p className="text-rose-600">{error}</p></PageShell>
@@ -80,7 +131,7 @@ export default function Dashboard() {
     ? [['consultations', 'Requests', CalendarClock], ['live', 'Go live', Radio], ['products', 'Products', Package], ['orders', 'Orders', ShoppingBag], ['earnings', 'Earnings', Wallet], ['subscription', 'Plans', Crown], ['profile?section=price', 'My price', IndianRupee], ['profile?section=time', 'Timings', UserCog]]
     : [['products', 'Products', Package], ['orders', 'Orders', ShoppingBag], ['earnings', 'Earnings', Wallet], ['profile', 'Profile', UserCog]]
   const numbers = isAstro
-    ? [['New requests', data.pendingRequests], ['Upcoming', data.upcoming], ['Rating', data.rating ? data.rating.toFixed(1) : 'New'], ['Consultations', data.totalConsultations]]
+    ? [['New requests', data.pendingRequests], ['Upcoming', data.upcoming], ['Rating', (rev.data?.average || data.rating) ? (rev.data?.average || data.rating).toFixed(1) : 'New'], ['Consultations', data.totalConsultations]]
     : [['My products', data.products], ['Orders to process', data.ordersToProcess]]
 
   return (
@@ -144,6 +195,8 @@ export default function Dashboard() {
           </Section>
         </div>
       )}
+
+      {isAstro && rev.data && <Reviews data={rev.data} count={rev.data.total} />}
 
       {profileFor && <CustomerProfileModal bookingId={profileFor._id} onClose={() => setProfileFor(null)} />}
     </div>

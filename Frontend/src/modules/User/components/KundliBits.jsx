@@ -11,7 +11,7 @@ export function PageHead({ title, subtitle }) {
   const navigate = useNavigate()
   return (
     <div className="flex items-start gap-3 px-4 pb-2 pt-3">
-      <button onClick={() => navigate('/user/astrology')} aria-label="Back" className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-indigo-950 shadow-sm ring-1 ring-amber-200"><ArrowLeft className="h-5 w-5" /></button>
+      <button onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/user/astrology'))} aria-label="Back" className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-indigo-950 shadow-sm ring-1 ring-amber-200"><ArrowLeft className="h-5 w-5" /></button>
       <div>
         <h1 className="font-[Cormorant_Garamond] text-[26px] font-bold leading-none text-indigo-950">{title}</h1>
         {subtitle && <p className="mt-1 text-[12px] text-slate-500">{subtitle}</p>}

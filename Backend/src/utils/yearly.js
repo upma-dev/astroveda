@@ -391,3 +391,6 @@ export function yearlyPage(topic, year, { signIdx = null, person = null } = {}) 
   if (topic === 'kp') return kp(person);
   return varshphal(year, person);
 }
+
+// used by the birth reports (reports.js)
+export { signOf, houseOf, noon, fmt, clock, HOUSE_AREA, GOOD, sidereal };
