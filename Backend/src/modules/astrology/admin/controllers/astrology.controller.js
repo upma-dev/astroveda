@@ -205,7 +205,6 @@ export const resolveDispute = asyncHandler(async (req, res) => {
   ).populate('customer', 'name');
   if (!dispute) throw new ApiError(409, 'Dispute not found or already resolved');
 
-  await notify({ role: 'USER', id: dispute.customer._id, type: 'dispute', title: action === 'refund' ? 'Refund issued' : 'Dispute closed', body: action === 'refund' ? `₹${dispute.amount} was added to your wallet.` : 'Your dispute was reviewed and closed.', link: '/user/wallet' });
   if (action === 'refund' && dispute.amount > 0) {
     await Customer.updateOne({ _id: dispute.customer._id }, { $inc: { walletBalance: dispute.amount } });
     await Transaction.create({
@@ -219,6 +218,8 @@ export const resolveDispute = asyncHandler(async (req, res) => {
       reference: `Dispute ${dispute._id}`,
     });
   }
+  // the user hears about it only once the money is really in the wallet (or the request was closed)
+  await notify({ role: 'USER', id: dispute.customer._id, type: action === 'refund' ? 'refund' : 'dispute', title: action === 'refund' ? 'Refund issued' : 'Refund request closed', body: action === 'refund' ? `₹${dispute.amount} was added to your wallet.` : `Your refund request was reviewed and closed.${dispute.adminNote ? ` ${dispute.adminNote}` : ''}`, link: action === 'refund' ? '/user/wallet' : '/user/astrology/sessions' });
   sendResponse(res, 200, 'Dispute updated', dispute);
 });
 

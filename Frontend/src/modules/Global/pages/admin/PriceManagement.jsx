@@ -115,6 +115,7 @@ function Session({ cfg, set }) {
       <Card title="When the booked time is over">
         <p className="mb-4 text-sm text-slate-600">The chat locks by itself. The user is shown the price below to continue, or can end the session and tell us why.</p>
         <L label="Time the user has to decide (minutes)" hint="After this the session closes by itself"><Num value={s.graceMinutes} min="1" onChange={(v) => upd({ graceMinutes: v })} /></L>
+        <L className="mt-4" label="Refund request: allowed for (hours after the session ends)" hint="0 = users cannot ask for a refund. A request reaches the admin under Disputes; you refund or reject it."><Num value={s.refundHours} min="0" onChange={(v) => upd({ refundHours: v })} /></L>
         <L className="mt-4" label="'Continue' time options (minutes)" hint="Comma separated. The price is the per-minute rate above × minutes (+ GST).">
           <input className={inputClass} value={s.extendOptions.join(', ')} onChange={(e) => upd({ extendOptions: e.target.value.split(',').map((x) => Number(x.trim())).filter((x) => x > 0) })} />
         </L>

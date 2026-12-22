@@ -122,6 +122,8 @@ export const applyOrderStatus = async (order, { status, courier, awb, returnReas
       if (flipped.modifiedCount && order.customer) {
         await creditWallet(order.customer, order.total);
         await logTransaction({ module: 'ecommerce', customer: order.customer, customerName: order.customerName, type: 'refund', method: 'wallet', amount: order.total, status: 'refunded', reference: order.orderId });
+        // the person hears about it once the money is really back in the wallet
+        await notify({ role: 'USER', id: order.customer, type: 'refund', title: 'Refund issued', body: `₹${order.total} for order ${order.orderId} was added to your wallet.`, link: '/user/wallet' });
       }
     }
   }
@@ -135,8 +137,7 @@ export const applyOrderStatus = async (order, { status, courier, awb, returnReas
 
   await notify({ role: 'ADMIN', type: 'order', title: `Order ${order.orderId} ${status.replace('_', ' ')}`, body: `${order.customerName}: ₹${order.total}`, link: '/admin/ecommerce/orders' });
   // keep the people involved informed (the actor of a change already knows, so only the others are pinged)
-  const USER_MSG = { confirmed: 'is confirmed', shipped: 'has been shipped', delivered: 'was delivered', returned: 'return is accepted. The money is in your wallet' };
-  if (status === 'returned' && order.paymentStatus !== 'refunded') USER_MSG.returned = 'return is accepted';
+  const USER_MSG = { confirmed: 'is confirmed', shipped: 'has been shipped', delivered: 'was delivered', returned: 'return is accepted' };
   if (USER_MSG[status] && order.customer) await notify({ role: 'USER', id: order.customer, type: 'order', title: `Order ${order.orderId}`, body: `Your order ${USER_MSG[status]}.`, link: '/user/shop/orders' });
   if (status === 'cancelled' && byCustomer && order.vendorId) await notify({ role: 'VENDOR', id: order.vendorId, type: 'order', title: 'Order cancelled', body: `${order.orderId}: cancelled by the customer${previous === 'shipped' ? ' after shipping, call the parcel back' : ''}`, link: '/vendor/orders' });
   if (status === 'return_requested') {

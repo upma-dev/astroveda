@@ -20,6 +20,7 @@ export default function Bookings() {
   const { data, loading, error, reload } = useApi('/user/bookings', { status, page })
   const [rating, setRating] = useState(null) // the completed booking being rated
   const [busy, setBusy] = useState(false)
+  const [refunding, setRefunding] = useState(null) // { booking, reason } while the refund box is open
   const [ending, setEnding] = useState(null) // { booking, reason, comment, cancel }
   // a session that has just finished: ask for a rating right away, once
   useEffect(() => {
@@ -36,6 +37,9 @@ export default function Bookings() {
   }
   const pricing = useApi('/user/pricing')
   const reasons = pricing.data?.session?.endReasons || []
+  const refundHours = pricing.data?.session?.refundHours || 0
+  // a finished, paid session can ask for its money back for a while, once
+  const canAskRefund = (b) => refundHours > 0 && b.status === 'completed' && b.amount > 0 && !b.refund && Date.now() - new Date(b.updatedAt || b.scheduledAt).getTime() < refundHours * 3_600_000
 
   const startCall = async (b) => {
     setBusy(true)
@@ -78,6 +82,8 @@ export default function Bookings() {
               {(b.status === 'pending' || (b.status === 'accepted' && new Date(b.startedAt) > new Date())) && <Button size="sm" variant="outline" disabled={busy} onClick={() => setEnding({ booking: b, reason: '', comment: '', cancel: true })}>Cancel &amp; refund</Button>}
               {b.status === 'accepted' && new Date(b.startedAt) <= new Date() && <Button size="sm" variant="outline" disabled={busy} onClick={() => setEnding({ booking: b, reason: '', comment: '', cancel: false })}>End session</Button>}
               {b.status === 'completed' && !b.rating && <Button size="sm" variant="gold" onClick={() => setRating(b)}>Rate session</Button>}
+              {canAskRefund(b) && <Button size="sm" variant="outline" onClick={() => setRefunding({ booking: b, reason: '' })}>Ask for refund</Button>}
+              {b.refund && <span className={cn('self-center rounded-full px-3 py-1 text-xs font-semibold', b.refund === 'refunded' ? 'bg-emerald-50 text-emerald-700' : b.refund === 'rejected' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800')}>{b.refund === 'refunded' ? 'Refunded to wallet' : b.refund === 'rejected' ? 'Refund request closed' : 'Refund requested: under review'}</span>}
             </div>
           </div>
         ))}
@@ -105,6 +111,17 @@ export default function Bookings() {
           </div>
           <textarea className={`${inputClass} mt-3`} rows={2} maxLength={300} placeholder="Anything more you want to tell us? (optional)" value={ending.comment} onChange={(e) => setEnding((x) => ({ ...x, comment: e.target.value }))} />
           {ending.cancel && <p className="mt-2 text-xs text-slate-500">The full amount goes back to your wallet.</p>}
+        </Modal>
+      )}
+      {refunding && (
+        <Modal
+          title="Ask for a refund"
+          onClose={() => setRefunding(null)}
+          footer={<><Button variant="outline" onClick={() => setRefunding(null)}>Back</Button><Button variant="gold" loading={busy} disabled={refunding.reason.trim().length < 5} onClick={() => act(async () => { await appAPI.post(`/user/bookings/${refunding.booking._id}/refund`, { reason: refunding.reason }); setRefunding(null) }, 'Refund request sent. We will tell you when it is reviewed.')}>Send request</Button></>}
+        >
+          <p className="mb-2 text-sm text-slate-600">{refunding.booking.astrologer?.name} · {refunding.booking.bookingId} · <b>{formatINR(refunding.booking.amount)}</b></p>
+          <textarea className={inputClass} rows={4} maxLength={500} placeholder="Tell us what went wrong" value={refunding.reason} onChange={(e) => setRefunding((x) => ({ ...x, reason: e.target.value }))} />
+          <p className="mt-2 text-xs text-slate-500">The admin checks it. If it is approved, the money is added to your wallet and you get a notification.</p>
         </Modal>
       )}
       <AstrologerRating booking={rating} onClose={closeRating} />

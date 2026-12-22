@@ -60,6 +60,7 @@ router.post('/bookings', c.bookConsultation);
 router.get('/bookings/:id', c.myBooking);
 router.get('/bookings', c.myBookings);
 router.post('/bookings/:id/cancel', c.cancelMyBooking);
+router.post('/bookings/:id/refund', c.requestRefund);
 router.post('/bookings/:id/review', c.rateBooking);
 router.post('/bookings/:id/extend', c.extendMyBooking);
 router.post('/bookings/:id/end', c.endMyBooking);

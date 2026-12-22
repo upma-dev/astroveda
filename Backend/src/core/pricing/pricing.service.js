@@ -11,6 +11,7 @@ export const PRICING_DEFAULTS = {
   // booking a special service: the astrologer's charge + this platform fee + GST on both; the session lasts `minutes`
   service: { platformFee: 0, gstPercent: 0, minutes: 30 },
   session: {
+    refundHours: 48, // how long after a session ends the user can ask for a refund
     graceMinutes: 5, // after the time is over, how long the user has to pay and continue before the session closes
     extendOptions: [5, 10, 15, 30],
     endReasons: ['Got my answer', 'Not satisfied with the answer', 'Astrologer was slow to reply', 'Price is too high', 'Technical problem', 'Other'],
@@ -65,6 +66,7 @@ export const normalizePricing = (raw = {}, legacyShipping = {}) => {
     service: { platformFee: num(raw.service?.platformFee, 0, 0, 100000), gstPercent: num(raw.service?.gstPercent, 0, 0, 100), minutes: Math.floor(num(raw.service?.minutes, d.service.minutes, 5, 120)) },
     session: {
       graceMinutes: Math.floor(num(raw.session?.graceMinutes, d.session.graceMinutes, 1, 60)),
+      refundHours: Math.floor(num(raw.session?.refundHours, d.session.refundHours, 0, 720)),
       extendOptions: ext.length ? ext : d.session.extendOptions,
       endReasons: list(raw.session?.endReasons, d.session.endReasons, 80).length ? list(raw.session?.endReasons, d.session.endReasons, 80) : d.session.endReasons,
     },

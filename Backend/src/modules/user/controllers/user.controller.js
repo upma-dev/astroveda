@@ -10,6 +10,7 @@ import { Customer } from '../../astrology/admin/models/customer.model.js';
 import { Astrologer } from '../../astrology/admin/models/astrologer.model.js';
 import { AstroCategory } from '../../astrology/admin/models/astroCategory.model.js';
 import { Booking } from '../../astrology/admin/models/booking.model.js';
+import { Dispute } from '../../astrology/admin/models/dispute.model.js';
 import { Horoscope, AstroReport, AstroService } from '../../astrology/admin/models/astroContent.model.js';
 import { Transaction } from '../../astrology/admin/models/finance.model.js';
 import { Banner } from '../../astrology/admin/models/marketing.model.js';
@@ -314,7 +315,27 @@ export const myBookings = asyncHandler(async (req, res) => {
   const q = { customer: req.user.sub };
   if (str(req.query.status)) q.status = str(req.query.status);
   const [items, total] = await Promise.all([Booking.find(q).populate('astrologer', 'name category').sort({ scheduledAt: -1 }).skip(skip).limit(limit).lean(), Booking.countDocuments(q)]);
+  // whether a refund was asked for, and what became of it
+  const asked = new Map((await Dispute.find({ booking: { $in: items.map((b) => b._id) } }).select('booking status').lean()).map((d) => [String(d.booking), d.status]));
+  for (const b of items) b.refund = asked.get(String(b._id)) || null;
   sendResponse(res, 200, 'OK', { items, total, page: p, pages: Math.max(1, Math.ceil(total / limit)) });
+});
+
+/** The person asks for their money back on a finished session. It goes to the admin (Disputes), who refunds or rejects it. */
+export const requestRefund = asyncHandler(async (req, res) => {
+  const reason = str(req.body?.reason).trim().slice(0, 500);
+  if (reason.length < 5) throw new ApiError(400, 'Please tell us what went wrong');
+  const b = /^[a-f\d]{24}$/i.test(req.params.id) && (await Booking.findOne({ _id: req.params.id, customer: req.user.sub }).populate('astrologer', 'name'));
+  if (!b) throw new ApiError(404, 'Booking not found');
+  if (b.status !== 'completed') throw new ApiError(409, 'A refund can be asked for once the session is complete');
+  if (!(b.amount > 0)) throw new ApiError(409, 'Nothing was paid for this session, so there is nothing to refund');
+  const hours = (await getPricing()).session.refundHours;
+  if (!(hours > 0) || Date.now() - new Date(b.updatedAt).getTime() > hours * 3_600_000) throw new ApiError(409, hours > 0 ? `Refunds can be asked for within ${hours} hours of the session` : 'Refund requests are not open right now');
+  if (await Dispute.exists({ booking: b._id, status: { $in: ['open', 'refunded'] } })) throw new ApiError(409, 'A refund was already asked for on this session');
+  const me = await Customer.findById(req.user.sub).select('name').lean();
+  const d = await Dispute.create({ booking: b._id, customer: req.user.sub, reason, amount: b.amount });
+  await notify({ role: 'ADMIN', type: 'dispute', title: 'Refund request', body: `${me?.name || 'A user'} asks for ₹${b.amount} back on ${b.bookingId} (${b.astrologer?.name || 'astrologer'}): ${reason.slice(0, 120)}`, link: '/admin/astrology/disputes' });
+  sendResponse(res, 201, 'Refund request sent. We will tell you as soon as it is reviewed.', { _id: d._id, status: d.status });
 });
 
 export const cancelMyBooking = asyncHandler(async (req, res) => {

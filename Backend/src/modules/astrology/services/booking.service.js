@@ -132,7 +132,7 @@ export const cancelBooking = async (bookingId, filter, fromStatuses = ['pending'
   // tell the other side: a user cancelling informs the astrologer, an astrologer rejecting informs the user
   if (filter.customer) await notify({ role: 'VENDOR', id: booking.astrologer._id, type: 'booking', title: 'Booking cancelled', body: `${booking.customer.name} cancelled ${booking.bookingId}${booking.cancelReason ? ` (${booking.cancelReason})` : ''}`, link: '/vendor/consultations' });
   else emitTo('USER', booking.customer._id, 'booking:cancelled', { bookingId: booking._id, reason: reason || 'declined' });
-  if (!filter.customer) await notify({ role: 'USER', id: booking.customer._id, type: 'booking', title: reason === 'no_reply' ? 'Astrologer did not reply' : 'Booking declined', body: reason === 'no_reply' ? `${booking.astrologer.name} did not reply to ${booking.bookingId} in time. Amount refunded to your wallet. Please try another astrologer.` : `Your request ${booking.bookingId} was declined. Amount refunded to your wallet.`, link: '/user/astrology/sessions' });
+  if (!filter.customer) await notify({ role: 'USER', id: booking.customer._id, type: 'booking', title: reason === 'no_reply' ? 'Astrologer did not reply' : reason === 'Cancelled by admin' ? 'Booking cancelled' : 'Booking declined', body: reason === 'no_reply' ? `${booking.astrologer.name} did not reply to ${booking.bookingId} in time. Amount refunded to your wallet. Please try another astrologer.` : reason === 'Cancelled by admin' ? `Your booking ${booking.bookingId} was cancelled by us. ₹${booking.amount} was added back to your wallet.` : `Your request ${booking.bookingId} was declined. Amount refunded to your wallet.`, link: '/user/astrology/sessions' });
   return booking;
 };
 
