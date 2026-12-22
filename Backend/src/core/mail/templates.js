@@ -7,6 +7,12 @@ export const fill = (tpl, vars) => String(tpl || '').replace(/\{(\w+)\}/g, (_, k
 export const PHOTO_CID = 'brandphoto';
 /** The astrologer's own picture, for mails about a consultation with them. */
 export const ASTRO_CID = 'astrophoto';
+/** The app's logo in the mail's footer, and the spot where mail.service puts the download links. */
+export const APP_CID = 'applogo';
+export const APP_FOOTER = '<!--app-footer-->';
+
+const footerBlock = ({ links, name }) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #e2e8f0"><tr><td style="padding:18px 24px"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="padding-right:14px"><img src="cid:${APP_CID}" width="56" height="56" alt="${esc(name)}" style="display:block;border-radius:12px"></td><td><div style="font-size:14px;font-weight:700;color:#1e1b4b">${esc(name)} app</div><div style="font-size:12px;color:#64748b;margin:2px 0 8px">Consult astrologers, chat and call, anytime.</div>${links.map(([label, url]) => `<a href="${esc(url)}" style="display:inline-block;background:#f59e0b;color:#1e1b4b;font-size:12px;font-weight:700;text-decoration:none;padding:7px 14px;border-radius:999px;margin-right:6px">${esc(label)}</a>`).join('')}</td></tr></table></td></tr></table>`;
+export const appFooter = footerBlock;
 
 /** What the person paid, in words: a free first consultation says so instead of showing a bare ₹0. */
 export const paidText = (booking) => (booking.freeChat && !(booking.amount > 0) ? 'FREE (first consultation offer)' : inr(booking.amount));
@@ -14,8 +20,9 @@ export const paidText = (booking) => (booking.freeChat && !(booking.amount > 0) 
 const shell = (b, title, inner, photoCid = PHOTO_CID) => `<!doctype html><html><body style="margin:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background:#fff;border-radius:14px;overflow:hidden;border:1px solid #e2e8f0">
-<tr><td style="background:#1e1b4b;padding:20px 24px;color:#fff"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="padding-right:14px"><img src="cid:${photoCid}" width="60" height="60" alt="" style="display:block;border-radius:50%;border:2px solid #fbbf24"></td><td style="color:#fff"><div style="font-size:20px;font-weight:700">${esc(b.name)}</div><div style="font-size:12px;color:#c7d2fe;margin-top:2px">${esc(title)}</div></td></tr></table></td></tr>
+<tr><td style="background:#1e1b4b;padding:20px 24px;color:#fff"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="padding-right:14px"><img src="cid:${photoCid}" width="64" height="64" alt="" style="display:block;border-radius:${photoCid === PHOTO_CID ? '14px' : '50%'};border:2px solid #fbbf24"></td><td style="color:#fff"><div style="font-size:20px;font-weight:700">${esc(b.name)}</div><div style="font-size:12px;color:#c7d2fe;margin-top:2px">${esc(title)}</div></td></tr></table></td></tr>
 <tr><td style="padding:24px">${inner}</td></tr>
+<tr><td style="padding:0">${APP_FOOTER}</td></tr>
 <tr><td style="padding:16px 24px;background:#f8fafc;font-size:11px;color:#64748b">${esc(b.name)}${b.address ? ` · ${esc(b.address)}` : ''}${b.gstin ? ` · GSTIN ${esc(b.gstin)}` : ''}${b.phone ? ` · ${esc(b.phone)}` : ''}<br>This is an automatically generated message.</td></tr>
 </table></td></tr></table></body></html>`;
 

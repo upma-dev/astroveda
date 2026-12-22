@@ -3,7 +3,8 @@ import nodemailer from 'nodemailer';
 import { config } from '../../config/env.js';
 import { getPricing } from '../pricing/pricing.service.js';
 import { fileURLToPath } from 'url';
-import { PHOTO_CID, ASTRO_CID } from './templates.js';
+import { PHOTO_CID, ASTRO_CID, APP_CID, APP_FOOTER, appFooter } from './templates.js';
+import { landingContent } from '../settings/siteContent.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { UPLOAD_DIR } from '../../modules/uploads/upload.controller.js';
@@ -16,9 +17,9 @@ const getTransport = () => {
   return transport;
 };
 
-const PHOTO = fileURLToPath(new URL('../../../assets/brand-person.jpg', import.meta.url));
+const PHOTO = fileURLToPath(new URL('../../../assets/brand-logo.png', import.meta.url));
 /** Adds the header photo to e-mails whose layout shows it. */
-export const withPhoto = (html, attachments = []) => (html.includes(`cid:${PHOTO_CID}`) ? [...attachments, { filename: 'photo.jpg', path: PHOTO, cid: PHOTO_CID }] : attachments);
+export const withPhoto = (html, attachments = []) => (html.includes(`cid:${PHOTO_CID}`) ? [...attachments, { filename: 'logo.png', path: PHOTO, cid: PHOTO_CID }] : attachments);
 
 /**
  * The astrologer's picture as a mail attachment, or null (then the mail keeps the app's own photo). It is fetched here with a short
@@ -41,6 +42,15 @@ export const astrologerPhoto = async (imageUrl) => {
   }
 };
 
+/** Fills the footer: the app's logo and its download links (the store links the admin set; if none, the website). */
+const withAppFooter = async (html, business) => {
+  if (!html.includes(APP_FOOTER)) return html;
+  const apps = (await landingContent().catch(() => null))?.apps || {};
+  const links = [['Download on Google Play', apps.playStore], ['Download on the App Store', apps.appStore]].filter(([, url]) => url);
+  if (!links.length) links.push(['Open the app', config.frontendUrl.split(',')[0].trim()]);
+  return html.replace(APP_FOOTER, appFooter({ links, name: business.name }));
+};
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
@@ -53,7 +63,8 @@ export const sendMail = async ({ to, subject, html, text, attachments }) => {
     const pricing = await getPricing();
     if (!pricing.email.enabled) return false;
     if (!mailReady()) { console.warn(`[mail] SMTP is not configured, skipped "${subject}"`); return false; }
-    await getTransport().sendMail({ from: config.mailFrom || `"${pricing.business.name}" <${config.smtp.user}>`, to, subject, html, text: text || html.replace(/<[^>]+>/g, ' '), attachments: withPhoto(html, attachments) });
+    html = await withAppFooter(html, pricing.business);
+    await getTransport().sendMail({ from: config.mailFrom || `"${pricing.business.name}" <${config.smtp.user}>`, to, subject, html, text: text || html.replace(/<[^>]+>/g, ' '), attachments: [...withPhoto(html, attachments), ...(html.includes(`cid:${APP_CID}`) ? [{ filename: 'app-logo.png', path: PHOTO, cid: APP_CID }] : [])] });
     return true;
   } catch (e) {
     console.error('[mail] failed:', e.message);

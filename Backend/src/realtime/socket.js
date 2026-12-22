@@ -15,6 +15,12 @@ export const emitTo = (role, id, event, payload) => {
   if (io) io.to(roomOf(role, id)).emit(event, payload);
 };
 
+/** True when this person has the app open right now (at least one live connection). */
+export const isConnected = async (role, id) => {
+  if (!io) return false;
+  try { return (await io.in(roomOf(role, id)).fetchSockets()).length > 0; } catch { return false; }
+};
+
 // ---- presence: "online" is exactly the astrologer's Online switch, even when the app is closed ----
 /** Tells every user app that an astrologer went online / offline, so lists update without polling. */
 export const broadcastPresence = (id, isOnline) => { if (io) io.to('role:USER').emit('astrologer:presence', { id: String(id), isOnline }); };
