@@ -1,6 +1,8 @@
 import dotenv from 'dotenv';
+import { decryptEnv } from './envCrypto.js';
 
 dotenv.config();
+decryptEnv(); // values written as enc:v1:... (node scripts/env-crypt.js encrypt) are opened here
 
 export const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -22,6 +24,8 @@ export const config = {
   agoraAppCertificate: process.env.AGORA_APP_CERTIFICATE || '',
   callProvider: process.env.CALL_PROVIDER || 'auto', // auto | agora | webrtc
   callRingTimeoutMs: Number(process.env.CALL_RING_TIMEOUT_MS) || 45000,
+  razorpay: { keyId: process.env.RAZORPAY_KEY_ID || '', keySecret: process.env.RAZORPAY_KEY_SECRET || '' },
+  stunUrls: (process.env.STUN_URLS || 'stun:stun.l.google.com:19302').split(',').map((s) => s.trim()).filter(Boolean),
   turn: { urls: (process.env.TURN_URLS || '').split(',').map((s) => s.trim()).filter(Boolean), username: process.env.TURN_USERNAME || '', credential: process.env.TURN_CREDENTIAL || '' },
   // Encrypts identity documents and numbers. 64 hex characters; the same value everywhere the database is shared.
   dataKey: process.env.DATA_ENCRYPTION_KEY || '',
@@ -44,13 +48,11 @@ export const config = {
   allowTestPayments: process.env.ALLOW_TEST_PAYMENTS ? process.env.ALLOW_TEST_PAYMENTS === 'true' : (process.env.NODE_ENV || 'development') !== 'production',
 };
 
-if (config.nodeEnv === 'production' && !/^[0-9a-f]{64}$/i.test(config.dataKey)) {
-  throw new Error('DATA_ENCRYPTION_KEY (64 hex characters) is required in production');
-}
-
-if (!config.jwtAccessSecret) {
-  if (config.nodeEnv === 'production') {
-    throw new Error('JWT_ACCESS_SECRET is required in production');
+/** Checked once the admin panel's saved keys are loaded (some of them live there, not in .env). */
+export const assertConfig = () => {
+  if (config.nodeEnv === 'production' && !/^[0-9a-f]{64}$/i.test(config.dataKey)) throw new Error('DATA_ENCRYPTION_KEY (64 hex characters) is required in production: set it in .env or Admin > Global > Env keys');
+  if (!config.jwtAccessSecret) {
+    if (config.nodeEnv === 'production') throw new Error('JWT_ACCESS_SECRET is required in production: set it in .env or Admin > Global > Env keys');
+    config.jwtAccessSecret = 'dev-only-insecure-secret';
   }
-  config.jwtAccessSecret = 'dev-only-insecure-secret';
-}
+};

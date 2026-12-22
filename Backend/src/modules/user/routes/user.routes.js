@@ -38,6 +38,7 @@ router.post('/kundli/preview', previewLimit, kd.kundliPreview);
 router.post('/kundli/match/preview', previewLimit, kd.milanPreview);
 router.post('/kundli', kundliLimit, kd.kundli);
 router.post('/kundli/pdf', kundliLimit, kd.kundliDownload);
+router.post('/kundli/share', kundliLimit, kd.shareReport);
 router.post('/kundli/match', kundliLimit, kd.milan);
 router.post('/kundli/match/pdf', kundliLimit, kd.milanDownload);
 router.get('/rashifal/:sign', kd.rashifal);
@@ -56,6 +57,7 @@ router.get('/astrologers', c.listAstrologers);
 router.get('/astrologers/:id', c.getAstrologer);
 
 router.post('/bookings', c.bookConsultation);
+router.get('/bookings/:id', c.myBooking);
 router.get('/bookings', c.myBookings);
 router.post('/bookings/:id/cancel', c.cancelMyBooking);
 router.post('/bookings/:id/review', c.rateBooking);
@@ -68,6 +70,10 @@ router.post('/subscriptions', c.buySubscription);
 
 router.get('/wallet', c.wallet);
 router.post('/wallet/topup', c.topUp);
+router.post('/wallet/razorpay/order', c.walletOrder);
+router.post('/wallet/razorpay/verify', c.walletVerify);
+router.post('/orders/razorpay/order', c.shopPayOrder);
+router.post('/orders/razorpay/verify', c.shopPayVerify);
 
 router.get('/shop/categories', c.shopCategories);
 router.get('/shop/products', c.listProducts);

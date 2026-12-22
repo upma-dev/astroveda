@@ -49,11 +49,21 @@ export const consultationPdf = ({ business: b, booking, customerName, astrologer
     if (booking.platformFee > 0) line(doc, 'Platform fee', rs(booking.platformFee));
     if (booking.extendedMinutes > 0) line(doc, `Extra ${booking.extendedMinutes} min`, rs(booking.baseAmount - booking.servicePrice - booking.platformFee));
   } else line(doc, 'Rate', `${rs(booking.ratePerMin)} / min`);
+  const off = Number(booking.discountNet) || 0;
+  if (off > 0) {
+    rule(doc);
+    line(doc, 'Session value', rs((Number(booking.baseAmount) || 0) + off));
+    line(doc, booking.freeChat ? 'First consultation offer (free)' : 'Discount', `- ${rs(off)}`);
+  }
   rule(doc);
-  line(doc, 'Taxable value', rs(booking.baseAmount));
-  if (booking.gstPercent > 0) line(doc, `GST @ ${booking.gstPercent}%`, rs(booking.gst));
-  rule(doc);
-  line(doc, 'Total paid', rs(booking.amount), true);
+  // nothing charged: no tax lines, they would only show zeros
+  if (booking.amount > 0) {
+    line(doc, 'Taxable value', rs(booking.baseAmount));
+    if (booking.gstPercent > 0) line(doc, `GST @ ${booking.gstPercent}%`, rs(booking.gst));
+    rule(doc);
+  }
+  line(doc, 'Total paid', booking.freeChat && !(booking.amount > 0) ? 'FREE' : rs(booking.amount), true);
+  if (booking.freeChat) doc.moveDown(1).font('Helvetica').fontSize(10).fillColor('#166534').text(`This was your first consultation on ${b.name}, so it was free. You paid nothing.`);
   footer(doc, b);
 });
 

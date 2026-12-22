@@ -265,7 +265,7 @@ function CallChatRow({ astrologers }) {
               {a.isOnline && <span className="absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-500" />}
             </span>
             <span className="w-full truncate text-[11.5px] font-semibold text-slate-800">{a.name}</span>
-            <span className={cn('text-[10px] font-medium', a.isOnline ? 'text-emerald-600' : 'text-slate-400')}>{a.isOnline ? 'Online' : 'Offline'}</span>
+            <span className={cn('text-[10px] font-medium', a.busy ? 'text-amber-600' : a.isOnline ? 'text-emerald-600' : 'text-slate-400')}>{a.busy ? 'Busy' : a.isOnline ? 'Online' : 'Offline'}</span>
           </Link>
         ))}
       </div>
@@ -277,7 +277,7 @@ export default function Home() {
   const navigate = useNavigate()
   const { data, loading, error, reload, setData } = useApi('/user/home')
   const toolsApi = useApi('/user/tools')
-  usePresence((id, isOnline) => setData((d) => (d ? { ...d, topAstrologers: (d.topAstrologers || []).map((a) => (a._id === id ? { ...a, isOnline } : a)) } : d)))
+  usePresence((id, isOnline) => setData((d) => (d ? { ...d, topAstrologers: (d.topAstrologers || []).map((a) => (a._id === id ? { ...a, isOnline } : a)) } : d)), (id, busy) => setData((d) => (d ? { ...d, topAstrologers: (d.topAstrologers || []).map((a) => (a._id === id ? { ...a, busy } : a)) } : d)))
   const [showHoro, setShowHoro] = useState(false)
 
   if (loading) return <Spinner />

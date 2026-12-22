@@ -3,7 +3,10 @@ import nodemailer from 'nodemailer';
 import { config } from '../../config/env.js';
 import { getPricing } from '../pricing/pricing.service.js';
 import { fileURLToPath } from 'url';
-import { PHOTO_CID } from './templates.js';
+import { PHOTO_CID, ASTRO_CID } from './templates.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { UPLOAD_DIR } from '../../modules/uploads/upload.controller.js';
 
 let transport = null;
 onEnvChange(() => { transport = null; });
@@ -16,6 +19,27 @@ const getTransport = () => {
 const PHOTO = fileURLToPath(new URL('../../../assets/brand-person.jpg', import.meta.url));
 /** Adds the header photo to e-mails whose layout shows it. */
 export const withPhoto = (html, attachments = []) => (html.includes(`cid:${PHOTO_CID}`) ? [...attachments, { filename: 'photo.jpg', path: PHOTO, cid: PHOTO_CID }] : attachments);
+
+/**
+ * The astrologer's picture as a mail attachment, or null (then the mail keeps the app's own photo). It is fetched here with a short
+ * timeout, so a slow or broken picture can never stop the mail itself.
+ */
+export const astrologerPhoto = async (imageUrl) => {
+  try {
+    const url = String(imageUrl || '');
+    let content = null;
+    if (/^https?:\/\//i.test(url)) {
+      const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      if (res.ok && Number(res.headers.get('content-length') || 0) < 3_000_000) content = Buffer.from(await res.arrayBuffer());
+    } else if (url.startsWith('/uploads/')) {
+      const file = path.join(UPLOAD_DIR, path.basename(url));
+      if (fs.existsSync(file)) content = fs.readFileSync(file);
+    }
+    return content?.length ? { filename: 'astrologer.jpg', content, cid: ASTRO_CID } : null;
+  } catch {
+    return null;
+  }
+};
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

@@ -1,10 +1,11 @@
 import http from 'http';
 import app from './src/app.js';
-import { config } from './src/config/env.js';
+import { config, assertConfig } from './src/config/env.js';
 import { connectDB, disconnectDB } from './src/config/db.js';
 import { startEnvSettings } from './src/core/system/envSettings.js';
 import { initSocket } from './src/realtime/socket.js';
 import { startSessionSweeper } from './src/modules/astrology/services/session.service.js';
+import { startRequestTimeout } from './src/modules/astrology/services/booking.service.js';
 import { prepareSubscriptions } from './src/modules/astrology/services/subscription.service.js';
 import { startDailyMessages } from './src/core/notifications/daily.service.js';
 import { startHoroscopes } from './src/core/notifications/horoscope.service.js';
@@ -32,6 +33,7 @@ const gracefulShutdown = async (signal) => {
 const startServer = async () => {
   await connectDB();
   await startEnvSettings(); // keys saved in the admin panel win over .env
+  assertConfig();
   await prepareSubscriptions();
   server = http.createServer(app);
   await initSocket(server);
@@ -39,6 +41,7 @@ const startServer = async () => {
     // timers (session end, daily messages, horoscope) run in one process only; PM2 numbers them from 0
     if ((process.env.NODE_APP_INSTANCE || '0') === '0') {
       startSessionSweeper();
+      startRequestTimeout();
       startDailyMessages();
       startHoroscopes();
       startAiTimeUp();

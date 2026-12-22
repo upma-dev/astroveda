@@ -4,6 +4,8 @@
  * The database address, login secret and encryption key are not here: the server needs them before it can read this.
  */
 import { config } from '../../config/env.js';
+import { ApiError } from '../../utils/ApiError.js';
+import { PREFIX, KEY_NAME, encryptValue, decryptValue } from '../../config/envCrypto.js';
 import { Setting } from '../settings/setting.model.js';
 import { encryptText, decryptText } from '../secure/crypto.js';
 
@@ -11,6 +13,15 @@ const KEY = 'system.env';
 const row = (key, group, label, path, extra = {}) => ({ key, group, label, path, ...extra });
 
 export const ENV_KEYS = [
+  row('DATA_ENCRYPTION_KEY', 'Security keys', 'Encrypts Aadhaar / PAN / bank data (64 hex). Cannot be changed here once saved', 'dataKey', { secret: true, fixed: true }),
+  row('JWT_ACCESS_SECRET', 'Security keys', 'Login token secret. Cannot be changed here once saved', 'jwtAccessSecret', { secret: true, fixed: true }),
+  row('JWT_ACCESS_EXPIRES', 'Security keys', 'Login token life (for example 1h)', 'jwtAccessExpires'),
+  row('JWT_REFRESH_DAYS', 'Security keys', 'Days a person stays signed in', 'refreshDays', { number: true }),
+  row('BCRYPT_SALT_ROUNDS', 'Security keys', 'Password hashing rounds', 'bcryptSaltRounds', { number: true }),
+  row('RAZORPAY_KEY_ID', 'Payments (Razorpay)', 'Key ID (starts with rzp_test_ or rzp_live_)', 'razorpay.keyId'),
+  row('RAZORPAY_KEY_SECRET', 'Payments (Razorpay)', 'Key secret', 'razorpay.keySecret', { secret: true }),
+  row('DEFAULT_OTP', 'Test login', 'Test OTP code (empty = test login off)', 'defaultOtp', { secret: true }),
+  row('ANTHROPIC_BASE_URL', 'AI (Claude, paid)', 'Base URL (leave empty for the default)', null),
   row('AI_API_KEY', 'AI (main)', 'API key', 'aiApiKey', { secret: true }),
   row('AI_BASE_URL', 'AI (main)', 'Base URL', 'aiBaseUrl'),
   row('AI_MODEL', 'AI (main)', 'Model', 'aiModel'),
@@ -22,6 +33,9 @@ export const ENV_KEYS = [
   row('GOOGLE_MAPS_API_KEY', 'Google Maps', 'API key (place suggestions)', null, { secret: true }),
   row('AGORA_APP_ID', 'Video and calls', 'Agora App ID', 'agoraAppId'),
   row('AGORA_APP_CERTIFICATE', 'Video and calls', 'Agora certificate', 'agoraAppCertificate', { secret: true }),
+  row('CALL_PROVIDER', 'Video and calls', 'Call provider', 'callProvider', { options: ['auto', 'agora', 'webrtc'] }),
+  row('CALL_RING_TIMEOUT_MS', 'Video and calls', 'Ring time before a call is missed (ms)', 'callRingTimeoutMs', { number: true }),
+  row('STUN_URLS', 'Video and calls', 'WebRTC STUN servers (comma separated)', 'stunUrls', { list: true }),
   row('TURN_URLS', 'Video and calls', 'TURN server URLs (comma separated)', 'turn.urls', { list: true }),
   row('TURN_USERNAME', 'Video and calls', 'TURN username', 'turn.username'),
   row('TURN_CREDENTIAL', 'Video and calls', 'TURN password', 'turn.credential', { secret: true }),
@@ -29,10 +43,12 @@ export const ENV_KEYS = [
   row('SMTP_PORT', 'E-mail', 'SMTP port', 'smtp.port', { number: true }),
   row('SMTP_USER', 'E-mail', 'SMTP user', 'smtp.user'),
   row('SMTP_PASS', 'E-mail', 'SMTP password', 'smtp.pass', { secret: true }),
+  row('SMTP_SECURE', 'E-mail', 'SSL/TLS from the start (true for port 465)', 'smtp.secure', { bool: true }),
   row('MAIL_FROM', 'E-mail', 'From name and address', 'mailFrom'),
   row('CLOUDINARY_CLOUD_NAME', 'Image storage', 'Cloudinary cloud name', 'cloudinary.cloudName'),
   row('CLOUDINARY_API_KEY', 'Image storage', 'Cloudinary API key', 'cloudinary.apiKey', { secret: true }),
   row('CLOUDINARY_API_SECRET', 'Image storage', 'Cloudinary API secret', 'cloudinary.apiSecret', { secret: true }),
+  row('CLOUDINARY_FOLDER', 'Image storage', 'Cloudinary folder', 'cloudinary.folder'),
 ];
 
 const read = (path) => path.split('.').reduce((o, p) => o?.[p], config);
@@ -48,6 +64,10 @@ const listeners = [];
 /** Call `fn` after values change (to drop a client that was built with the old key). */
 export const onEnvChange = (fn) => listeners.push(fn);
 
+const sealKey = () => process.env[KEY_NAME];
+const seal = (v) => (sealKey() ? encryptValue(v, sealKey()) : encryptText(v));
+const open = (v) => (v.startsWith(PREFIX) ? decryptValue(v, sealKey()) : decryptText(v));
+
 const stored = async () => (await Setting.findOne({ key: KEY }).lean())?.value || {};
 
 export const applyEnvSettings = async () => {
@@ -57,10 +77,10 @@ export const applyEnvSettings = async () => {
   for (const k of ENV_KEYS) {
     const before = process.env[k.key];
     let text = '';
-    try { text = saved[k.key] ? decryptText(saved[k.key]) : ''; } catch { console.error(`saved ${k.key} could not be read (encryption key changed?)`); }
+    try { text = saved[k.key] ? open(saved[k.key]) : ''; } catch { console.error(`saved ${k.key} could not be read (encryption key changed?)`); }
     if (text) {
       process.env[k.key] = text;
-      if (k.path) write(k.path, k.list ? text.split(',').map((s) => s.trim()).filter(Boolean) : k.number ? Number(text) : text);
+      if (k.path) write(k.path, k.list ? text.split(',').map((s) => s.trim()).filter(Boolean) : k.number ? Number(text) : k.bool ? text === 'true' : text);
       now.add(k.key);
     } else if (applied.has(k.key)) {
       const o = original.get(k.key);
@@ -81,20 +101,39 @@ export const startEnvSettings = async () => {
 /** For the admin screen: secrets only show their last four characters. */
 export const listEnv = async () => {
   const saved = await stored();
-  return ENV_KEYS.map(({ key, group, label, secret }) => {
+  const rows = ENV_KEYS.map(({ key, group, label, secret, fixed, options }) => {
     const value = String(process.env[key] || '');
-    return { key, group, label, secret: Boolean(secret), source: saved[key] ? 'admin' : value ? 'env' : 'none', preview: !value ? '' : secret ? `••••${value.slice(-4)}` : value };
+    return { key, group, label, secret: Boolean(secret), options, locked: Boolean(fixed && saved[key]), source: saved[key] ? 'admin' : value ? 'env' : 'none', preview: !value ? '' : secret ? `••••${value.slice(-4)}` : value };
   });
+  const own = String(process.env[KEY_NAME] || '');
+  // the key that opens this page's saved values cannot be stored inside them: shown only, never changed here
+  rows.unshift({ key: KEY_NAME, group: 'Security keys', label: 'Key that locks the saved values below. Lives only in the server .env', secret: true, locked: true, note: 'This key opens every value saved on this page, so it cannot be stored inside it. It lives in the server .env (ENV_ENCRYPTION_KEY) and must be backed up somewhere safe.', source: own ? 'env' : 'none', preview: own ? `\u2022\u2022\u2022\u2022${own.slice(-4)}` : '' });
+  return rows;
+};
+
+/** The real value of one key, for the admin who asked (and proved their password). */
+export const revealEnv = (key) => {
+  if (key !== KEY_NAME && !ENV_KEYS.some((k) => k.key === key)) return null;
+  return String(process.env[key] || '');
+};
+
+/** Re-locks every saved value with ENV_ENCRYPTION_KEY (older ones were locked with DATA_ENCRYPTION_KEY). */
+export const resealAll = async () => {
+  const saved = await stored();
+  for (const [k, v] of Object.entries(saved)) if (typeof v === 'string' && !v.startsWith(PREFIX)) saved[k] = seal(decryptText(v));
+  await Setting.findOneAndUpdate({ key: KEY }, { $set: { value: saved } }, { upsert: true });
 };
 
 /** `values`: { KEY: 'new value' } saves it, { KEY: '' } removes the saved one. */
 export const saveEnv = async (values = {}) => {
   const saved = await stored();
   const changed = [];
-  for (const { key } of ENV_KEYS) {
+  for (const { key, fixed, options } of ENV_KEYS) {
     if (typeof values[key] !== 'string') continue;
     const v = values[key].trim().slice(0, 500);
-    if (v) saved[key] = encryptText(v); else delete saved[key];
+    if (v && options && !options.includes(v)) throw new ApiError(400, `${key} must be one of: ${options.join(', ')}`);
+    if (fixed && saved[key]) continue; // a key that locks data or logins is not changed from the screen
+    if (v) saved[key] = seal(v); else delete saved[key];
     changed.push(key);
   }
   await Setting.findOneAndUpdate({ key: KEY }, { $set: { value: saved } }, { upsert: true });

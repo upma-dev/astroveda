@@ -15,7 +15,7 @@ import { Transaction } from '../../astrology/admin/models/finance.model.js';
 import { Banner } from '../../astrology/admin/models/marketing.model.js';
 import { ProductCategory, Product } from '../../ecommerce/admin/models/catalog.model.js';
 import { Order } from '../../ecommerce/admin/models/order.model.js';
-import { createBooking, cancelBooking, reviewBooking, freeChatOffer } from '../../astrology/services/booking.service.js';
+import { createBooking, cancelBooking, reviewBooking, freeChatOffer, busyAstrologerIds } from '../../astrology/services/booking.service.js';
 import { extendSession, finishSession } from '../../astrology/services/session.service.js';
 import { getPricing, ratePerMinute, discountedRate, quoteService } from '../../../core/pricing/pricing.service.js';
 import mongoose from 'mongoose';
@@ -25,6 +25,9 @@ import { sweepMessages } from '../../../core/notifications/daily.service.js';
 import { activePlans, mySubscriptions, snapshotOf, periodFor } from '../../astrology/services/subscription.service.js';
 import { perksFor, holdersOf, markPremium } from '../../../core/services/entitlements.service.js';
 import { notify } from '../../../core/notifications/notify.js';
+import crypto from 'node:crypto';
+import { PaymentOrder } from '../paymentOrder.model.js';
+import { createRazorpayOrder, razorpayReady, razorpayKeyId, signatureIsValid } from '../../../core/payments/razorpay.js';
 import { productDetail, reviewProduct, publicSeller } from '../../ecommerce/services/review.service.js';
 import { placeOrders, applyOrderStatus, quoteCart, availableCoupons } from '../../ecommerce/services/order.service.js';
 import { AiMessage } from '../aiMessage.model.js';
@@ -40,9 +43,23 @@ const page = (req, def = 20) => {
   return { p, limit, skip: (p - 1) * limit };
 };
 
+/** Adds `busy: true` to astrologers who are in a live consultation right now. */
+const markBusy = async (items) => {
+  const busy = await busyAstrologerIds(items.map((a) => a._id));
+  for (const a of items) a.busy = busy.has(String(a._id));
+  return items;
+};
+
 const PUBLIC_ASTRO = 'name imageUrl category experience languages bio consultationCharge rating totalConsultations isOnline availability servicesOffered';
 
 // ---------- profile ----------
+/** One of the person's bookings: the waiting screen asks this when a live message is missed. */
+export const myBooking = asyncHandler(async (req, res) => {
+  const b = /^[a-f\d]{24}$/i.test(req.params.id) && (await Booking.findOne({ _id: req.params.id, customer: req.user.sub }).select('status mode bookingId cancelReason startedAt').lean());
+  if (!b) throw new ApiError(404, 'Booking not found');
+  sendResponse(res, 200, 'OK', { ...b, link: b.mode === 'chat' ? `/user/chat/${b._id}` : '/user/astrology/sessions' });
+});
+
 export const getMe = asyncHandler(async (req, res) => sendResponse(res, 200, 'OK', await Customer.findById(req.user.sub)));
 
 export const updateMe = asyncHandler(async (req, res) => {
@@ -146,7 +163,7 @@ async function topExperts() {
   const ids = await holdersOf('featured_home');
   const featured = ids.length ? await find({ _id: { $in: ids } }, 6) : [];
   const rest = featured.length < 6 ? await find({ _id: { $nin: featured.map((a) => a._id) } }, 6 - featured.length) : [];
-  return markPremium([...featured, ...rest]);
+  return markBusy(await markPremium([...featured, ...rest]));
 }
 
 /** Banners for one side of the app: ?section=shop (e-commerce + home) or astrology (astrology + home). */
@@ -211,6 +228,7 @@ export const listAstrologers = asyncHandler(async (req, res) => {
     : Astrologer.aggregate([{ $match: q }, { $addFields: { boost: { $in: ['$_id', await holdersOf('priority_listing')] } } }, { $sort: { isOnline: -1, boost: -1, rating: -1, _id: 1 } }, { $skip: skip }, { $limit: limit }, { $project: projection }]);
   const [items, total] = await Promise.all([find, Astrologer.countDocuments(q)]);
   await markPremium(items);
+  await markBusy(items);
   await addOffer(items);
   if (service) {
     const pricing = await getPricing();
@@ -233,6 +251,7 @@ export const getAstrologer = asyncHandler(async (req, res) => {
   const member = (await perksFor('user', req.user.sub)).consultation_discount || 0;
   const offer = pricing.consultation.offerPercent;
   const off = Math.max(member, offer);
+  a.busy = (await busyAstrologerIds([a._id])).size > 0;
   a.freeChat = await freeChatOffer(req.user.sub);
   a.rates = Object.fromEntries(['chat', 'audio', 'video'].map((m) => [m, { enabled: pricing.consultation[m].enabled, perMinute: discountedRate(ratePerMinute(pricing, a, m), off), fullPerMinute: ratePerMinute(pricing, a, m), minMinutes: pricing.consultation[m].minMinutes }]));
   a.memberDiscount = member > offer ? member : 0;
@@ -331,10 +350,12 @@ export const wallet = asyncHandler(async (req, res) => {
   const { p, limit, skip } = page(req, 15);
   const q = { customer: req.user.sub };
   const [items, total] = await Promise.all([Transaction.find(q).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(), Transaction.countDocuments(q)]);
-  sendResponse(res, 200, 'OK', { balance: me.walletBalance, transactions: items, total, page: p, pages: Math.max(1, Math.ceil(total / limit)), testMode: config.allowTestPayments });
+  sendResponse(res, 200, 'OK', { balance: me.walletBalance, transactions: items, total, page: p, pages: Math.max(1, Math.ceil(total / limit)), testMode: config.allowTestPayments && !razorpayReady(), payOnline: razorpayReady() });
 });
 
 export const topUp = asyncHandler(async (req, res) => {
+  // with real payment set up, the free "test" credit must never be reachable
+  if (razorpayReady()) throw new ApiError(400, 'Please add money with the Pay button');
   if (!config.allowTestPayments) throw new ApiError(501, 'Online payment gateway (Razorpay) is not configured yet');
   const amount = Math.floor(Number(req.body?.amount));
   if (!(amount >= 10 && amount <= 50000)) throw new ApiError(400, 'Amount must be between ₹10 and ₹50,000');
@@ -343,6 +364,35 @@ export const topUp = asyncHandler(async (req, res) => {
   await logTransaction({ module: 'astrology', customer: me._id, customerName: me.name, type: 'wallet_topup', method: 'razorpay', amount, status: 'success', reference: 'TEST-MODE' });
   await notify({ role: 'ADMIN', type: 'payment', title: 'Wallet top-up', body: `${me.name} added ₹${amount}`, link: '/admin/astrology/transactions' });
   sendResponse(res, 200, `₹${amount} added (test mode)`, { balance: me.walletBalance + amount });
+});
+
+/** Step 1 of adding money: the amount is checked here and fixed in an order; the app then opens Razorpay's window with it. */
+export const walletOrder = asyncHandler(async (req, res) => {
+  const amount = Math.floor(Number(req.body?.amount));
+  if (!(amount >= 10 && amount <= 50000)) throw new ApiError(400, 'Amount must be between ₹10 and ₹50,000');
+  const me = await Customer.findById(req.user.sub).select('name phone email').lean();
+  const order = await createRazorpayOrder({ amountPaise: amount * 100, receipt: `wal_${crypto.randomBytes(6).toString('hex')}`, notes: { customer: String(req.user.sub), purpose: 'wallet_topup' } });
+  await PaymentOrder.create({ orderId: order.orderId, customer: req.user.sub, amount });
+  sendResponse(res, 200, 'OK', { orderId: order.orderId, amount: order.amount, currency: order.currency, keyId: razorpayKeyId(), name: me?.name || '', phone: me?.phone || '', email: me?.email || '' });
+});
+
+/** Step 2: Razorpay's window returned the three values. Only a matching signature adds money, and only once. */
+export const walletVerify = asyncHandler(async (req, res) => {
+  const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body || {};
+  if (![orderId, paymentId, signature].every((v) => typeof v === 'string' && v)) throw new ApiError(400, 'Payment details are missing');
+  if (!signatureIsValid({ orderId, paymentId, signature })) throw new ApiError(400, 'Payment could not be verified. If money was deducted it will be refunded by your bank.');
+  // paid exactly once: the first request flips created -> paid, any repeat finds nothing
+  const order = await PaymentOrder.findOneAndUpdate({ orderId, customer: req.user.sub, purpose: 'wallet', status: 'created' }, { $set: { status: 'paid', paymentId, paidAt: new Date() } }, { new: true });
+  if (!order) {
+    const done = await PaymentOrder.exists({ orderId, customer: req.user.sub, purpose: 'wallet', status: 'paid' });
+    if (done) return sendResponse(res, 200, 'Already added', { balance: (await Customer.findById(req.user.sub).select('walletBalance').lean()).walletBalance });
+    throw new ApiError(404, 'This payment was not found');
+  }
+  const me = await Customer.findById(req.user.sub);
+  await creditWallet(me._id, order.amount);
+  await logTransaction({ module: 'astrology', customer: me._id, customerName: me.name, type: 'wallet_topup', method: 'razorpay', amount: order.amount, status: 'success', reference: paymentId });
+  await notify({ role: 'ADMIN', type: 'payment', title: 'Wallet top-up', body: `${me.name} added ₹${order.amount}`, link: '/admin/astrology/transactions' });
+  sendResponse(res, 200, `₹${order.amount} added`, { balance: me.walletBalance + order.amount });
 });
 
 // ---------- shop ----------
@@ -379,6 +429,54 @@ export const serviceable = asyncHandler(async (req, res) => {
 });
 
 export const coupons = asyncHandler(async (_req, res) => sendResponse(res, 200, 'OK', await availableCoupons()));
+
+/** Online payment for a shop order, step 1: the total is worked out here (never taken from the app) and Razorpay's window is opened for it. */
+export const shopPayOrder = asyncHandler(async (req, res) => {
+  const b = req.body || {};
+  const q = await quoteCart({ items: b.items, paymentMethod: 'online', customerId: req.user.sub, couponCode: b.couponCode, lat: b.address?.lat, lng: b.address?.lng });
+  if (q.needsLocation) throw new ApiError(400, 'Mark your delivery location so the delivery charge can be calculated');
+  if (!b.address?.line?.trim()) throw new ApiError(400, 'Delivery address is required');
+  const amount = Math.round(q.total * 100) / 100;
+  const me = await Customer.findById(req.user.sub).select('name phone email').lean();
+  const order = await createRazorpayOrder({ amountPaise: Math.round(amount * 100), receipt: `shop_${crypto.randomBytes(6).toString('hex')}`, notes: { customer: String(req.user.sub), purpose: 'shop' } });
+  await PaymentOrder.create({ orderId: order.orderId, customer: req.user.sub, purpose: 'shop', amount, payload: { items: b.items, address: b.address, couponCode: b.couponCode } });
+  sendResponse(res, 200, 'OK', { orderId: order.orderId, amount: order.amount, currency: order.currency, keyId: razorpayKeyId(), name: me?.name || '', phone: me?.phone || '', email: me?.email || '' });
+});
+
+/**
+ * Step 2: Razorpay took the money. The signature is checked, then the order is placed as paid. If it cannot be placed (the
+ * price changed, an item sold out), the money goes to the person's wallet at once, so nothing is ever lost.
+ */
+export const shopPayVerify = asyncHandler(async (req, res) => {
+  const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body || {};
+  if (![orderId, paymentId, signature].every((v) => typeof v === 'string' && v)) throw new ApiError(400, 'Payment details are missing');
+  if (!signatureIsValid({ orderId, paymentId, signature })) throw new ApiError(400, 'Payment could not be verified. If money was deducted it will be refunded by your bank.');
+  const pay = await PaymentOrder.findOneAndUpdate({ orderId, customer: req.user.sub, purpose: 'shop', status: 'created' }, { $set: { status: 'paid', paymentId, paidAt: new Date() } }, { new: true });
+  if (!pay) {
+    if (await PaymentOrder.exists({ orderId, customer: req.user.sub, purpose: 'shop', status: 'paid' })) throw new ApiError(409, 'This payment was already used for an order');
+    throw new ApiError(404, 'This payment was not found');
+  }
+  const toWallet = async (why) => {
+    const me = await Customer.findById(req.user.sub);
+    await creditWallet(me._id, pay.amount);
+    await logTransaction({ module: 'ecommerce', customer: me._id, customerName: me.name, type: 'refund', method: 'razorpay', amount: pay.amount, status: 'refunded', reference: paymentId });
+    throw new ApiError(409, `${why} Your payment of ₹${pay.amount} has been added to your wallet.`);
+  };
+  // the price may have moved between paying and now: check before placing, so an order is never placed for less than it costs
+  try {
+    const now = await quoteCart({ items: pay.payload.items, paymentMethod: 'online', customerId: req.user.sub, couponCode: pay.payload.couponCode, lat: pay.payload.address?.lat, lng: pay.payload.address?.lng });
+    if (Math.abs(Math.round(now.total * 100) / 100 - pay.amount) > 0.01) return toWallet('The price changed while you were paying, so the order was not placed.');
+  } catch (e) {
+    return toWallet(`${e.message || 'The order could not be placed.'}`.replace(/\.?$/, '.'));
+  }
+  let orders;
+  try {
+    orders = await placeOrders({ customerId: req.user.sub, ...pay.payload, paymentMethod: 'online', paidOnline: true });
+  } catch (e) {
+    return toWallet(`${e.message || 'The order could not be placed.'}`.replace(/\.?$/, '.'));
+  }
+  sendResponse(res, 201, 'Order placed', orders);
+});
 
 export const checkout = asyncHandler(async (req, res) => {
   const b = req.body || {};

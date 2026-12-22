@@ -93,19 +93,22 @@ export function Avatar({ src, name, size = 64, className, ring }) {
 export function AstrologerCard({ a, service }) {
   const base = `/user/astrology/astrologers/${a._id}`
   const svc = service && a.serviceTotal ? `service=${encodeURIComponent(service)}` : ''
+  const live = a.isOnline && !a.busy // busy astrologers can still be booked for later
   const to = (mode) => `${base}?${[mode && `mode=${mode}`, svc].filter(Boolean).join('&')}`
   return (
     <motion.div whileHover={{ y: -2 }} transition={{ type: 'spring', stiffness: 400, damping: 25 }} className="rounded-2xl border border-amber-200/80 bg-white p-3 shadow-sm">
       <Link to={to('')} className="flex gap-3">
         <div className="relative">
           <Avatar src={a.imageUrl} name={a.name} size={72} className="!rounded-full ring-2 ring-amber-300/70" />
-          {a.isOnline && <span className="absolute bottom-0 right-0 flex h-4 w-4"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-4 w-4 rounded-full border-2 border-white bg-emerald-500" /></span>}
+          {a.isOnline && <span className="absolute bottom-0 right-0 flex h-4 w-4">{!a.busy && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />}<span className={cn('relative inline-flex h-4 w-4 rounded-full border-2 border-white', a.busy ? 'bg-amber-500' : 'bg-emerald-500')} /></span>}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <p className="flex min-w-0 items-center gap-1 font-semibold text-slate-900"><span className="truncate">{a.name}</span><BadgeCheck className="h-4 w-4 shrink-0 fill-sky-500 text-white" />{a.premium && <span className="shrink-0 rounded-full bg-amber-400 px-1.5 py-px text-[9px] font-bold uppercase text-indigo-950">Premium</span>}</p>
             <Stars value={a.rating} />
           </div>
+          {a.busy && <p className="text-[11px] font-semibold text-amber-700">● Busy in another consultation · book for later</p>}
+          {!a.busy && !a.isOnline && <p className="text-[11px] font-medium text-slate-400">● Offline · book for later</p>}
           <p className="truncate text-xs text-slate-500">{a.category || 'Astrologer'} · {a.experience} yrs · {a.totalConsultations?.toLocaleString('en-IN')} sessions</p>
           <p className="truncate text-xs text-slate-400">{a.languages}</p>
           <p className="mt-1 text-sm font-bold text-indigo-700">{a.offerRate != null && a.serviceTotal == null && <s className="mr-1 text-xs font-normal text-slate-400">{formatINR(a.consultationCharge)}</s>}{formatINR(a.serviceTotal ?? a.offerRate ?? a.consultationCharge)}<span className="text-xs font-normal text-slate-500">{a.serviceTotal ? ' for this service' : ' / min'}</span></p>
@@ -113,8 +116,8 @@ export function AstrologerCard({ a, service }) {
       </Link>
       {/* in the app's own colours: gold for chat, the deep indigo for call. An astrologer who is offline can be booked for later. */}
       <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <Link to={to('audio')} aria-label={`Call ${a.name}`} className={cn('flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[14px] font-bold shadow-sm active:scale-[0.97]', a.isOnline ? 'bg-brand-900 text-amber-300 shadow-[0_8px_18px_-10px_rgba(30,27,75,.9)]' : 'bg-brand-900/10 text-brand-900 ring-1 ring-brand-900/20')}><Phone className="h-4 w-4" />{a.isOnline ? 'Call' : 'Call later'}</Link>
-        <Link to={to('chat')} aria-label={`Chat with ${a.name}`} className={cn('flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[14px] font-bold active:scale-[0.97]', a.isOnline ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-indigo-950 shadow-[0_8px_18px_-10px_rgba(217,119,6,.9)]' : 'bg-amber-100 text-amber-800 ring-1 ring-amber-300')}><MessageCircle className="h-4 w-4" />{a.isOnline ? 'Chat' : 'Chat later'}</Link>
+        <Link to={to('audio')} aria-label={`Call ${a.name}`} className={cn('flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[14px] font-bold shadow-sm active:scale-[0.97]', live ? 'bg-brand-900 text-amber-300 shadow-[0_8px_18px_-10px_rgba(30,27,75,.9)]' : 'bg-brand-900/10 text-brand-900 ring-1 ring-brand-900/20')}><Phone className="h-4 w-4" />{a.isOnline ? 'Call' : 'Call later'}</Link>
+        <Link to={to('chat')} aria-label={`Chat with ${a.name}`} className={cn('flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[14px] font-bold active:scale-[0.97]', live ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-indigo-950 shadow-[0_8px_18px_-10px_rgba(217,119,6,.9)]' : 'bg-amber-100 text-amber-800 ring-1 ring-amber-300')}><MessageCircle className="h-4 w-4" />{a.isOnline ? 'Chat' : 'Chat later'}</Link>
       </div>
     </motion.div>
   )

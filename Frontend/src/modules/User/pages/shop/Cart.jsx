@@ -12,6 +12,7 @@ import { cn } from '@/shared/utils/cn'
 import { lineKey, useCart } from '@user/context/CartContext'
 import { Empty } from '@user/components/common'
 import AddressInput from '@user/components/AddressInput'
+import { loadCheckout, openCheckout } from '@/services/razorpay'
 import { askAppRating } from '@user/components/AppRating'
 
 export default function Cart() {
@@ -85,20 +86,37 @@ export default function Cart() {
     if (!address.line?.trim()) return toast.error('Please enter a delivery address')
     if (coupon.trim() && coupon.trim().toUpperCase() !== applied) return toast.error('Press Apply to use your coupon, or clear the box')
     setBusy(true)
-    try {
-      const orders = await appAPI.post('/user/orders', {
-        items: cart.items.map((i) => ({ productId: i.product._id, variantId: i.variant?._id, qty: i.qty })),
-        address: { ...address, lat: spot?.[0], lng: spot?.[1] }, paymentMethod: payment, couponCode: quote?.coupon || undefined,
-      })
+    const body = {
+      items: cart.items.map((i) => ({ productId: i.product._id, variantId: i.variant?._id, qty: i.qty })),
+      address: { ...address, lat: spot?.[0], lng: spot?.[1] }, couponCode: quote?.coupon || undefined,
+    }
+    const placed = (orders) => {
       cart.clear()
       askAppRating('order', 2500)
       toast.success(`Order placed${orders.length > 1 ? ` (${orders.length} shipments)` : ''}`)
       navigate('/user/shop/orders')
-    } catch (e) {
-      toast.error(apiError(e))
-    } finally {
-      setBusy(false)
     }
+    try {
+      if (payment === 'online') {
+        // real payment: the server works out the total, Razorpay takes the money, the server checks it and places the order
+        let order = null
+        try { [order] = await Promise.all([appAPI.post('/user/orders/razorpay/order', body), loadCheckout()]) } catch (e) { if (e.response?.status !== 501) throw e }
+        if (order) {
+          return openCheckout(order, {
+            description: 'Shop order',
+            onPaid: async (res) => {
+              setBusy(true)
+              try { placed(await appAPI.post('/user/orders/razorpay/verify', res)) } catch (e) { toast.error(apiError(e), { duration: 9000 }) } finally { setBusy(false) }
+            },
+            onStop: (message, failed) => { setBusy(false); failed ? toast.error(message) : toast(message) },
+          })
+        }
+      }
+      placed(await appAPI.post('/user/orders', { ...body, paymentMethod: payment }))
+    } catch (e) {
+      toast.error(e.response ? apiError(e) : e.message)
+    }
+    setBusy(false)
   }
 
   return (

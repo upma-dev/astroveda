@@ -6,6 +6,7 @@ import { Customer } from '../../astrology/admin/models/customer.model.js';
 import { config } from '../../../config/env.js';
 import { ApiError } from '../../../utils/ApiError.js';
 import { logTransaction, creditWallet } from '../../../core/services/wallet.service.js';
+import { razorpayReady } from '../../../core/payments/razorpay.js';
 import { accrueEarning /* , accrueRiderPay */ } from '../../../core/services/earnings.service.js';
 import { Astrologer } from '../../astrology/admin/models/astrologer.model.js';
 import { notify } from '../../../core/notifications/notify.js';
@@ -297,7 +298,7 @@ const tellOutOfStock = async (lines) => {
 };
 
 /** Builds one order per vendor from a cart. Prices, stock and totals always come from the DB, never the client. */
-export const placeOrders = async ({ customerId, items, address, paymentMethod, couponCode }) => {
+export const placeOrders = async ({ customerId, items, address, paymentMethod, couponCode, paidOnline = false }) => {
   if (!address || typeof address.line !== 'string' || !address.line.trim()) throw new ApiError(400, 'Delivery address is required');
   if (!['cod', 'online'].includes(paymentMethod)) throw new ApiError(400, 'paymentMethod must be cod or online');
 
@@ -305,7 +306,11 @@ export const placeOrders = async ({ customerId, items, address, paymentMethod, c
   const { business } = pricing;
   const shop = await shopFor(pricing.shop, customerId);
   if (paymentMethod === 'cod' && !shop.codEnabled) throw new ApiError(400, 'Cash on Delivery is not available');
-  if (paymentMethod === 'online' && !config.allowTestPayments) throw new ApiError(501, 'Online payment gateway is not configured yet');
+  // "online" is only real after Razorpay took the money (paidOnline); the free test credit exists only while Razorpay is not set up
+  if (paymentMethod === 'online' && !paidOnline) {
+    if (razorpayReady()) throw new ApiError(400, 'Please pay with the Pay button to place this order');
+    if (!config.allowTestPayments) throw new ApiError(501, 'Online payment gateway is not configured yet');
+  }
 
   const wanted = parseCart(items);
   const lines = await buildLines(wanted, shop);

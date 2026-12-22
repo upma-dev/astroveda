@@ -6,6 +6,9 @@ import { dictionary } from './i18n/index.js';
 import { NAKSHATRAS, parseBirth, matchKundli } from '../../utils/kundli.js';
 import * as d from '../../utils/reportData.js';
 import * as t from '../../utils/reportText.js';
+import * as mt from '../../utils/milanText.js';
+import * as mte from '../../utils/milanTextEn.js';
+import { PACKS, build as buildPack } from '../../utils/milanPacks.js';
 
 const M = 40;
 const W = 595.28 - 2 * M;
@@ -331,9 +334,37 @@ export function milanPdf({ business: b, match: m, boy, girl, lang = 'hi', limit 
     });
     doc.y = y + 275;
 
-    page('अष्टकूट गुण मिलान');
+    head('अष्टकूट गुण मिलान');
     table([['कूट', 'दूल्हा', 'दुल्हन', 'प्राप्त', 'अधिकतम'], ...m.kootas.map((r) => [t.KOOTA_HI[r.name], word(r.boy), word(r.girl), r.got, r.max]), ['कुल योग', '', '', m.total, m.max]], [2.2, 2, 2, 1, 1], { size: 10 });
-    for (const r of m.kootas) {
+    const code = reportLanguage(lang);
+    if (code === 'hi' || code === 'en' || PACKS[code]) {
+      // the long reading: score table by life area, then one explained part per koota (Hindi and English only)
+      const hi = code === 'hi';
+      const X = hi ? mt : code === 'en' ? mte : buildPack(PACKS[code], tr);
+      const out = !hi && code !== 'en'; // another language: names come through `tr`
+      const first = (p, fallback) => (p.name || '').trim().split(/\s+/)[0] || fallback;
+      const [bn, gn] = [first(boy, X.L.groom), first(girl, X.L.bride)];
+      const kname = (r) => (code === 'en' ? r.name : tr(t.KOOTA_HI[r.name]));
+      const lvl = m.total >= 33 ? 0 : m.total >= 25 ? 1 : m.total >= 18 ? 2 : 3;
+      head(X.L.group);
+      table([X.L.cols, ...m.kootas.map((r) => [kname(r), r.max, r.got, X.LIFE_AREA[r.key]])], [2, 1.5, 1.5, 2.5], { size: 10 });
+      doc.font('b').fontSize(30).fillColor(INK).text(`${m.total} / ${m.max}`, M, doc.y + 4, { width: W, align: 'center' });
+      doc.font('r').fontSize(11).fillColor(GOLD).text(X.L.verdict[lvl], M, doc.y + 2, { width: W, align: 'center' });
+      doc.y += 14;
+      para(X.SUMMARY[['excellent', 'veryGood', 'average', 'low'][lvl]]);
+      for (const r of m.kootas) {
+        head(out ? `${kname(r)} (${X.LIFE_AREA[r.key]})` : `${X.KOOTA_TITLE[r.key]} ${X.L.suffix}`);
+        para(X.KOOTA_ABOUT[r.key]);
+        sub(X.L.line(kname(r), r.got, r.max));
+        para(X.explain(r, { b: bn, g: gn, val: code === 'en' ? (v) => v : (v) => tr(word(v)) }));
+      }
+      head(X.L.mangalHead);
+      para(X.L.mangalWho(bn, gn, m.manglik.boy, m.manglik.girl));
+      const mg = m.manglik.boy === m.manglik.girl ? (m.manglik.boy ? X.L.mangalBoth : X.L.mangalNone) : X.L.mangalOne;
+      if (mg) para(mg);
+      head(X.L.tipsHead);
+      X.TIPS.forEach((x, i) => para(`${i + 1}. ${x}`));
+    } else for (const r of m.kootas) {
       sub(`${tr(t.KOOTA_HI[r.name])} (${r.got}/${r.max}) — ${tr(t.KOOTA_MEANING[r.key])}`);
       para(r.got >= r.max * 0.75 ? 'इस पक्ष में मेल अच्छा है।' : r.got >= r.max * 0.4 ? 'इस पक्ष में मेल सामान्य है; आपसी समझ से अच्छा निभता है।' : 'इस पक्ष में मेल कमज़ोर है; खुलकर बातचीत और ज्योतिषी की सलाह उपयोगी होगी।');
     }

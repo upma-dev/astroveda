@@ -38,7 +38,7 @@ export const appGate = async (req, res, next) => {
       if (!on.shop && /^\/user\/(shop|orders|coupons|serviceable)\b/.test(path) && write) return closed();
       if (!on.liveVideo && path.startsWith('/user/live')) return closed();
       // money coming in from outside; wallet money already there can still be used
-      if (!on.onlinePayment && write && (path.startsWith('/user/wallet/topup') || (path === '/user/orders' && req.body?.paymentMethod === 'online'))) return closed();
+      if (!on.onlinePayment && write && (path.startsWith('/user/wallet/topup') || path.startsWith('/user/wallet/razorpay/order') || path.startsWith('/user/orders/razorpay/order') || (path === '/user/orders' && req.body?.paymentMethod === 'online'))) return closed();
     }
     if (path.startsWith('/vendor')) {
       if (!on.liveVideo && path.startsWith('/vendor/live')) return closed();

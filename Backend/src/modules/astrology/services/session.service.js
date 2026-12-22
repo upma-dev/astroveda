@@ -8,11 +8,11 @@ import { creditWallet, debitWallet, logTransaction } from '../../../core/service
 import { accrueEarning } from '../../../core/services/earnings.service.js';
 import { perksFor } from '../../../core/services/entitlements.service.js';
 import { notify } from '../../../core/notifications/notify.js';
-import { emitTo } from '../../../realtime/socket.js';
+import { emitTo, broadcastBusy } from '../../../realtime/socket.js';
 import { getPricing, quoteConsultation } from '../../../core/pricing/pricing.service.js';
-import { sendMail } from '../../../core/mail/mail.service.js';
+import { sendMail, astrologerPhoto } from '../../../core/mail/mail.service.js';
 import { consultationPdf } from '../../../core/mail/pdf.js';
-import { consultationBill, earningStatement, fill, messageMail, money } from '../../../core/mail/templates.js';
+import { consultationBill, earningStatement, fill, messageMail, money, paidText } from '../../../core/mail/templates.js';
 
 const SWEEP_MS = 15_000;
 
@@ -28,6 +28,11 @@ export const extendQuotes = async (booking, astrologer) => {
 
 const clock = (b) => ({ bookingId: b._id, code: b.bookingId, expiresAt: b.expiresAt, graceUntil: b.graceUntil, phase: b.phase, minutes: b.durationMinutes });
 
+/** Works out whether this astrologer is in a live consultation right now and tells the user apps. */
+export const announceBusy = async (astrologerId) => {
+  try { broadcastBusy(astrologerId, Boolean(await Booking.exists({ astrologer: astrologerId, status: 'accepted', phase: 'live', expiresAt: { $gt: new Date() } }))); } catch { /* the tag just updates on the next load */ }
+};
+
 /** Time ran out: the chat is locked and the user is asked to pay and continue, or to end it. */
 export const expireSession = async (booking) => {
   const pricing = await getPricing();
@@ -38,6 +43,7 @@ export const expireSession = async (booking) => {
     { new: true }
   ).populate('customer', 'name').populate('astrologer', 'name consultationCharge');
   if (!b) return null;
+  announceBusy(b.astrologer._id);
 
   // a call still running past the bought time ends with the session
   const calls = await CallSession.find({ booking: b._id, status: { $in: ['ringing', 'active'] } });
@@ -102,8 +108,9 @@ export const finishSession = async ({ bookingId, filter = {}, endedBy, reason = 
     { _id: bookingId, ...filter, status: 'accepted' },
     { $set: { status: 'completed', endedBy, endReason: String(reason).slice(0, REASON_MAX), endComment: String(comment).slice(0, 500), phase: 'live', graceUntil: null } },
     { new: true }
-  ).populate('customer', 'name email').populate('astrologer', 'name email commissionPercent');
+  ).populate('customer', 'name email').populate('astrologer', 'name email commissionPercent imageUrl');
   if (!b) throw new ApiError(409, 'Only accepted bookings can be completed');
+  announceBusy(b.astrologer._id);
 
   await Astrologer.updateOne({ _id: b.astrologer._id }, { $inc: { totalConsultations: 1 } });
   // the astrologer earns on the full price (a member's discount is the platform's cost), at their plan's lower commission if any
@@ -137,14 +144,15 @@ export const finishSession = async ({ bookingId, filter = {}, endedBy, reason = 
   // automatic e-mails: the customer gets the bill, the astrologer gets the earning statement, each with the admin's message
   const commission = Math.round(earnBase * commissionPct) / 100;
   const earning = Math.round((earnBase - commission) * 100) / 100;
-  const vars = { name: b.customer.name, astrologer: b.astrologer.name, customer: b.customer.name, code: b.bookingId, amount: money(b.amount), minutes: b.durationMinutes, mode: b.mode, invoice: invoiceNo, earning: money(earning), commission: money(commission) };
+  const vars = { name: b.customer.name, astrologer: b.astrologer.name, customer: b.customer.name, code: b.bookingId, amount: paidText(b), minutes: b.durationMinutes, mode: b.mode, invoice: invoiceNo, earning: money(earning), commission: money(commission) };
   const pdf = await consultationPdf({ business: pricing.business, booking: b, customerName: b.customer.name, astrologerName: b.astrologer.name, invoiceNo }).catch((e) => { console.error('pdf failed:', e.message); return null; });
   const tu = pricing.messages.sessionUser;
+  const photo = await astrologerPhoto(b.astrologer.imageUrl); // the mail shows the astrologer the person consulted
   if (tu.enabled) {
     const message = fill(tu.body, vars);
     const title = fill(tu.subject, vars);
     await notify({ role: 'USER', id: b.customer._id, type: 'message', title, body: message.slice(0, 300), link: '/user/astrology/sessions' });
-    sendMail({ to: b.customer.email, subject: title, html: messageMail({ business: pricing.business, title, message, extraHtml: consultationBill({ business: pricing.business, booking: b, customerName: b.customer.name, astrologerName: b.astrologer.name, invoiceNo, final: true, bare: true }) }), attachments: pdf ? [{ filename: `${invoiceNo}.pdf`, content: pdf }] : undefined });
+    sendMail({ to: b.customer.email, subject: title, html: messageMail({ business: pricing.business, title, message, astrologerPhoto: Boolean(photo), extraHtml: consultationBill({ business: pricing.business, booking: b, customerName: b.customer.name, astrologerName: b.astrologer.name, invoiceNo, final: true, bare: true }) }), attachments: [...(photo ? [photo] : []), ...(pdf ? [{ filename: `${invoiceNo}.pdf`, content: pdf }] : [])] });
   }
   const ta = pricing.messages.sessionAstrologer;
   if (ta.enabled) {

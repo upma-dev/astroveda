@@ -2,8 +2,19 @@ import { useMemo, useState } from 'react'
 import { Search, UserRound } from 'lucide-react'
 import useApi from '@/shared/hooks/useApi'
 import { cn } from '@/shared/utils/cn'
+import { getProfile } from '@/core/auth/auth.store'
 
 const SHOWN = 6
+const storeKey = () => `as_people_${getProfile('user')?._id || getProfile('user')?.id || 'me'}`
+const recent = () => { try { return JSON.parse(localStorage.getItem(storeKey()) || '[]') } catch { return [] } }
+const same = (a, b) => `${a.name.trim().toLowerCase()}|${a.dob}|${a.time || ''}` === `${b.name.trim().toLowerCase()}|${b.dob}|${b.time || ''}`
+
+/** Keeps the details just used on this device, so the next form, anywhere in the app, can be filled from them. */
+export function rememberPerson(p) {
+  if (!p?.dob || !(p.name || '').trim()) return
+  const one = { name: p.name.trim().slice(0, 60), dob: p.dob, time: p.time || '', place: p.place || '' }
+  try { localStorage.setItem(storeKey(), JSON.stringify([one, ...recent().filter((x) => !same(x, one))].slice(0, 20))) } catch { /* storage full or blocked */ }
+}
 const keyOf = (p) => `${p.name.trim().toLowerCase()}|${p.dob}|${p.time || ''}`
 
 /**
@@ -18,8 +29,9 @@ export default function SavedPeople({ onPick, className }) {
 
   const people = useMemo(() => {
     const out = new Map()
-    const add = (p, tag) => { if (p?.dob && /^\d{4}-\d{2}-\d{2}$/.test(p.dob) && (p.name || '').trim()) out.set(keyOf(p), { ...(out.get(keyOf(p)) || {}), ...p, tag: out.get(keyOf(p))?.tag || tag }) }
+    const add = (p, tag) => { if (p?.dob && /^\d{4}-\d{2}-\d{2}$/.test(p.dob) && (p.name || '').trim()) { const old = out.get(keyOf(p)); out.set(keyOf(p), { ...p, place: p.place || old?.place || '', tag: old?.tag || tag }) } }
     const m = me.data
+    for (const p of recent()) add({ ...p }, 'Recent') // used in any form on this device, newest first
     // the ones made before come first (newest first), then the person and family from the profile
     for (const r of saved.data || []) {
       if (r.kind === 'milan') { add({ name: r.input.boy?.name, dob: r.input.boy?.dob, time: r.input.boy?.time || '', place: '' }, 'Saved'); add({ name: r.input.girl?.name, dob: r.input.girl?.dob, time: r.input.girl?.time || '', place: '' }, 'Saved') }
@@ -37,7 +49,7 @@ export default function SavedPeople({ onPick, className }) {
   if (!people.length) return null
 
   return (
-    <div className={cn('rounded-xl bg-amber-50/70 p-4 ring-1 ring-amber-200', className)}>
+    <div className={cn('rounded-xl bg-amber-50/70 px-4 pb-4 pt-5 ring-1 ring-amber-200', className)}>
       <p className="mb-3 flex items-center gap-1.5 text-[12px] font-semibold text-amber-800"><UserRound className="h-3.5 w-3.5" />Fill from saved details</p>
       {people.length > SHOWN && (
         <label className="relative mb-3 block">

@@ -31,7 +31,7 @@ export default function Astrologers() {
 
   const meta = useApi('/user/meta')
   const { data, loading, error, reload, setData } = useApi('/user/astrologers', { search: debounced, category, service, topic, language, sort, page, online: online ? '1' : undefined })
-  usePresence((id, isOnline) => setData((d) => (d ? { ...d, items: d.items.map((a) => (a._id === id ? { ...a, isOnline } : a)) } : d)))
+  usePresence((id, isOnline) => setData((d) => (d ? { ...d, items: d.items.map((a) => (a._id === id ? { ...a, isOnline } : a)) } : d)), (id, busy) => setData((d) => (d ? { ...d, items: d.items.map((a) => (a._id === id ? { ...a, busy } : a)) } : d)))
   const set = (k, v) => { const n = new URLSearchParams(params); if (k === 'category') { n.delete('service'); n.delete('topic') } if (k === 'topic') { n.delete('service'); n.delete('category') } v ? n.set(k, v) : n.delete(k); setParams(n, { replace: true }); setPage(1) }
   const chip = (on) => cn('shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors', on ? 'bg-indigo-700 text-white shadow' : 'bg-white text-slate-600 ring-1 ring-slate-200')
 

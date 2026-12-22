@@ -24,6 +24,7 @@ import { adminGetPricing, adminPutPricing } from '../core/pricing/pricing.contro
 import chatRoutes from '../modules/chat/chat.routes.js';
 import rateLimit from 'express-rate-limit';
 import { legalList, legalPage, adminLegal, saveLegal, adminLanding, saveLanding } from '../core/settings/siteContent.js';
+import { openShared } from '../modules/user/controllers/kundli.controller.js';
 import { ask as askAssistant, landing } from '../modules/assistant/assistant.controller.js';
 
 const router = express.Router();
@@ -38,6 +39,8 @@ router.get('/v1/public/partner-signup', getPartnerSignup);
 router.get('/v1/public/partner-options', partnerOptions);
 router.get('/v1/public/landing', landing);
 router.get('/v1/public/legal', legalList);
+// a shared Kundli link: the PDF, for anyone who has the link (each open draws a PDF, so limited per visitor)
+router.get('/v1/public/report/:token', rateLimit({ windowMs: 60_000, max: 20, standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Too many requests. Please wait a minute.' } }), openShared);
 router.get('/v1/public/legal/:slug', legalPage);
 // the chat bot costs money per answer, so each visitor gets a limited number of questions
 router.post('/v1/public/assistant', rateLimit({ windowMs: 60_000, max: 12, standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Too many questions. Please wait a minute.' } }), askAssistant);

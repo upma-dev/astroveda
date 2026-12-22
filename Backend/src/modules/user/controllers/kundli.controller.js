@@ -15,6 +15,8 @@ import { detailedKundliPdf, milanPdf } from '../../../core/mail/kundliReport.js'
 import { reportLanguage } from '../../../core/mail/reportLang.js';
 import { completeText } from '../../assistant/assistant.controller.js';
 import { cachedAnswer } from '../../../core/aiCache.js';
+import crypto from 'node:crypto';
+import { SharedReport } from '../sharedReport.model.js';
 
 // Free for every signed-in user, and for any person's birth details (not only their own).
 const person = (p, label) => {
@@ -176,4 +178,50 @@ export const rashifal = asyncHandler(async (req, res) => {
   const rows = await Horoscope.find({ sign }).sort({ publishDate: -1 }).lean();
   const pick = (period) => rows.find((h) => h.period === period)?.content || '';
   sendResponse(res, 200, 'OK', { sign, daily: pick('daily'), weekly: pick('weekly'), monthly: pick('monthly'), today: predictionFor(sign) });
+});
+
+// ---------- a link to show a report to someone else ----------
+/** Makes a link to the report. Whoever opens it sees the same report as the preview here; the whole one only if it was already unlocked. */
+export const shareReport = asyncHandler(async (req, res) => {
+  const lang = reportLanguage(req.body?.lang || 'en');
+  const pricing = await getPricing();
+  if (!pricing.tools.kundliPdf.enabled) throw new ApiError(503, 'Kundli PDF is not available right now.');
+  let kind, input, label;
+  if (req.body?.kind === 'milan') {
+    const boy = person(req.body?.boy, 'Male');
+    const girl = person(req.body?.girl, 'Female');
+    if (!matchKundli(boy, girl)) throw new ApiError(400, 'Please enter valid dates of birth');
+    [kind, input, label] = ['milan', { boy, girl }, milanLabel(boy, girl)];
+  } else {
+    const p = person(req.body, 'Kundli');
+    const city = await resolvePlace(req.body?.place);
+    if (!buildKundli({ ...p, place: city })) throw new ApiError(400, 'Please enter a valid date of birth (not in the future)');
+    [kind, input, label] = ['kundli', { ...p, city }, kundliLabel(p, city)];
+  }
+  const full = toolPrice(pricing, 'kundliPdf') <= 0
+    || Boolean(await Transaction.exists({ customer: req.user.sub, reference: label, status: 'success', createdAt: { $gt: new Date(Date.now() - 24 * 3_600_000) } }))
+    || Boolean(unlockedUntil(await findRecord(req.user.sub, kind, kind === 'milan' ? input : { ...input })));
+  const token = crypto.randomBytes(18).toString('base64url');
+  await SharedReport.create({ token, customer: req.user.sub, kind, input, lang, full });
+  sendResponse(res, 200, 'OK', { url: `${req.protocol}://${req.get('host')}/api/v1/public/report/${token}` });
+});
+
+/** Opens a shared link, no login: the PDF itself. */
+export const openShared = asyncHandler(async (req, res) => {
+  const link = /^[\w-]{20,30}$/.test(req.params.token) && (await SharedReport.findOneAndUpdate({ token: req.params.token }, { $inc: { opens: 1 } }).lean());
+  if (!link) throw new ApiError(404, 'This link has expired or is not valid.');
+  const pricing = await getPricing();
+  if (!pricing.tools.kundliPdf.enabled) throw new ApiError(503, 'Kundli PDF is not available right now.');
+  const { kind, input, lang, full } = link;
+  let bytes, name;
+  if (kind === 'milan') {
+    const match = matchKundli(input.boy, input.girl);
+    bytes = await milanPdf({ business: pricing.business, lang, match, boy: input.boy, girl: input.girl, limit: full ? 0 : 2 });
+    name = 'kundli-milan.pdf';
+  } else {
+    const k = buildKundli({ name: input.name, dob: input.dob, time: input.time, place: input.city });
+    bytes = await detailedKundliPdf({ business: pricing.business, lang, kundli: k, name: input.name, place: input.city, limit: full ? 0 : 3 });
+    name = 'kundli.pdf';
+  }
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${name}"`, 'Cache-Control': 'no-store' }).send(bytes);
 });

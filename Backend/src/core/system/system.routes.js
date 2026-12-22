@@ -7,8 +7,10 @@ import { asyncHandler } from '../../utils/asyncHandler.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { sendResponse } from '../../utils/response.js';
 import { Admin } from '../admin/admin.model.js';
-import { listEnv, saveEnv } from './envSettings.js';
+import { listEnv, saveEnv, revealEnv } from './envSettings.js';
 import { shared } from '../sharedLimits.js';
+import { config } from '../../config/env.js';
+import { revokeAllRefreshTokens } from '../auth/refreshToken.js';
 
 const router = express.Router();
 const careful = rateLimit({ ...shared('system'), windowMs: 10 * 60_000, max: 20, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Too many tries. Please wait a few minutes.' } });
@@ -20,7 +22,27 @@ const checkPassword = async (req) => {
   return admin;
 };
 
+// the signed-in admin changes their own password (the current one is asked for)
+router.post('/password', careful, asyncHandler(async (req, res) => {
+  const admin = await checkPassword(req);
+  const next = String(req.body?.newPassword || '');
+  if (next.length < 8) throw new ApiError(400, 'The new password must be at least 8 characters');
+  if (next === String(req.body.password)) throw new ApiError(400, 'The new password must be different from the current one');
+  admin.passwordHash = await bcrypt.hash(next, config.bcryptSaltRounds);
+  await admin.save();
+  await revokeAllRefreshTokens(admin._id); // other devices sign in again with the new password
+  console.log(`admin password changed for ${admin.email}`);
+  sendResponse(res, 200, 'Password changed');
+}));
+
 router.get('/env', asyncHandler(async (_req, res) => sendResponse(res, 200, 'OK', await listEnv())));
+router.post('/env/reveal', careful, asyncHandler(async (req, res) => {
+  // already behind the admin login; saving a change still asks for the password
+  const value = revealEnv(String(req.body?.key || ''));
+  if (value === null) throw new ApiError(404, 'Unknown key');
+  console.log(`env key ${req.body.key} shown to admin ${req.user.sub}`);
+  sendResponse(res, 200, 'OK', { value });
+}));
 router.put('/env', careful, asyncHandler(async (req, res) => {
   const admin = await checkPassword(req);
   const changed = await saveEnv(req.body?.values);

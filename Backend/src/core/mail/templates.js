@@ -5,11 +5,16 @@ export const fill = (tpl, vars) => String(tpl || '').replace(/\{(\w+)\}/g, (_, k
 
 /** The header photo travels inside the e-mail (mail.service attaches it), so it shows without a public website. */
 export const PHOTO_CID = 'brandphoto';
+/** The astrologer's own picture, for mails about a consultation with them. */
+export const ASTRO_CID = 'astrophoto';
 
-const shell = (b, title, inner) => `<!doctype html><html><body style="margin:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
+/** What the person paid, in words: a free first consultation says so instead of showing a bare ₹0. */
+export const paidText = (booking) => (booking.freeChat && !(booking.amount > 0) ? 'FREE (first consultation offer)' : inr(booking.amount));
+
+const shell = (b, title, inner, photoCid = PHOTO_CID) => `<!doctype html><html><body style="margin:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background:#fff;border-radius:14px;overflow:hidden;border:1px solid #e2e8f0">
-<tr><td style="background:#1e1b4b;padding:20px 24px;color:#fff"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="padding-right:14px"><img src="cid:${PHOTO_CID}" width="60" height="60" alt="" style="display:block;border-radius:50%;border:2px solid #fbbf24"></td><td style="color:#fff"><div style="font-size:20px;font-weight:700">${esc(b.name)}</div><div style="font-size:12px;color:#c7d2fe;margin-top:2px">${esc(title)}</div></td></tr></table></td></tr>
+<tr><td style="background:#1e1b4b;padding:20px 24px;color:#fff"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="padding-right:14px"><img src="cid:${photoCid}" width="60" height="60" alt="" style="display:block;border-radius:50%;border:2px solid #fbbf24"></td><td style="color:#fff"><div style="font-size:20px;font-weight:700">${esc(b.name)}</div><div style="font-size:12px;color:#c7d2fe;margin-top:2px">${esc(title)}</div></td></tr></table></td></tr>
 <tr><td style="padding:24px">${inner}</td></tr>
 <tr><td style="padding:16px 24px;background:#f8fafc;font-size:11px;color:#64748b">${esc(b.name)}${b.address ? ` · ${esc(b.address)}` : ''}${b.gstin ? ` · GSTIN ${esc(b.gstin)}` : ''}${b.phone ? ` · ${esc(b.phone)}` : ''}<br>This is an automatically generated message.</td></tr>
 </table></td></tr></table></body></html>`;
@@ -18,8 +23,25 @@ const row = (label, value, bold) => `<tr><td style="padding:6px 0;color:#475569;
 const table = (rows) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #e2e8f0;margin-top:12px">${rows}</table>`;
 const para = (t) => `<p style="font-size:14px;line-height:1.6;margin:0 0 12px;white-space:pre-line">${esc(t)}</p>`;
 
+/** The money lines of a consultation bill. A free or discounted session shows its full value and what was taken off, so the total makes sense. */
+const billTail = (booking) => {
+  const off = Number(booking.discountNet) || 0;
+  const rows = [];
+  if (off > 0) {
+    rows.push(row('Session value', inr((Number(booking.baseAmount) || 0) + off)));
+    rows.push(row(booking.freeChat ? 'First consultation offer (free)' : 'Discount', `− ${inr(off)}`));
+  }
+  // nothing was charged: no tax lines, they would only show zeros
+  if (booking.amount > 0) {
+    rows.push(row(booking.gstPercent > 0 && booking.gstInclusive === false ? 'Amount (before GST)' : 'Taxable value', inr(booking.baseAmount)));
+    if (booking.gstPercent > 0) rows.push(row(`GST @ ${booking.gstPercent}%`, inr(booking.gst)));
+  }
+  rows.push(row('Total paid', booking.freeChat && !(booking.amount > 0) ? 'FREE' : inr(booking.amount), true));
+  return rows;
+};
+
 /** Bill for a consultation: ₹/min × minutes, GST split, total paid. */
-export const consultationBill = ({ business: b, booking, customerName, astrologerName, invoiceNo, final, bare }) => {
+export const consultationBill = ({ business: b, booking, customerName, astrologerName, invoiceNo, final, bare, astrologerPhoto = false }) => {
   const rows = [
     row('Consultation', `${esc(astrologerName)} · ${esc(booking.mode)}`),
     row('Booking', esc(booking.bookingId)),
@@ -27,12 +49,11 @@ export const consultationBill = ({ business: b, booking, customerName, astrologe
     ...(booking.serviceName
       ? [row('Service', esc(booking.serviceName)), row('Astrologer charge', inr(booking.servicePrice)), ...(booking.platformFee > 0 ? [row('Platform fee', inr(booking.platformFee))] : []), ...(booking.extendedMinutes > 0 ? [row(`Extra ${booking.extendedMinutes} min`, inr(booking.baseAmount - booking.servicePrice - booking.platformFee))] : [])]
       : [row('Rate', `${inr(booking.ratePerMin)} / min`)]),
-    row(booking.gstPercent > 0 && booking.gstInclusive === false ? 'Amount (before GST)' : 'Taxable value', inr(booking.baseAmount)),
-    ...(booking.gstPercent > 0 ? [row(`GST @ ${booking.gstPercent}%`, inr(booking.gst))] : []),
-    row('Total paid', inr(booking.amount), true),
+    ...billTail(booking),
   ].join('');
-  if (bare) return `${table(rows)}<p style="font-size:12px;color:#64748b;margin-top:14px">Invoice no. ${esc(invoiceNo)}</p>`;
-  return shell(b, final ? `Tax invoice ${invoiceNo}` : 'Booking confirmation', `${para(`Hello ${customerName},`)}${para(final ? 'Your consultation is complete. Here is your bill.' : 'Your consultation is booked. Here is the price summary.')}${table(rows)}${final ? `<p style="font-size:12px;color:#64748b;margin-top:14px">Invoice no. ${esc(invoiceNo)}</p>` : ''}`);
+  const note = booking.freeChat ? `<p style="font-size:13px;color:#166534;background:#f0fdf4;border-radius:8px;padding:10px 12px;margin:14px 0 0">This was your first consultation on ${esc(b.name)}, so it was free. You paid nothing.</p>` : '';
+  if (bare) return `${table(rows)}${note}<p style="font-size:12px;color:#64748b;margin-top:14px">Invoice no. ${esc(invoiceNo)}</p>`;
+  return shell(b, final ? `Tax invoice ${invoiceNo}` : 'Booking confirmation', `${para(`Hello ${customerName},`)}${para(final ? 'Your consultation is complete. Here is your bill.' : 'Your consultation is booked. Here is the price summary.')}${table(rows)}${final ? `<p style="font-size:12px;color:#64748b;margin-top:14px">Invoice no. ${esc(invoiceNo)}</p>` : ''}`, astrologerPhoto ? ASTRO_CID : PHOTO_CID);
 };
 
 export const orderBill = ({ business: b, order, invoiceNo, bare }) => {
@@ -52,7 +73,7 @@ export const orderBill = ({ business: b, order, invoiceNo, bare }) => {
 };
 
 /** The admin's thank-you / closing message. Plain text from the admin is escaped and line breaks are kept. */
-export const messageMail = ({ business: b, title, message, extraHtml = '' }) => shell(b, title, `${para(message)}${extraHtml}`);
+export const messageMail = ({ business: b, title, message, extraHtml = '', astrologerPhoto = false }) => shell(b, title, `${para(message)}${extraHtml}`, astrologerPhoto ? ASTRO_CID : PHOTO_CID);
 
 /** Earning statement for an astrologer / vendor: what the customer paid, the platform commission, and what they earn. */
 export const earningStatement = ({ rows, total }) => table(`${rows.map(([l, v]) => row(l, esc(v))).join('')}${row('You earn', esc(total), true)}`);

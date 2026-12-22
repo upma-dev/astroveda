@@ -10,6 +10,8 @@ import { AstroService } from '../../astrology/admin/models/astroContent.model.js
 import { Setting } from '../../../core/settings/setting.model.js';
 import { Product, ProductCategory, cleanVariants, variantStock } from '../../ecommerce/admin/models/catalog.model.js';
 import { Order } from '../../ecommerce/admin/models/order.model.js';
+import { emitTo } from '../../../realtime/socket.js';
+import { announceBusy } from '../../astrology/services/session.service.js';
 import { cancelBooking, completeBooking, isInstant } from '../../astrology/services/booking.service.js';
 import { startCall } from '../../calls/call.service.js';
 import { applyOrderStatus } from '../../ecommerce/services/order.service.js';
@@ -179,6 +181,9 @@ export const acceptBooking = asyncHandler(async (req, res) => {
     try { callId = (await startCall(req.user, String(b._id))).session._id; } catch (e) { console.error('auto call failed:', e.message); }
   }
   await notify({ role: 'USER', id: b.customer, type: 'booking', title: 'Booking accepted', body: b.mode === 'chat' ? `${b.bookingId} is confirmed. Tap to open the chat.` : `${b.bookingId} is confirmed. You can start the session at the scheduled time.`, link: b.mode === 'chat' ? `/user/chat/${b._id}` : '/user/astrology/sessions' });
+  // the user's waiting screen opens the chat (or waits for the ring) the moment this arrives
+  announceBusy(req.user.sub);
+  emitTo('USER', b.customer, 'booking:accepted', { bookingId: b._id, mode: b.mode, instant: isInstant(b), link: b.mode === 'chat' ? `/user/chat/${b._id}` : '/user/astrology/sessions', callId });
   sendResponse(res, 200, 'Booking accepted', { ...b.toObject(), callId });
 });
 

@@ -19,6 +19,9 @@ export const emitTo = (role, id, event, payload) => {
 /** Tells every user app that an astrologer went online / offline, so lists update without polling. */
 export const broadcastPresence = (id, isOnline) => { if (io) io.to('role:USER').emit('astrologer:presence', { id: String(id), isOnline }); };
 
+/** Tells every user app that an astrologer started / finished a live consultation, so the Busy tag follows it. */
+export const broadcastBusy = (id, busy) => { if (io) io.to('role:USER').emit('astrologer:busy', { id: String(id), busy }); };
+
 export const initSocket = async (httpServer) => {
   io = new Server(httpServer, {
     cors: { origin: config.frontendUrl.split(',').map((s) => s.trim()), credentials: true },

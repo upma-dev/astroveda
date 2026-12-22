@@ -7,6 +7,7 @@ import { PageHead, BirthFields, emptyPerson, field } from '@user/components/Kund
 import { ZODIAC, Spinner, ErrorNote } from '@user/components/common'
 import SignName from '@user/components/SignName'
 import PlaceInput from '@user/components/PlaceInput'
+import SavedPeople, { rememberPerson } from '@user/components/SavedPeople'
 import PageSections from '@user/components/PageSections'
 import { askAppRating, RateAppButton } from '@user/components/AppRating'
 import { t } from '@/i18n/astroTerms'
@@ -37,7 +38,7 @@ function Page({ topic }) {
 
   const load = useCallback(async (person) => {
     setLoading(true); setError('')
-    try { setData(await appAPI.post(`/user/yearly/${key}`, { year, sign, ...person, ...(timed && { date, month, place }) })); askAppRating('yearly', 6000) } catch (e) { setData(null); setError(apiError(e)) } finally { setLoading(false) }
+    try { setData(await appAPI.post(`/user/yearly/${key}`, { year, sign, ...person, ...(timed && { date, month, place }) })); if (person) rememberPerson(person); askAppRating('yearly', 6000) } catch (e) { setData(null); setError(apiError(e)) } finally { setLoading(false) }
   }, [key, year, sign, timed, date, month, place])
 
   // pages that need birth details wait for the button (unless they came with them); a changed year asks for it again
@@ -85,7 +86,7 @@ function Page({ topic }) {
           <form onSubmit={(e) => { e.preventDefault(); load(p) }} className="space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-amber-200/70">
             {input === 'birth' || input === 'report'
               ? <BirthFields value={p} onChange={setP} withPlace />
-              : <label className="block text-[11px] text-slate-500">Date of birth<input type="date" required min="1900-01-01" max={new Date().toISOString().slice(0, 10)} className={cn(field, 'mt-1 min-w-0 appearance-none')} value={p.dob} onChange={(e) => setP({ ...p, dob: e.target.value })} /></label>}
+              : <><SavedPeople onPick={(x) => setP({ ...p, name: x.name, dob: x.dob })} /><label className="block text-[11px] text-slate-500">Date of birth<input type="date" required min="1900-01-01" max={new Date().toISOString().slice(0, 10)} className={cn(field, 'mt-1 min-w-0 appearance-none')} value={p.dob} onChange={(e) => setP({ ...p, dob: e.target.value })} /></label></>}
             <button disabled={loading} className={button}>{loading ? 'Please wait…' : input === 'report' ? 'Show my report' : 'Show result'}</button>
           </form>
         )}

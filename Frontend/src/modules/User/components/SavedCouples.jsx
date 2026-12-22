@@ -15,7 +15,7 @@ export default function SavedCouples({ onOpen, className }) {
   const list = word ? couples.filter((r) => r.title.toLowerCase().includes(word)) : couples.slice(0, SHOWN)
 
   return (
-    <div className={cn('rounded-xl bg-rose-50/70 p-4 ring-1 ring-rose-200', className)}>
+    <div className={cn('rounded-xl bg-rose-50/70 px-4 pb-4 pt-5 ring-1 ring-rose-200', className)}>
       <p className="mb-3 flex items-center gap-1.5 text-[12px] font-semibold text-rose-700"><Heart className="h-3.5 w-3.5 fill-rose-400 text-rose-400" />Open a couple you matched before</p>
       {couples.length > SHOWN && (
         <label className="relative mb-3 block">

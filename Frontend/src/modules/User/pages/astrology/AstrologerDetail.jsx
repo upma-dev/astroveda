@@ -12,6 +12,7 @@ import { motion } from 'framer-motion'
 import { BadgeCheck } from 'lucide-react'
 import { Stars, Spinner, ErrorNote, Avatar } from '@user/components/common'
 import { askAppRating } from '@user/components/AppRating'
+import BookingWait from '@user/components/BookingWait'
 
 const MODES = [
   { key: 'chat', label: 'Chat', icon: MessageCircle },
@@ -26,7 +27,7 @@ export default function AstrologerDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { data: a, loading, error, reload, setData } = useApi(`/user/astrologers/${id}`)
-  usePresence((pid, isOnline) => { if (pid === id) setData((d) => (d ? { ...d, isOnline } : d)) })
+  usePresence((pid, isOnline) => { if (pid === id) setData((d) => (d ? { ...d, isOnline } : d)) }, (pid, busy) => { if (pid === id) setData((d) => (d ? { ...d, busy } : d)) })
   const wallet = useApi('/user/wallet', { limit: 1 })
   const [query] = useSearchParams()
   const [mode, setMode] = useState(['chat', 'audio', 'video'].includes(query.get('mode')) ? query.get('mode') : 'chat') // Call / Chat on the list card
@@ -34,9 +35,11 @@ export default function AstrologerDetail() {
   const [when, setWhen] = useState(() => localInput(new Date(Date.now() + 3600000)))
   const [busy, setBusy] = useState(false)
   const [serviceName, setServiceName] = useState(query.get('service') || '') // '' = a normal per-minute consultation
+  const [waiting, setWaiting] = useState(null) // the request just sent: { booking, mode, minutes }
   const [choice, setChoice] = useState(null) // true = consult now, false = schedule; unset follows whether the astrologer is online
 
-  const asap = choice ?? Boolean(a?.isOnline)
+  const canNow = Boolean(a?.isOnline) && !a?.busy // online and not in another consultation
+  const asap = canNow && (choice ?? true)
   // the rate and GST come from the admin's Price Management (the server charges the same numbers)
   const rate = a?.rates?.[mode]?.perMinute ?? a?.consultationCharge ?? 0
   const minMinutes = a?.rates?.[mode]?.minMinutes ?? 5
@@ -60,10 +63,15 @@ export default function AstrologerDetail() {
   const book = async () => {
     setBusy(true)
     try {
-      await appAPI.post('/user/bookings', { astrologerId: a._id, mode, durationMinutes: dur, serviceName, scheduledAt: (asap ? new Date() : new Date(when)).toISOString() })
-      toast.success(asap && mode !== 'chat' ? 'Request sent. Your phone will ring when the astrologer accepts.' : 'Booking requested. The astrologer will confirm shortly.')
-      navigate('/user/astrology/sessions')
-      askAppRating('booking', 4000)
+      const booking = await appAPI.post('/user/bookings', { astrologerId: a._id, mode, durationMinutes: dur, serviceName, scheduledAt: (asap ? new Date() : new Date(when)).toISOString() })
+      if (asap) {
+        // the request is with the astrologer now: wait here, the chat opens the moment they accept
+        setWaiting({ booking, mode, minutes: booking.durationMinutes || dur })
+      } else {
+        toast.success('Booking requested. The astrologer will confirm shortly.')
+        navigate('/user/astrology/sessions')
+        askAppRating('booking', 4000)
+      }
     } catch (e) {
       toast.error(apiError(e))
     } finally {
@@ -82,7 +90,7 @@ export default function AstrologerDetail() {
           <div>
             <h1 className="flex items-center gap-1.5 font-[Outfit] text-xl font-semibold text-cream">{a.name}<BadgeCheck className="h-5 w-5 fill-sky-400 text-brand-900" />{a.premium && <span className="shrink-0 rounded-full bg-amber-400 px-1.5 py-px text-[9px] font-bold uppercase text-indigo-950">Premium</span>}</h1>
             <p className="text-sm text-indigo-200">{a.category} · {a.experience} yrs experience</p>
-            <div className="mt-1 flex items-center gap-3 text-xs"><Stars value={a.rating} className="text-amber-300" /><span>{a.totalConsultations} consultations</span><span className={a.isOnline ? 'text-emerald-300' : 'text-slate-400'}>● {a.isOnline ? 'Online' : 'Offline'}</span></div>
+            <div className="mt-1 flex items-center gap-3 text-xs"><Stars value={a.rating} className="text-amber-300" /><span>{a.totalConsultations} consultations</span><span className={a.isOnline && !a.busy ? 'text-emerald-300' : a.busy ? 'text-amber-300' : 'text-slate-400'}>● {a.busy ? 'Busy' : a.isOnline ? 'Online' : 'Offline'}</span></div>
           </div>
         </div>
       </div>
@@ -122,9 +130,15 @@ export default function AstrologerDetail() {
               </button>
             ))}
           </div>
+          {!canNow && (
+            <div className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+              <b>{a.name} is {a.busy ? 'busy in another consultation' : 'offline'} right now.</b> You cannot start a session right now, but you can schedule one for later, or try another astrologer who is online.
+              <Link to="/user/astrology/astrologers?online=1" className="mt-2 block font-bold text-indigo-800 underline">See astrologers who are online</Link>
+            </div>
+          )}
           <p className="mb-1.5 mt-4 text-sm font-semibold text-slate-700">When</p>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" disabled={!a.isOnline} onClick={() => setChoice(true)} className={cn('rounded-xl border py-2.5 text-sm font-medium disabled:opacity-50', asap ? 'border-emerald-600 bg-emerald-50 text-emerald-800' : 'border-slate-200 text-slate-600')}>● Consult now{!a.isOnline && <span className="block text-[10px] font-normal">astrologer is offline</span>}</button>
+            <button type="button" disabled={!canNow} onClick={() => setChoice(true)} className={cn('rounded-xl border py-2.5 text-sm font-medium disabled:opacity-50', asap ? 'border-emerald-600 bg-emerald-50 text-emerald-800' : 'border-slate-200 text-slate-600')}>● Consult now{!canNow && <span className="block text-[10px] font-normal">astrologer is {a.busy ? 'busy' : 'offline'}</span>}</button>
             <button type="button" onClick={() => setChoice(false)} className={cn('rounded-xl border py-2.5 text-sm font-medium', !asap ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600')}>Schedule later</button>
           </div>
           {!asap && <input id="when" aria-label="Date and time" type="datetime-local" className={`${inputClass} mt-2`} min={localInput(new Date())} value={when} onChange={(e) => setWhen(e.target.value)} />}
@@ -165,6 +179,7 @@ export default function AstrologerDetail() {
           </div>
         )}
       </div>
+      {waiting && <BookingWait booking={waiting.booking} astrologer={a} mode={waiting.mode} minutes={waiting.minutes} onClose={() => { setWaiting(null); reload() }} />}
     </div>
   )
 }

@@ -8,7 +8,9 @@ import useApi from '@/shared/hooks/useApi'
 import { PageHead, PriceBadge, BirthFields, emptyPerson } from '@user/components/KundliBits'
 import PdfButton from '@user/components/PdfButton'
 import PdfViewer from '@user/components/PdfViewer'
+import ShareButton from '@user/components/ShareButton'
 import PastKundlis from '@user/components/PastKundlis'
+import { rememberPerson } from '@user/components/SavedPeople'
 import SavedCouples from '@user/components/SavedCouples'
 import { askAppRating, RateAppButton } from '@user/components/AppRating'
 
@@ -32,7 +34,7 @@ export default function KundliMilan() {
     e.preventDefault()
     if (!boy.dob || !girl.dob) return toast.error('Please enter both dates of birth')
     setBusy(true)
-    try { setR(await appAPI.post('/user/kundli/match', { boy, girl })); askAppRating('milan') } catch (err) { toast.error(apiError(err)) } finally { setBusy(false) }
+    try { setR(await appAPI.post('/user/kundli/match', { boy, girl })); rememberPerson(boy); rememberPerson(girl); askAppRating('milan') } catch (err) { toast.error(apiError(err)) } finally { setBusy(false) }
   }
 
   if (r) {
@@ -48,6 +50,7 @@ export default function KundliMilan() {
           </button>
           <PdfViewer url="/user/kundli/match/preview" body={{ boy, girl }} />
           <PdfButton url="/user/kundli/match/pdf" body={{ boy, girl }} fileName="kundli-milan.pdf" />
+          <ShareButton body={{ boy, girl }} kind="milan" text="Check our Kundli Milan report on Astro Samadhan" />
           <Link to="/user/astrology/astrologers" className="flex items-center justify-center gap-2 rounded-xl bg-brand-900 py-3 text-[14px] font-semibold text-white shadow-md"><Phone className="h-4 w-4" />Consult an astrologer</Link>
           <RateAppButton source="milan" />
           <button onClick={() => { setR(null); setParams({}, { replace: true }) }} className="w-full rounded-xl py-2 text-[13px] font-medium text-indigo-900 ring-1 ring-amber-300">Check another match</button>

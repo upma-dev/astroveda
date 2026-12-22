@@ -4,8 +4,8 @@ import { Customer } from '../admin/models/customer.model.js';
 import { ApiError } from '../../../utils/ApiError.js';
 import { creditWallet, debitWallet, logTransaction } from '../../../core/services/wallet.service.js';
 import { getPricing, quoteConsultation, quoteService, round2, istToday } from '../../../core/pricing/pricing.service.js';
-import { sendMail } from '../../../core/mail/mail.service.js';
-import { consultationBill, money } from '../../../core/mail/templates.js';
+import { sendMail, astrologerPhoto } from '../../../core/mail/mail.service.js';
+import { consultationBill, money, paidText } from '../../../core/mail/templates.js';
 import { finishSession } from './session.service.js';
 import { notify } from '../../../core/notifications/notify.js';
 import { perksFor } from '../../../core/services/entitlements.service.js';
@@ -15,6 +15,16 @@ export const MODES = ['chat', 'audio', 'video'];
 
 /** A session booked for the next few minutes is an "instant" request: the astrologer is rung, and accepting starts the call. */
 export const INSTANT_WINDOW_MS = 10 * 60 * 1000;
+/** An instant request the astrologer does not answer within this time is cancelled and refunded. */
+export const INSTANT_REPLY_MS = 3 * 60 * 1000;
+
+/** Which of these astrologers are in a live consultation right now (so a new instant request would have to wait). */
+export const busyAstrologerIds = async (ids) => {
+  if (!ids.length) return new Set();
+  const live = await Booking.distinct('astrologer', { astrologer: { $in: ids }, status: 'accepted', phase: 'live', expiresAt: { $gt: new Date() } });
+  return new Set(live.map(String));
+};
+
 export const isInstant = (booking) => new Date(booking.scheduledAt).getTime() - Date.now() <= INSTANT_WINDOW_MS;
 
 /** A new user's first chat is free: nothing paid or booked before, and the admin has the offer switched on. */
@@ -47,6 +57,11 @@ export const createBooking = async ({ customerId, astrologerId, mode, scheduledA
   const giveBack = () => (free ? Customer.updateOne({ _id: customerId }, { $set: { freeChatUsed: false } }) : null);
   const astrologer = await Astrologer.findOne({ _id: astrologerId, status: 'approved', accountType: { $ne: 'vendor' } });
   if (!astrologer) { await giveBack(); throw new ApiError(404, 'Astrologer not available'); }
+  // a request for right now needs an astrologer who is online and free; later slots can always be booked
+  if (when.getTime() - Date.now() <= INSTANT_WINDOW_MS) {
+    if (!astrologer.isOnline) { await giveBack(); throw new ApiError(409, `${astrologer.name} is offline right now. Please try another astrologer, or schedule a time for later.`); }
+    if ((await busyAstrologerIds([astrologer._id])).size) { await giveBack(); throw new ApiError(409, `${astrologer.name} is busy in another consultation right now. Please try another astrologer, or schedule a time for later.`); }
+  }
   let quote;
   let service = null;
   if (serviceName) {
@@ -82,7 +97,8 @@ export const createBooking = async ({ customerId, astrologerId, mode, scheduledA
     if (amount > 0) {
       await logTransaction({ module: 'astrology', customer: customerId, customerName: customer.name, type: 'consultation', method: 'wallet', amount, status: 'success', reference: booking.bookingId });
     }
-    sendMail({ to: customer.email, subject: `Booking ${booking.bookingId} · ${money(amount)}`, html: consultationBill({ business: pricing.business, booking, customerName: customer.name, astrologerName: astrologer.name }) });
+    // the confirmation shows the astrologer the person booked, and says plainly when the first chat is free
+    astrologerPhoto(astrologer.imageUrl).then((photo) => sendMail({ to: customer.email, subject: `Booking ${booking.bookingId} · ${paidText(booking)}`, html: consultationBill({ business: pricing.business, booking, customerName: customer.name, astrologerName: astrologer.name, astrologerPhoto: Boolean(photo) }), attachments: photo ? [photo] : undefined }));
     return booking;
   } catch (e) {
     if (amount > 0) await creditWallet(customerId, amount); // never keep money for a failed booking
@@ -103,7 +119,8 @@ export const cancelBooking = async (bookingId, filter, fromStatuses = ['pending'
   await notify({ role: 'ADMIN', type: 'booking', title: filter.customer ? 'Booking cancelled by user' : 'Booking declined by astrologer', body: `${booking.bookingId}: ${booking.customer.name} / ${booking.astrologer.name}${booking.cancelReason ? ` · Reason: ${booking.cancelReason}` : ''}${booking.amount > 0 ? ` · ${money(booking.amount)} refunded` : ''}`, link: '/admin/astrology/consultations' });
   // tell the other side: a user cancelling informs the astrologer, an astrologer rejecting informs the user
   if (filter.customer) await notify({ role: 'VENDOR', id: booking.astrologer._id, type: 'booking', title: 'Booking cancelled', body: `${booking.customer.name} cancelled ${booking.bookingId}${booking.cancelReason ? ` (${booking.cancelReason})` : ''}`, link: '/vendor/consultations' });
-  else await notify({ role: 'USER', id: booking.customer._id, type: 'booking', title: 'Booking declined', body: `Your request ${booking.bookingId} was declined. Amount refunded to your wallet.`, link: '/user/astrology/sessions' });
+  else emitTo('USER', booking.customer._id, 'booking:cancelled', { bookingId: booking._id, reason: reason || 'declined' });
+  if (!filter.customer) await notify({ role: 'USER', id: booking.customer._id, type: 'booking', title: reason === 'no_reply' ? 'Astrologer did not reply' : 'Booking declined', body: reason === 'no_reply' ? `${booking.astrologer.name} did not reply to ${booking.bookingId} in time. Amount refunded to your wallet. Please try another astrologer.` : `Your request ${booking.bookingId} was declined. Amount refunded to your wallet.`, link: '/user/astrology/sessions' });
   return booking;
 };
 
@@ -123,4 +140,20 @@ export const reviewBooking = async (bookingId, customerId, rating, review) => {
   await notify({ role: 'ADMIN', type: 'review', title: `New ${r}★ review`, body: `${booking.bookingId}: ${String(review || '').slice(0, 100)}`, link: '/admin/astrology/consultations' });
   await notify({ role: 'VENDOR', id: booking.astrologer, type: 'review', title: `New ${r}★ review`, body: String(review || '').slice(0, 100), link: '/vendor/consultations' });
   return booking;
+};
+
+let requestTimer = null;
+/** Cancels (and refunds) instant requests the astrologer has not answered in time, and tells the user so they can try someone else. */
+export const startRequestTimeout = () => {
+  if (requestTimer) return;
+  requestTimer = setInterval(async () => {
+    try {
+      const old = await Booking.find({
+        status: 'pending', createdAt: { $lte: new Date(Date.now() - INSTANT_REPLY_MS) },
+        $expr: { $lte: [{ $subtract: ['$scheduledAt', '$createdAt'] }, INSTANT_WINDOW_MS] },
+      }).select('_id').limit(50).lean();
+      for (const b of old) await cancelBooking(b._id, {}, ['pending'], 'no_reply').catch((e) => console.error('request timeout failed:', e.message));
+    } catch (e) { console.error('request sweep failed:', e.message); }
+  }, 20_000);
+  requestTimer.unref();
 };

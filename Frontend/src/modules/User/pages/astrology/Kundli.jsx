@@ -5,7 +5,9 @@ import { Loader2, Phone, Trash2 } from 'lucide-react'
 import KundliIcon from '@user/components/KundliIcon'
 import PdfButton from '@user/components/PdfButton'
 import PdfViewer from '@user/components/PdfViewer'
+import ShareButton from '@user/components/ShareButton'
 import PastKundlis from '@user/components/PastKundlis'
+import { rememberPerson } from '@user/components/SavedPeople'
 import KundliTabs from '@user/components/KundliTabs'
 import { askAppRating, RateAppButton } from '@user/components/AppRating'
 import { toast } from 'sonner'
@@ -38,7 +40,7 @@ export default function Kundli() {
     e.preventDefault()
     if (!p.dob) return toast.error('Please enter the date of birth')
     setBusy(true)
-    try { setK(await appAPI.post('/user/kundli', p)); askAppRating('kundli') } catch (err) { toast.error(apiError(err)) } finally { setBusy(false) }
+    try { setK(await appAPI.post('/user/kundli', p)); rememberPerson(p); askAppRating('kundli') } catch (err) { toast.error(apiError(err)) } finally { setBusy(false) }
   }
 
   if (k) {
@@ -49,6 +51,7 @@ export default function Kundli() {
           <>
             <PdfViewer url="/user/kundli/preview" body={p} />
             <PdfButton url="/user/kundli/pdf" body={p} fileName={`kundli-${p.dob}.pdf`} />
+            <ShareButton body={p} kind="kundli" text="Check my Kundli report on Astro Samadhan" />
           </>
         )} />
         <div className="space-y-3 px-4 pt-3">

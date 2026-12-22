@@ -6,6 +6,7 @@ import { Badge, Button, inputClass } from '@/shared/components/ui'
 import { formatDateTime, formatINR } from '@/shared/utils/format'
 import { Spinner, ErrorNote, Empty } from '@user/components/common'
 import { askAppRating } from '@user/components/AppRating'
+import { loadCheckout, openCheckout } from '@/services/razorpay'
 
 const QUICK = [100, 500, 1000, 2000]
 
@@ -15,15 +16,38 @@ export default function Wallet() {
   const [amount, setAmount] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const add = async () => {
+  const done = async (d) => {
+    askAppRating('wallet', 2500)
+    toast.success(`Wallet updated. New balance ${formatINR(d.balance)}`)
+    setAmount('')
+    setPage(1)
+    await reload()
+  }
+
+  // real payment: the server makes the order, Razorpay's window takes the money, the server checks the signature and adds it
+  const pay = async () => {
     setBusy(true)
     try {
-      const d = await appAPI.post('/user/wallet/topup', { amount: Number(amount) })
-      askAppRating('wallet', 2500)
-      toast.success(`Wallet updated. New balance ${formatINR(d.balance)}`)
-      setAmount('')
-      setPage(1)
-      await reload()
+      const [order] = await Promise.all([appAPI.post('/user/wallet/razorpay/order', { amount: Number(amount) }), loadCheckout()])
+      openCheckout(order, {
+        description: 'Add money to wallet',
+        onPaid: async (res) => {
+          setBusy(true)
+          try { await done(await appAPI.post('/user/wallet/razorpay/verify', res)) } catch (e) { toast.error(apiError(e)) } finally { setBusy(false) }
+        },
+        onStop: (message, failed) => { setBusy(false); failed ? toast.error(message) : toast(message) },
+      })
+    } catch (e) {
+      setBusy(false)
+      toast.error(e.response ? apiError(e) : e.message)
+    }
+  }
+
+  const add = async () => {
+    if (data.payOnline) return pay()
+    setBusy(true)
+    try {
+      await done(await appAPI.post('/user/wallet/topup', { amount: Number(amount) }))
     } catch (e) {
       toast.error(apiError(e))
     } finally {
@@ -49,7 +73,7 @@ export default function Wallet() {
         </div>
         <div className="flex gap-2">
           <input type="number" min={10} className={inputClass} placeholder="Enter amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <Button variant="gold" loading={busy} disabled={!(Number(amount) >= 10)} onClick={add}>Add</Button>
+          <Button variant="gold" loading={busy} disabled={!(Number(amount) >= 10)} onClick={add}>{data.payOnline ? 'Pay' : 'Add'}</Button>
         </div>
       </div>
 

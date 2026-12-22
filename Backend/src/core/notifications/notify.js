@@ -1,6 +1,27 @@
 import { Notification } from './notification.model.js';
 import { emitTo } from '../../realtime/socket.js';
+import mongoose from 'mongoose';
 import { pushNotifications } from './push.js';
+import { sendMail } from '../mail/mail.service.js';
+import { messageMail } from '../mail/templates.js';
+import { getPricing } from '../pricing/pricing.service.js';
+
+// Bookings, orders and sessions already send their own, fuller e-mails; chat, calls and daily messages come too often for a mailbox.
+const NO_EMAIL = new Set(['order', 'new_order', 'booking', 'session', 'chat', 'call', 'message', 'horoscope', 'general', 'delivery']);
+const MODEL = { USER: 'Customer', VENDOR: 'Astrologer' };
+
+/** The same notification, by e-mail, to a user or astrologer who has an e-mail address. Never throws, never waits. */
+const emailIt = async ({ role, id, title, body, type }) => {
+  try {
+    if (!id || NO_EMAIL.has(type) || !MODEL[role] || !mongoose.models[MODEL[role]]) return;
+    const person = await mongoose.models[MODEL[role]].findById(id).select('email name').lean();
+    if (!person?.email) return;
+    const { business } = await getPricing();
+    sendMail({ to: person.email, subject: title, html: messageMail({ business, title, message: body || title }) });
+  } catch (e) {
+    console.error('notification e-mail failed:', e.message);
+  }
+};
 
 /**
  * Saves a notification and pushes it live to the recipient's open apps (they play the notification sound).
@@ -11,6 +32,7 @@ export const notify = async ({ role, id = null, title, body = '', link = '', typ
     const doc = await Notification.create({ recipientRole: role, recipientId: role === 'ADMIN' ? null : id, title, body, link, type });
     emitTo(role, id, 'notification', doc.toObject());
     pushNotifications([doc.toObject()]);
+    emailIt({ role, id, title, body, type });
   } catch (e) {
     console.error('notify failed:', e.message);
   }
