@@ -5,7 +5,7 @@ import { X } from 'lucide-react'
 import DesignedMessage from '@/shared/components/DesignedMessage'
 import { appAPI } from '@/services/api'
 import { getSocket } from './socket'
-import { installAudioUnlock, playNotification, startRingtone, stopRingtone } from './sounds'
+import { installAudioUnlock, playNotification, startRingtone, stopRingtone, audioReady, unlockAudio } from './sounds'
 import IncomingCall from './IncomingCall'
 import { enablePush, registerPush, pushSupported } from './push'
 import IncomingRequest from './IncomingRequest'
@@ -20,6 +20,7 @@ export function RealtimeProvider({ role }) {
   const [items, setItems] = useState([])
   const [unread, setUnread] = useState(0)
   const [incoming, setIncoming] = useState(null)
+  const [soundLocked, setSoundLocked] = useState(!audioReady()) // the browser keeps ringing silent until the page is tapped once
   const [request, setRequest] = useState(null) // astrologer: a user wants a consultation now
   const [message, setMessage] = useState(null) // a designed broadcast being shown as a card
   const [newOrder, setNewOrder] = useState(null) // admin / seller: rings until someone answers it
@@ -35,6 +36,11 @@ export function RealtimeProvider({ role }) {
   const canCall = role === 'user' || role === 'vendor'
 
   useEffect(() => { installAudioUnlock() }, [])
+  useEffect(() => {
+    if (!soundLocked) return undefined
+    const t = setInterval(() => { if (audioReady()) setSoundLocked(false) }, 500)
+    return () => clearInterval(t)
+  }, [soundLocked])
 
   // phone notifications: register quietly if already allowed, otherwise offer once (the browser needs a tap to ask)
   useEffect(() => {
@@ -138,6 +144,11 @@ export function RealtimeProvider({ role }) {
 
   return (
     <Ctx.Provider value={value}>
+      {soundLocked && (role === 'vendor' || role === 'user') && (
+        <button type="button" onClick={() => unlockAudio().then((ok) => ok && setSoundLocked(false))} className="fixed inset-x-0 top-0 z-[90] mx-auto flex w-full max-w-md items-center justify-center gap-2 bg-amber-400 px-4 py-2.5 text-[13px] font-bold text-indigo-950 shadow-lg">
+          🔔 Tap here to turn on the ring sound for {role === 'vendor' ? 'requests and calls' : 'calls'}
+        </button>
+      )}
       <Outlet />
       {message && !incoming && !request && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/70 p-5" onMouseDown={() => setMessage(null)}>

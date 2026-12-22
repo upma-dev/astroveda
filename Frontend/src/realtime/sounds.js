@@ -11,6 +11,9 @@ export const unlockAudio = () => {
   return ctx.resume().then(() => ctx.state === 'running').catch(() => false)
 }
 
+/** True once the browser lets this page make sound. */
+export const audioReady = () => ctx?.state === 'running'
+
 // Browsers keep sound blocked until a tap/click/key: keep listening until the engine is truly running.
 export const installAudioUnlock = () => {
   const events = ['pointerdown', 'click', 'keydown', 'touchstart', 'touchend']
