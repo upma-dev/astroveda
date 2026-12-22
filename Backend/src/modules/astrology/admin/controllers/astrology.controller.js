@@ -22,8 +22,7 @@ import { CallSession } from '../../../calls/callSession.model.js';
 import { cancelBooking } from '../../services/booking.service.js';
 import { finishSession } from '../../services/session.service.js';
 import { getPricing } from '../../../../core/pricing/pricing.service.js';
-import { sendMail, mailReady } from '../../../../core/mail/mail.service.js';
-import { messageMail, fill } from '../../../../core/mail/templates.js';
+import { fill } from '../../../../core/mail/templates.js';
 
 const refCustomer = { path: 'customer', select: 'name phone' };
 
@@ -179,7 +178,7 @@ export const completeBookingAdmin = asyncHandler(async (req, res) =>
 export const cancelBookingAdmin = asyncHandler(async (req, res) =>
   sendResponse(res, 200, 'Booking cancelled and refunded', await cancelBooking(req.params.id, {}, ['pending', 'accepted'], 'Cancelled by admin')));
 
-/** Admin writes a message to the user of a booking: shown in the app and e-mailed. {name} {astrologer} {code} are filled in. */
+/** Admin writes a message to the user of a booking: shown in the app only. (The admin does not write e-mails: those use the templates in Messages & Bills.) */
 export const messageBookingUser = asyncHandler(async (req, res) => {
   const text = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
   if (!text) throw new ApiError(400, 'Write a message first');
@@ -190,8 +189,7 @@ export const messageBookingUser = asyncHandler(async (req, res) => {
   const message = fill(text, { name: b.customer.name, astrologer: b.astrologer?.name || '', code: b.bookingId, amount: `₹${b.amount}` });
   const title = `Message from ${pricing.business.name}`;
   await notify({ role: 'USER', id: b.customer._id, type: 'message', title, body: message.slice(0, 300), link: '/user/astrology/sessions' });
-  const mailed = await sendMail({ to: b.customer.email, subject: title, html: messageMail({ business: pricing.business, title, message }) });
-  sendResponse(res, 200, mailed ? 'Message sent in the app and by e-mail' : b.customer.email ? (mailReady() ? 'Message sent in the app (e-mail could not be sent)' : 'Message sent in the app (e-mail is not set up on the server yet)') : 'Message sent in the app (this user has no e-mail)', { mailed });
+  sendResponse(res, 200, 'Message sent in the app');
 });
 
 /** Admin refunds a dispute (credits the customer wallet and logs a refund transaction) or rejects it. */

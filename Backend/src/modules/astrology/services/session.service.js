@@ -152,14 +152,14 @@ export const finishSession = async ({ bookingId, filter = {}, endedBy, reason = 
     const message = fill(tu.body, vars);
     const title = fill(tu.subject, vars);
     await notify({ role: 'USER', id: b.customer._id, type: 'message', title, body: message.slice(0, 300), link: '/user/astrology/sessions' });
-    sendMail({ to: b.customer.email, subject: title, html: messageMail({ business: pricing.business, title, message, astrologerPhoto: Boolean(photo), extraHtml: consultationBill({ business: pricing.business, booking: b, customerName: b.customer.name, astrologerName: b.astrologer.name, invoiceNo, final: true, bare: true }) }), attachments: [...(photo ? [photo] : []), ...(pdf ? [{ filename: `${invoiceNo}.pdf`, content: pdf }] : [])] });
+    sendMail({ imageUrl: tu.imageUrl, to: b.customer.email, subject: title, html: messageMail({ business: pricing.business, title, message, astrologerPhoto: Boolean(photo), extraHtml: consultationBill({ business: pricing.business, booking: b, customerName: b.customer.name, astrologerName: b.astrologer.name, invoiceNo, final: true, bare: true }) }), attachments: [...(photo ? [photo] : []), ...(pdf ? [{ filename: `${invoiceNo}.pdf`, content: pdf }] : [])] });
   }
   const ta = pricing.messages.sessionAstrologer;
   if (ta.enabled) {
     const message = fill(ta.body, vars);
     const title = fill(ta.subject, vars);
     const statement = earningStatement({ rows: [['Booking', b.bookingId], ['Customer', b.customer.name], ['Duration', `${b.durationMinutes} min`], ['Consultation value (before GST)', money(earnBase)], [`Platform commission (${commissionPct}%)`, `− ${money(commission)}`]], total: money(earning) });
-    sendMail({ to: b.astrologer.email, subject: title, html: messageMail({ business: pricing.business, title, message, extraHtml: statement }) });
+    sendMail({ imageUrl: ta.imageUrl, to: b.astrologer.email, subject: title, html: messageMail({ business: pricing.business, title, message, extraHtml: statement }) });
   }
   return b;
 };

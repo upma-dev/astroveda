@@ -119,6 +119,14 @@ function Session({ cfg, set }) {
           <input className={inputClass} value={s.extendOptions.join(', ')} onChange={(e) => upd({ extendOptions: e.target.value.split(',').map((x) => Number(x.trim())).filter((x) => x > 0) })} />
         </L>
       </Card>
+      <Card title="Wallet: adding money">
+        <p className="mb-4 text-sm text-slate-600">The smallest and largest amount a user can add at one time, and the quick buttons shown on the Wallet screen.</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <L label="Smallest amount (₹)"><Num value={cfg.wallet.minTopup} min="1" onChange={(v) => set((c) => ({ ...c, wallet: { ...c.wallet, minTopup: v } }))} /></L>
+          <L label="Largest amount (₹)"><Num value={cfg.wallet.maxTopup} min="1" onChange={(v) => set((c) => ({ ...c, wallet: { ...c.wallet, maxTopup: v } }))} /></L>
+          <L label="Quick buttons (₹)" hint="Separate with commas, up to 6"><input className={inputClass} value={(cfg.wallet.quickAmounts || []).join(', ')} onChange={(e) => set((c) => ({ ...c, wallet: { ...c.wallet, quickAmounts: e.target.value.split(',').map((x) => Number(x.trim())).filter((x) => Number.isFinite(x) && x > 0) } }))} /></L>
+        </div>
+      </Card>
       <Card title="Free offers for new users">
         <p className="mb-4 text-sm text-slate-600">A new user's first chat is free. The user pays nothing and the astrologer is still paid their usual share from the platform.</p>
         <label className="flex items-center gap-3 text-sm font-medium text-slate-700"><Switch checked={cfg.freeChat.enabled} onChange={(v) => set((c) => ({ ...c, freeChat: { ...c.freeChat, enabled: v } }))} />First chat free</label>

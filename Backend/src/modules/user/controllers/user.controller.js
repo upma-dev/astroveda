@@ -350,7 +350,7 @@ export const wallet = asyncHandler(async (req, res) => {
   const { p, limit, skip } = page(req, 15);
   const q = { customer: req.user.sub };
   const [items, total] = await Promise.all([Transaction.find(q).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(), Transaction.countDocuments(q)]);
-  sendResponse(res, 200, 'OK', { balance: me.walletBalance, transactions: items, total, page: p, pages: Math.max(1, Math.ceil(total / limit)), testMode: config.allowTestPayments && !razorpayReady(), payOnline: razorpayReady() });
+  sendResponse(res, 200, 'OK', { balance: me.walletBalance, transactions: items, total, page: p, pages: Math.max(1, Math.ceil(total / limit)), testMode: config.allowTestPayments && !razorpayReady(), payOnline: razorpayReady(), topup: (await getPricing()).wallet });
 });
 
 export const topUp = asyncHandler(async (req, res) => {
@@ -358,7 +358,8 @@ export const topUp = asyncHandler(async (req, res) => {
   if (razorpayReady()) throw new ApiError(400, 'Please add money with the Pay button');
   if (!config.allowTestPayments) throw new ApiError(501, 'Online payment gateway (Razorpay) is not configured yet');
   const amount = Math.floor(Number(req.body?.amount));
-  if (!(amount >= 10 && amount <= 50000)) throw new ApiError(400, 'Amount must be between ₹10 and ₹50,000');
+  const { wallet: limits } = await getPricing();
+  if (!(amount >= limits.minTopup && amount <= limits.maxTopup)) throw new ApiError(400, `Amount must be between ₹${limits.minTopup} and ₹${limits.maxTopup.toLocaleString('en-IN')}`);
   const me = await Customer.findById(req.user.sub);
   await creditWallet(me._id, amount);
   await logTransaction({ module: 'astrology', customer: me._id, customerName: me.name, type: 'wallet_topup', method: 'razorpay', amount, status: 'success', reference: 'TEST-MODE' });
@@ -369,7 +370,8 @@ export const topUp = asyncHandler(async (req, res) => {
 /** Step 1 of adding money: the amount is checked here and fixed in an order; the app then opens Razorpay's window with it. */
 export const walletOrder = asyncHandler(async (req, res) => {
   const amount = Math.floor(Number(req.body?.amount));
-  if (!(amount >= 10 && amount <= 50000)) throw new ApiError(400, 'Amount must be between ₹10 and ₹50,000');
+  const { wallet: limits } = await getPricing();
+  if (!(amount >= limits.minTopup && amount <= limits.maxTopup)) throw new ApiError(400, `Amount must be between ₹${limits.minTopup} and ₹${limits.maxTopup.toLocaleString('en-IN')}`);
   const me = await Customer.findById(req.user.sub).select('name phone email').lean();
   const order = await createRazorpayOrder({ amountPaise: amount * 100, receipt: `wal_${crypto.randomBytes(6).toString('hex')}`, notes: { customer: String(req.user.sub), purpose: 'wallet_topup' } });
   await PaymentOrder.create({ orderId: order.orderId, customer: req.user.sub, amount });

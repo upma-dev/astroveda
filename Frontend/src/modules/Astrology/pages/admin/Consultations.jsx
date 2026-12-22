@@ -26,7 +26,7 @@ const post = (action) => ({ method: 'POST', url: (r) => `/admin/astrology/bookin
 const actions = [
   { label: 'End & bill', when: (r) => r.status === 'accepted', confirm: 'End this session now? The astrologer is credited and the bill is e-mailed to the user.', request: post('complete'), success: 'Session ended and billed' },
   { label: 'Cancel & refund', tone: 'danger', when: (r) => ['pending', 'accepted'].includes(r.status), confirm: 'Cancel this booking and refund the user?', request: post('cancel'), success: 'Booking cancelled and refunded' },
-  { label: 'Message user', request: post('message'), fields: [{ name: 'message', label: 'Message to the user', type: 'textarea', rows: 6, required: true, suggestions: true, full: true, help: 'You can use {name}, {astrologer}, {code} and {amount}. It is shown in the app and sent by e-mail.' }], success: 'Message sent' },
+  { label: 'Message user', request: post('message'), fields: [{ name: 'message', label: 'Message to the user', type: 'textarea', rows: 6, required: true, suggestions: true, full: true, help: 'You can use {name}, {astrologer}, {code} and {amount}. It is shown in the app only (e-mails use the wording in Messages & Bills).' }], success: 'Message sent' },
 ]
 
 const tab = (key, label, status) => ({

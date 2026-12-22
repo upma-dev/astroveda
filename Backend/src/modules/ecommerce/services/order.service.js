@@ -76,13 +76,13 @@ const sendOrderMails = async (kind, order) => {
       const pdf = await orderPdf({ business, order: obj, invoiceNo }).catch((e) => { console.error('pdf failed:', e.message); return null; });
       const title = fill(tu.subject, vars);
       const cust = await Customer.findById(obj.customer).select('email');
-      sendMail({ to: cust?.email, subject: title, html: messageMail({ business, title, message: fill(tu.body, vars), extraHtml: orderBill({ business, order: obj, invoiceNo, bare: true }) }), attachments: pdf ? [{ filename: `${invoiceNo}.pdf`, content: pdf }] : undefined });
+      sendMail({ imageUrl: tu.imageUrl, to: cust?.email, subject: title, html: messageMail({ business, title, message: fill(tu.body, vars), extraHtml: orderBill({ business, order: obj, invoiceNo, bare: true }) }), attachments: pdf ? [{ filename: `${invoiceNo}.pdf`, content: pdf }] : undefined });
     }
     const tv = pricing.messages[`order${kind}Vendor`];
     if (tv?.enabled && vendor) {
       const title = fill(tv.subject, { ...vars, name: vendor.name });
       const statement = earningStatement({ rows: [['Order', obj.orderId], ['Customer', obj.customerName], ['Items total', money(obj.subtotal)], [`Platform commission (${pct}%)`, `− ${money(commission)}`]], total: money(earning) });
-      sendMail({ to: vendor.email, subject: title, html: messageMail({ business, title, message: fill(tv.body, { ...vars, name: vendor.name }), extraHtml: statement }) });
+      sendMail({ imageUrl: tv.imageUrl, to: vendor.email, subject: title, html: messageMail({ business, title, message: fill(tv.body, { ...vars, name: vendor.name }), extraHtml: statement }) });
     }
   } catch (e) {
     console.error('order mail failed:', e.message);

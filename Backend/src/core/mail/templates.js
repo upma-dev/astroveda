@@ -9,6 +9,9 @@ export const PHOTO_CID = 'brandphoto';
 export const ASTRO_CID = 'astrophoto';
 /** The app's logo in the mail's footer, and the spot where mail.service puts the download links. */
 export const APP_CID = 'applogo';
+/** A picture the admin put in one message; mail.service fills this spot (or leaves it empty). */
+export const MSG_CID = 'msgimage';
+export const MSG_IMAGE = '<!--msg-image-->';
 export const APP_FOOTER = '<!--app-footer-->';
 
 const footerBlock = ({ links, name }) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #e2e8f0"><tr><td style="padding:18px 24px"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="padding-right:14px"><img src="cid:${APP_CID}" width="56" height="56" alt="${esc(name)}" style="display:block;border-radius:12px"></td><td><div style="font-size:14px;font-weight:700;color:#1e1b4b">${esc(name)} app</div><div style="font-size:12px;color:#64748b;margin:2px 0 8px">Consult astrologers, chat and call, anytime.</div>${links.map(([label, url]) => `<a href="${esc(url)}" style="display:inline-block;background:#f59e0b;color:#1e1b4b;font-size:12px;font-weight:700;text-decoration:none;padding:7px 14px;border-radius:999px;margin-right:6px">${esc(label)}</a>`).join('')}</td></tr></table></td></tr></table>`;
@@ -59,7 +62,7 @@ export const consultationBill = ({ business: b, booking, customerName, astrologe
     ...billTail(booking),
   ].join('');
   const note = booking.freeChat ? `<p style="font-size:13px;color:#166534;background:#f0fdf4;border-radius:8px;padding:10px 12px;margin:14px 0 0">This was your first consultation on ${esc(b.name)}, so it was free. You paid nothing.</p>` : '';
-  if (bare) return `${table(rows)}${note}<p style="font-size:12px;color:#64748b;margin-top:14px">Invoice no. ${esc(invoiceNo)}</p>`;
+  if (bare) return `${table(rows)}${note}${invoiceNo ? `<p style="font-size:12px;color:#64748b;margin-top:14px">Invoice no. ${esc(invoiceNo)}</p>` : ''}`;
   return shell(b, final ? `Tax invoice ${invoiceNo}` : 'Booking confirmation', `${para(`Hello ${customerName},`)}${para(final ? 'Your consultation is complete. Here is your bill.' : 'Your consultation is booked. Here is the price summary.')}${table(rows)}${final ? `<p style="font-size:12px;color:#64748b;margin-top:14px">Invoice no. ${esc(invoiceNo)}</p>` : ''}`, astrologerPhoto ? ASTRO_CID : PHOTO_CID);
 };
 
@@ -80,7 +83,7 @@ export const orderBill = ({ business: b, order, invoiceNo, bare }) => {
 };
 
 /** The admin's thank-you / closing message. Plain text from the admin is escaped and line breaks are kept. */
-export const messageMail = ({ business: b, title, message, extraHtml = '', astrologerPhoto = false }) => shell(b, title, `${para(message)}${extraHtml}`, astrologerPhoto ? ASTRO_CID : PHOTO_CID);
+export const messageMail = ({ business: b, title, message, extraHtml = '', astrologerPhoto = false }) => shell(b, title, `${para(message)}${MSG_IMAGE}${extraHtml}`, astrologerPhoto ? ASTRO_CID : PHOTO_CID);
 
 /** Earning statement for an astrologer / vendor: what the customer paid, the platform commission, and what they earn. */
 export const earningStatement = ({ rows, total }) => table(`${rows.map(([l, v]) => row(l, esc(v))).join('')}${row('You earn', esc(total), true)}`);

@@ -8,8 +8,6 @@ import { Spinner, ErrorNote, Empty } from '@user/components/common'
 import { askAppRating } from '@user/components/AppRating'
 import { loadCheckout, openCheckout } from '@/services/razorpay'
 
-const QUICK = [100, 500, 1000, 2000]
-
 export default function Wallet() {
   const [page, setPage] = useState(1)
   const { data, loading, error, reload } = useApi('/user/wallet', { page })
@@ -69,11 +67,11 @@ export default function Wallet() {
         <h2 className="mb-2 font-semibold text-slate-900">Add money</h2>
         {data.testMode && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">Test mode: no real payment is taken until Razorpay is connected.</p>}
         <div className="mb-3 flex gap-2">
-          {QUICK.map((q) => <button key={q} onClick={() => setAmount(String(q))} className="flex-1 rounded-lg border border-indigo-200 bg-indigo-50 py-2 text-sm font-semibold text-indigo-700">₹{q}</button>)}
+          {(data.topup?.quickAmounts || []).map((q) => <button key={q} onClick={() => setAmount(String(q))} className="flex-1 rounded-lg border border-indigo-200 bg-indigo-50 py-2 text-sm font-semibold text-indigo-700">₹{q}</button>)}
         </div>
         <div className="flex gap-2">
-          <input type="number" min={10} className={inputClass} placeholder="Enter amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <Button variant="gold" loading={busy} disabled={!(Number(amount) >= 10)} onClick={add}>{data.payOnline ? 'Pay' : 'Add'}</Button>
+          <input type="number" min={data.topup?.minTopup || 1} max={data.topup?.maxTopup} className={inputClass} placeholder="Enter amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <Button variant="gold" loading={busy} disabled={!(Number(amount) >= (data.topup?.minTopup || 1) && Number(amount) <= (data.topup?.maxTopup || Infinity))} onClick={add}>{data.payOnline ? 'Pay' : 'Add'}</Button>
         </div>
       </div>
 

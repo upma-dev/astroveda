@@ -3,7 +3,7 @@ import { emitTo } from '../../realtime/socket.js';
 import mongoose from 'mongoose';
 import { pushNotifications } from './push.js';
 import { sendMail } from '../mail/mail.service.js';
-import { messageMail } from '../mail/templates.js';
+import { messageMail, fill } from '../mail/templates.js';
 import { getPricing } from '../pricing/pricing.service.js';
 
 // Bookings, orders and sessions already send their own, fuller e-mails; chat, calls and daily messages come too often for a mailbox.
@@ -14,10 +14,14 @@ const MODEL = { USER: 'Customer', VENDOR: 'Astrologer' };
 const emailIt = async ({ role, id, title, body, type }) => {
   try {
     if (!id || NO_EMAIL.has(type) || !MODEL[role] || !mongoose.models[MODEL[role]]) return;
-    const person = await mongoose.models[MODEL[role]].findById(id).select('email name').lean();
+    const person = await mongoose.models[MODEL[role]].findById(id).select('email name accountType').lean();
     if (!person?.email) return;
-    const { business } = await getPricing();
-    sendMail({ to: person.email, subject: title, html: messageMail({ business, title, message: body || title }) });
+    const { business, messages } = await getPricing();
+    const tpl = messages[role === 'USER' ? 'notificationUser' : person.accountType === 'vendor' ? 'notificationVendor' : 'notificationAstrologer']; // the admin's wording, and the switch for this kind of person
+    if (!tpl.enabled) return;
+    const vars = { name: person.name || '', title, body: body || '' };
+    const subject = fill(tpl.subject, vars);
+    sendMail({ imageUrl: tpl.imageUrl, to: person.email, subject, html: messageMail({ business, title: subject, message: fill(tpl.body, vars) }) });
   } catch (e) {
     console.error('notification e-mail failed:', e.message);
   }

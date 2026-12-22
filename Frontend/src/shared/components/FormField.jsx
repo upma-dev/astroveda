@@ -51,7 +51,7 @@ function useOptions(field) {
 }
 
 /** Upload-first picture control: a big tile to tap, a preview, Replace / Remove. A link can still be pasted from "Use a link instead". */
-function ImageControl({ field, value, onChange }) {
+export function ImageControl({ field, value, onChange }) {
   const input = useRef(null)
   const [busy, setBusy] = useStateImg(false)
   const [link, setLink] = useStateImg(false)

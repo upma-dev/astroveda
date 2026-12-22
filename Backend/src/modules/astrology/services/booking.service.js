@@ -5,7 +5,7 @@ import { ApiError } from '../../../utils/ApiError.js';
 import { creditWallet, debitWallet, logTransaction } from '../../../core/services/wallet.service.js';
 import { getPricing, quoteConsultation, quoteService, round2, istToday } from '../../../core/pricing/pricing.service.js';
 import { sendMail, astrologerPhoto } from '../../../core/mail/mail.service.js';
-import { consultationBill, money, paidText } from '../../../core/mail/templates.js';
+import { consultationBill, messageMail, fill, money, paidText } from '../../../core/mail/templates.js';
 import { finishSession } from './session.service.js';
 import { notify } from '../../../core/notifications/notify.js';
 import { perksFor } from '../../../core/services/entitlements.service.js';
@@ -102,7 +102,15 @@ export const createBooking = async ({ customerId, astrologerId, mode, scheduledA
     }
     // One mail per booking. A request for right now gets no mail here: it is either accepted (the bill comes at the end) or refunded.
     // Only a booking for a later time is confirmed by mail now, since that mail is the person's proof of the time they chose.
-    if (!isInstant(booking)) astrologerPhoto(astrologer.imageUrl).then((photo) => sendMail({ to: customer.email, subject: `Booking ${booking.bookingId} · ${paidText(booking)}`, html: consultationBill({ business: pricing.business, booking, customerName: customer.name, astrologerName: astrologer.name, astrologerPhoto: Boolean(photo) }), attachments: photo ? [photo] : undefined }));
+    // The admin writes its text and switches it on or off in Messages & Bills.
+    const tpl = pricing.messages.bookingScheduledUser;
+    if (!isInstant(booking) && tpl.enabled) {
+      const vars = { name: customer.name, astrologer: astrologer.name, code: booking.bookingId, amount: paidText(booking), minutes: booking.durationMinutes, mode: booking.mode, when: when.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) };
+      astrologerPhoto(astrologer.imageUrl).then((photo) => {
+        const title = fill(tpl.subject, vars);
+        sendMail({ imageUrl: tpl.imageUrl, to: customer.email, subject: title, html: messageMail({ business: pricing.business, title, message: fill(tpl.body, vars), astrologerPhoto: Boolean(photo), extraHtml: consultationBill({ business: pricing.business, booking, customerName: customer.name, astrologerName: astrologer.name, bare: true }) }), attachments: photo ? [photo] : undefined });
+      });
+    }
     return booking;
   } catch (e) {
     if (amount > 0) await creditWallet(customerId, amount); // never keep money for a failed booking

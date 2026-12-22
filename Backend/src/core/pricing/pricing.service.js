@@ -1,3 +1,4 @@
+import { isOwnImage } from '../../modules/uploads/upload.controller.js';
 import { Setting } from '../settings/setting.model.js';
 
 export const PRICING_KEY = 'pricing.config';
@@ -17,15 +18,21 @@ export const PRICING_DEFAULTS = {
   // delivery: `baseCharge` covers the first `baseKm`; after that `perKm` for every started km (0 = one flat charge)
   shop: { gstPercent: 0, gstInclusive: true, baseKm: 3, perKm: 0, storeLat: null, storeLng: null, baseCharge: 50, freeShippingAbove: 999, codCharge: 0, codEnabled: true, platformFee: 0, returnWindowDays: 7, cancelBeforeShip: true, cancelUntil: 'confirmed', cancelShipped: false, returnsEnabled: true, refundEnabled: true, riderPay: 30, riderMinWithdrawal: 100 },
   // a new user's first chat is free for this many minutes (the platform pays the astrologer); the AI answers this many questions free per day
+  // wallet top-up: the smallest and largest amount, and the quick-pick buttons on the Wallet screen
+  wallet: { minTopup: 10, maxTopup: 50000, quickAmounts: [100, 500, 1000, 2000] },
   freeChat: { enabled: true, minutes: 5, until: '' }, // until: last day of the offer (YYYY-MM-DD), blank = always
   // Kundli tools: price 0 = free; if a price is set it is charged from the wallet, except until the `freeUntil` date
   tools: { kundli: { enabled: true, price: 0, freeUntil: '' }, milan: { enabled: true, price: 0, freeUntil: '' }, kundliPdf: { enabled: true, price: 0, freeUntil: '', freeDownloads: 0 } }, // freeDownloads: PDFs each user gets free before the price applies
   toolsGstPercent: 0, // GST added on top of the Kundli, Milan and Kundli PDF prices
   ai: { enabled: true, dailyFree: 5, freeMinutes: 10 }, // freeMinutes: how long the free AI chat stays open each day once the first question is asked (0 = no time limit)
   business: { name: 'Astro Samadhan', gstin: '', address: '', phone: '', email: '', invoicePrefix: 'AS' },
-  email: { enabled: true },
+  email: { enabled: true, logoUrl: '' }, // logoUrl: the picture in the mail's header and footer; empty = the app's own logo
   // Automatic e-mails. Each one carries the bill / earning statement for that person; the admin writes the message above it.
   messages: {
+    bookingScheduledUser: { enabled: true, subject: 'Your session with {astrologer} is booked ({code})', body: 'Namaste {name},\n\nYour {mode} session ({minutes} min) with {astrologer} is booked for {when}. The price summary is below.\n\nYou will get a notification when the astrologer confirms.', suggestions: [] },
+    notificationUser: { enabled: true, subject: '{title}', body: 'Namaste {name},\n\n{body}', suggestions: [] },
+    notificationAstrologer: { enabled: true, subject: '{title}', body: 'Namaste {name},\n\n{body}', suggestions: [] },
+    notificationVendor: { enabled: true, subject: '{title}', body: 'Hello {name},\n\n{body}', suggestions: [] },
     sessionUser: { enabled: true, subject: 'Thank you for your consultation with {astrologer}', body: 'Namaste {name},\n\nThank you for consulting {astrologer} on Astro Samadhan. We hope your session ({code}) was helpful.\n\nYour bill for {minutes} minutes ({amount}) is attached.\n\nWith blessings,\nTeam Astro Samadhan', suggestions: ['Thank you for trusting us. We hope the guidance helps you. 🙏', 'We would love your feedback. Please rate your session in the app.', 'Need more guidance? Book your next session anytime from the app.', 'Your kundli report and remedies are available in the Reports section.'] },
     sessionAstrologer: { enabled: true, subject: 'Session {code} completed: you earned {earning}', body: 'Namaste {name},\n\nYour {mode} session {code} with {customer} ({minutes} min) is complete.\n\nThe statement below shows your earning after the platform commission. It will be added to your next payout.\n\nThank you for your service.\nTeam Astro Samadhan', suggestions: ['Thank you for giving your best to our users.', 'Keep your profile and timings updated to get more bookings.', 'Withdraw your earnings from the Earnings page whenever you wish.'] },
     orderPlacedUser: { enabled: true, subject: 'Your order {orderId} is confirmed', body: 'Namaste {name},\n\nThank you for shopping with us. Your order {orderId} of {total} is placed. The bill is attached.\n\nWe will update you as soon as it ships.', suggestions: ['You can track your order from My Orders in the app.', 'Need help? Reply to this e-mail and we will assist you.'] },
@@ -82,13 +89,20 @@ export const normalizePricing = (raw = {}, legacyShipping = {}) => {
       riderPay: num(s.riderPay, d.shop.riderPay, 0, 10000), // what a delivery boy earns for one delivery
       riderMinWithdrawal: num(s.riderMinWithdrawal, d.shop.riderMinWithdrawal, 1, 100000),
     },
+    wallet: (() => {
+      const w = raw.wallet || {};
+      const min = Math.floor(num(w.minTopup, d.wallet.minTopup, 1, 100000));
+      const max = Math.max(min, Math.floor(num(w.maxTopup, d.wallet.maxTopup, 1, 1000000)));
+      const quick = Array.isArray(w.quickAmounts) ? [...new Set(w.quickAmounts.map((x) => Math.floor(Number(x))).filter((x) => x >= min && x <= max))].sort((a, z) => a - z).slice(0, 6) : [];
+      return { minTopup: min, maxTopup: max, quickAmounts: Array.isArray(w.quickAmounts) ? quick : d.wallet.quickAmounts.filter((x) => x >= min && x <= max) };
+    })(),
     freeChat: { enabled: bool(raw.freeChat?.enabled, true), minutes: Math.floor(num(raw.freeChat?.minutes, 5, 1, 60)), until: day(raw.freeChat?.until) },
     tools: Object.fromEntries(['kundli', 'milan', 'kundliPdf'].map((k) => [k, { enabled: bool(raw.tools?.[k]?.enabled, true), price: num(raw.tools?.[k]?.price, 0, 0, 100000), freeUntil: day(raw.tools?.[k]?.freeUntil), ...(k === 'kundliPdf' && { freeDownloads: Math.floor(num(raw.tools?.[k]?.freeDownloads, 0, 0, 1000)) }) }])),
     toolsGstPercent: num(raw.toolsGstPercent, 0, 0, 100),
     ai: { enabled: bool(raw.ai?.enabled, true), dailyFree: Math.floor(num(raw.ai?.dailyFree, 5, 0, 200)), freeMinutes: Math.floor(num(raw.ai?.freeMinutes, 10, 0, 600)) },
     business: { name: (b.name === 'Astrology Samadhan' ? '' : text(b.name, d.business.name, 80)) || d.business.name, gstin: text(b.gstin, '', 20).toUpperCase(), address: text(b.address, '', 300), phone: text(b.phone, '', 20), email: text(b.email, '', 80), invoicePrefix: text(b.invoicePrefix, 'AS', 8).toUpperCase() || 'AS' },
-    email: { enabled: bool(raw.email?.enabled, true) },
-    messages: Object.fromEntries(Object.keys(d.messages).map((k) => { const t = raw.messages?.[k] || {}; const df = d.messages[k]; return [k, { enabled: bool(t.enabled, df.enabled), subject: text(t.subject, df.subject, 150), body: text(t.body, df.body, 3000), suggestions: Array.isArray(t.suggestions) ? list(t.suggestions, [], 300) : df.suggestions }]; })),
+    email: { enabled: bool(raw.email?.enabled, true), logoUrl: isOwnImage(raw.email?.logoUrl) ? raw.email.logoUrl : '' },
+    messages: Object.fromEntries(Object.keys(d.messages).map((k) => { const t = raw.messages?.[k] || {}; const df = d.messages[k]; return [k, { enabled: bool(t.enabled, df.enabled), subject: text(t.subject, df.subject, 150), body: text(t.body, df.body, 3000), imageUrl: isOwnImage(t.imageUrl) ? t.imageUrl : '', suggestions: Array.isArray(t.suggestions) ? list(t.suggestions, [], 300) : df.suggestions }]; })),
   };
 };
 
