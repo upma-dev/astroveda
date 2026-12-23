@@ -9,8 +9,7 @@ import { consultationBill, messageMail, fill, money, paidText } from '../../../c
 import { finishSession } from './session.service.js';
 import { notify } from '../../../core/notifications/notify.js';
 import { perksFor } from '../../../core/services/entitlements.service.js';
-import { emitTo, isConnected } from '../../../realtime/socket.js';
-import { PushToken } from '../../../core/notifications/push.js';
+import { emitTo } from '../../../realtime/socket.js';
 
 export const MODES = ['chat', 'audio', 'video'];
 
@@ -61,8 +60,7 @@ export const createBooking = async ({ customerId, astrologerId, mode, scheduledA
   // a request for right now needs an astrologer who is online and free; later slots can always be booked
   if (when.getTime() - Date.now() <= INSTANT_WINDOW_MS) {
     if (!astrologer.isOnline) { await giveBack(); throw new ApiError(409, `${astrologer.name} is offline right now. Please try another astrologer, or schedule a time for later.`); }
-    // the Online switch can stay on after the app is closed: a request needs the app open (it rings) or a phone to push to
-    if (!(await isConnected('VENDOR', astrologer._id)) && !(await PushToken.exists({ role: 'VENDOR', user: astrologer._id }))) { await giveBack(); throw new ApiError(409, `${astrologer.name} is not available right now. Please try another astrologer who is online, or schedule a time for later.`); }
+    // "Online" is the astrologer's own switch: it stays on, app open or closed, until they switch it off. Switched off, new requests stop here.
     if ((await busyAstrologerIds([astrologer._id])).size) { await giveBack(); throw new ApiError(409, `${astrologer.name} is busy in another consultation right now. Please try another astrologer, or schedule a time for later.`); }
   }
   let quote;

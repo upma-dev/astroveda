@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { MessageCircle, Phone } from 'lucide-react'
 import { cn } from '@/shared/utils/cn'
-import { t } from '@/i18n/astroTerms'
+import { t, noTr } from '@/i18n/astroTerms'
 import { NorthChart } from '@user/components/KundliBits'
 import { TOPICS } from '@user/components/yearlyTopics'
 
@@ -18,8 +18,8 @@ function Table({ title, rows }) {
       <table className="w-full text-[13px]"><tbody>
         {rows.map((r, i) => (
           <tr key={`${r.label}-${i}`} className={i % 2 ? 'bg-amber-50/50' : ''}>
-            <th className="w-[46%] px-3 py-2 text-left align-top font-semibold text-slate-800">{t(r.label)}</th>
-            <td className="px-3 py-2 text-slate-700">{t(r.value)}</td>
+            <th {...noTr()} className="w-[46%] px-3 py-2 text-left align-top font-semibold text-slate-800">{t(r.label)}</th>
+            <td {...noTr()} className="px-3 py-2 text-slate-700">{t(r.value)}</td>
           </tr>
         ))}
       </tbody></table>
@@ -53,8 +53,8 @@ function ChartTab({ k }) {
             <tbody>
               {k.planets.map((p, i) => (
                 <tr key={p.name} className={i % 2 ? 'bg-amber-50/50' : ''}>
-                  <td className="px-2.5 py-1.5 font-semibold text-slate-800">{t(p.name)}{p.retro && !['Rahu', 'Ketu'].includes(p.name) ? ' (R)' : ''}</td>
-                  <td className="px-1 py-1.5">{t(p.sign)}</td><td className="px-1 py-1.5">{p.degree}°</td><td className="px-1 py-1.5">{p.house ?? '-'}</td><td className="px-1 py-1.5">{t(p.nakshatra)}-{p.pada}</td>
+                  <td {...noTr()} className="px-2.5 py-1.5 font-semibold text-slate-800">{t(p.name)}{p.retro && !['Rahu', 'Ketu'].includes(p.name) ? ' (R)' : ''}</td>
+                  <td {...noTr()} className="px-1 py-1.5">{t(p.sign)}</td><td className="px-1 py-1.5">{p.degree}°</td><td className="px-1 py-1.5">{p.house ?? '-'}</td><td {...noTr()} className="px-1 py-1.5">{t(p.nakshatra)}-{p.pada}</td>
                 </tr>
               ))}
             </tbody>
@@ -68,7 +68,7 @@ function ChartTab({ k }) {
             <thead><tr className="text-left text-slate-500"><th className="px-2.5 py-1.5">House</th><th className="px-1 py-1.5">Sign</th><th className="px-1 py-1.5">Lord</th><th className="px-1 py-1.5">Planets</th></tr></thead>
             <tbody>
               {k.houses.map((h, i) => (
-                <tr key={h.house} className={i % 2 ? 'bg-amber-50/50' : ''}><td className="px-2.5 py-1.5 font-semibold text-slate-800">{h.house}</td><td className="px-1 py-1.5">{t(h.sign)}</td><td className="px-1 py-1.5">{t(h.lord)}</td><td className="px-1 py-1.5">{t(h.planets.join(', ')) || '-'}</td></tr>
+                <tr key={h.house} className={i % 2 ? 'bg-amber-50/50' : ''}><td className="px-2.5 py-1.5 font-semibold text-slate-800">{h.house}</td><td {...noTr()} className="px-1 py-1.5">{t(h.sign)}</td><td {...noTr()} className="px-1 py-1.5">{t(h.lord)}</td><td {...noTr()} className="px-1 py-1.5">{t(h.planets.join(', ')) || '-'}</td></tr>
               ))}
             </tbody>
           </table>
@@ -86,7 +86,7 @@ function DashaTab({ k }) {
         <ul className="divide-y divide-amber-100">
           {k.dasha.list.map((d) => (
             <li key={d.from} className={cn('flex items-center justify-between gap-2 px-3 py-2 text-[13px]', d.current && 'bg-emerald-50')}>
-              <span><b className="text-slate-900">{t(d.lord)}</b> <span className="text-slate-500">({d.years} yrs)</span></span>
+              <span><b {...noTr()} className="text-slate-900">{t(d.lord)}</b> <span className="text-slate-500">({d.years} yrs)</span></span>
               <span className="text-right text-[12px] text-slate-600">{d.from} to {d.to}{d.current && <b className="ml-1.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700">Now</b>}</span>
             </li>
           ))}
@@ -98,7 +98,7 @@ function DashaTab({ k }) {
           <ul className="divide-y divide-amber-100">
             {k.dasha.antar.map((d) => (
               <li key={d.from} className={cn('flex items-center justify-between gap-2 px-3 py-2 text-[13px]', d.current && 'bg-emerald-50')}>
-                <b className="text-slate-900">{t(d.lord)}</b>
+                <b {...noTr()} className="text-slate-900">{t(d.lord)}</b>
                 <span className="text-[12px] text-slate-600">{d.from} to {d.to}{d.current && <b className="ml-1.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700">Now</b>}</span>
               </li>
             ))}

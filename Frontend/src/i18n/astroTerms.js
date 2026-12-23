@@ -39,3 +39,9 @@ const RX = new RegExp(`(?<![A-Za-z])(${KEYS.map((k) => k.replace(/[.*+?^${}()|[\
 
 /** The text with these names in Hindi when the app is in Hindi; unchanged in every other language. */
 export const t = (text) => (currentLanguage() === 'hi' && typeof text === 'string' && text ? text.replace(RX, (m) => HI[m]) : text)
+
+/**
+ * Props for an element whose text went through t(): in Hindi, Google's page translator must not touch it again. It can turn a name
+ * that also means something else (Budh is Mercury and Wednesday) back into English, which showed one planet in English among Hindi ones.
+ */
+export const noTr = () => (currentLanguage() === 'hi' ? { translate: 'no' } : {})

@@ -5,6 +5,7 @@ import { reportLanguage, fontsFor } from './reportLang.js';
 import { dictionary } from './i18n/index.js';
 import { NAKSHATRAS, parseBirth, matchKundli } from '../../utils/kundli.js';
 import * as d from '../../utils/reportData.js';
+import { SIGNS } from '../../utils/jyotish.js';
 import * as t from '../../utils/reportText.js';
 import * as mt from '../../utils/milanText.js';
 import * as mte from '../../utils/milanTextEn.js';
@@ -217,8 +218,19 @@ export function detailedKundliPdf({ business: b, kundli: k, name, place, lang = 
     table([['विवरण', 'मान'], ['नाम', who(tr)], ['जन्म दिनांक', dateHi(k.birth.dob)], ['जन्म समय', k.birth.time || 'ज्ञात नहीं (दोपहर 12:00 लिया गया)'], ['जन्म स्थान', k.birth.place || 'नहीं दिया गया'],
       ['वार', pan.weekday], ['तिथि', tr('{0} {1}', pan.paksha, pan.tithi)], ['योग', pan.yoga], ['करण', pan.karana], ...(pan.sunrise ? [['सूर्योदय / सूर्यास्त', `${pan.sunrise} / ${pan.sunset}`]] : []), ['अयनांश (लाहिरी)', `${k.ayanamsa}°`]], [2, 3]);
     head('अवकहड़ा चक्र');
-    table([['विवरण', 'मान'], ['लग्न', has ? t.SIGN_HI[asc] : 'जन्म स्थान आवश्यक'], ['राशि / स्वामी', tr('{0} / {1}', t.SIGN_HI[moon], t.PLANET_HI[d.SIGN_LORDS[moon]])], ['नक्षत्र / चरण', tr('{0} / {1}', t.NAK_HI[nak], k.nakshatra.pada)],
-      ['नक्षत्र स्वामी', t.PLANET_HI[k.nakshatra.lord]], ['वर्ण', koota('varna')], ['वश्य', koota('vashya')], ['योनि', koota('yoni')], ['गण', koota('gana')], ['नाड़ी', koota('nadi')], ['सूर्य राशि', t.SIGN_HI[signs.Sun]]], [2, 3]);
+    // the same rows, in the same order, as the Avakhada screen of the apps people compare us with
+    const av = (label) => k.avakhada.find((r) => r.label === label)?.value || '';
+    const signHi = (name) => t.SIGN_HI[SIGNS.indexOf(name)] || name;
+    const bhogya = av('Dasha Bhogya').match(/^(\w+) (\d+) Years (\d+) Months (\d+) Days$/);
+    const PAYA_HI = { Swarna: 'स्वर्ण', Rajat: 'रजत', Tamra: 'ताम्र', Loha: 'लौह' };
+    table([['विवरण', 'मान'],
+      ...(av('Paya') ? [['पाया (नक्षत्र आधारित)', PAYA_HI[av('Paya').split(' ')[0]] || av('Paya')]] : []),
+      ['वर्ण', koota('varna')], ['योनि', koota('yoni')], ['गण', koota('gana')], ['वश्य', koota('vashya')], ['नाड़ी', koota('nadi')],
+      ...(bhogya ? [['दशा भोग्य', tr('{0} {1} वर्ष {2} माह {3} दिन', t.PLANET_HI[bhogya[1]], bhogya[2], bhogya[3], bhogya[4])]] : []),
+      ['लग्न', has ? t.SIGN_HI[asc] : 'जन्म स्थान आवश्यक'], ...(has ? [['लग्न स्वामी', t.PLANET_HI[av('Lagna lord')]]] : []),
+      ['राशि', t.SIGN_HI[moon]], ['राशि स्वामी', t.PLANET_HI[d.SIGN_LORDS[moon]]],
+      ['नक्षत्र-पद', tr('{0} - {1}', t.NAK_HI[nak], k.nakshatra.pada)], ['नक्षत्र स्वामी', t.PLANET_HI[k.nakshatra.lord]],
+      ['जूलियन दिन', av('Julian day')], ['सूर्य राशि (हिन्दू)', signHi(av('Sun sign (Hindu)'))], ['सूर्य राशि (पाश्चात्य)', signHi(av('Sun sign (Western)'))]], [2, 3]);
 
     page(tr('{0} और नवमांश', chartName));
     const y = doc.y;

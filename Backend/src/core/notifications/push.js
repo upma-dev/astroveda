@@ -50,7 +50,7 @@ export const pushNotifications = async (notifications) => {
       if (!devices.length) continue;
       const messages = devices.map((d) => ({
         token: d.token,
-        data: { title: String(n.title).slice(0, 120), body: String(n.body || '').slice(0, 500), link: n.link ? n.link.replace(/^\/vendor(?=\/|$)/, d.base || '/vendor') : d.base || `/${n.recipientRole.toLowerCase()}`, image: n.imageUrl?.startsWith('https://') ? n.imageUrl : '', tag: String(n._id), urgent: n.type === 'new_order' ? '1' : '', area: d.base || `/${n.recipientRole.toLowerCase()}` },
+        data: { title: String(n.title).slice(0, 120), body: String(n.body || '').slice(0, 500), link: n.link ? n.link.replace(/^\/vendor(?=\/|$)/, d.base || '/vendor') : d.base || `/${n.recipientRole.toLowerCase()}`, image: n.imageUrl?.startsWith('https://') ? n.imageUrl : '', tag: String(n._id), urgent: n.type === 'new_order' || (n.type === 'booking' && n.recipientRole === 'VENDOR') ? '1' : '', area: d.base || `/${n.recipientRole.toLowerCase()}` },
         webpush: { headers: { Urgency: 'high', TTL: '86400' } },
       }));
       const res = await fcm.sendEach(messages);
