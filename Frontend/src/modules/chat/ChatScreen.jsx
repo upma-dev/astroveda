@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Clock, Lock, Send, User } from 'lucide-react'
+import { ArrowLeft, Clock, Lock, Send, Sparkles, User, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatINR } from '@/shared/utils/format'
 import { appAPI, apiError } from '@/services/api'
@@ -9,6 +9,7 @@ import { playMessage } from '@/realtime/sounds'
 import { partnerBase } from '@/shared/utils/partnerBase'
 import { cn } from '@/shared/utils/cn'
 import CustomerProfileModal from '@/modules/Vendor/components/CustomerProfileModal'
+import KundliTabs from '@user/components/KundliTabs'
 
 // Ready-made replies to tap (plain lists, no AI). The last message decides which set is shown.
 const SUGGEST = {
@@ -89,6 +90,8 @@ export default function ChatScreen({ role }) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [profile, setProfile] = useState(false)
+  const [kundli, setKundli] = useState(null) // the astrologer's view: the user's kundli, made from the birth details they gave
+  const [kOpen, setKOpen] = useState(false)
   const [skew, setSkew] = useState(0) // server clock minus this phone's clock, so the countdown is right even on a wrong-time phone
   const [now, setNow] = useState(Date.now())
   const [clock, setClock] = useState({ expiresAt: null, graceUntil: null, expired: false, ended: false })
@@ -110,6 +113,14 @@ export default function ChatScreen({ role }) {
     }).catch((e) => live && setError(apiError(e, 'Chat not available')))
     return () => { live = false }
   }, [api, id])
+
+  // astrologer: the user's kundli opens inside the chat by itself, filled from the user's birth details
+  useEffect(() => {
+    if (role !== 'vendor') return undefined
+    let live = true
+    appAPI.get(`/vendor/bookings/${id}/kundli`).then((d) => { if (live) { setKundli(d); setKOpen(true) } }).catch(() => live && setKundli({ complete: false, missing: [], failed: true }))
+    return () => { live = false }
+  }, [role, id])
 
   // live messages from the other person (and from this account's other open screens)
   useEffect(() => {
@@ -190,8 +201,21 @@ export default function ChatScreen({ role }) {
         {chat && !clock.ended && left !== null && (
           <span className={cn('flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums', timeOver ? 'bg-rose-100 text-rose-700' : left < 60000 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700')}><Clock className="h-3.5 w-3.5" />{timeOver ? 'Time over' : mmss(left)}</span>
         )}
+        {role === 'vendor' && chat && <button onClick={() => setKOpen((o) => !o)} aria-pressed={kOpen} className={cn('flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold', kOpen ? 'bg-amber-400 text-indigo-950' : 'bg-amber-50 text-amber-800')}><Sparkles className="h-3.5 w-3.5" />Kundli</button>}
         {role === 'vendor' && chat && <button onClick={() => setProfile(true)} className="flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700"><User className="h-3.5 w-3.5" />Profile</button>}
       </header>
+
+      {role === 'vendor' && kOpen && kundli && (
+        <section aria-label="User's kundli" className="max-h-[46dvh] shrink-0 overflow-y-auto border-b border-amber-300 bg-amber-50/70">
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-amber-200 px-4 py-2">
+            <p className="min-w-0 truncate text-sm font-semibold text-indigo-950">{kundli.complete ? `Kundli of ${kundli.name} · ${kundli.birth?.dob}${kundli.birth?.time ? ` · ${kundli.birth.time}` : ''}${kundli.birth?.place ? ` · ${kundli.birth.place}` : ''}` : 'Kundli'}</p>
+            <button onClick={() => setKOpen(false)} aria-label="Hide kundli" className="flex shrink-0 items-center gap-1 rounded-full bg-white/70 px-2.5 py-1 text-xs font-semibold text-indigo-950"><X className="h-3.5 w-3.5" />Hide</button>
+          </div>
+          {kundli.complete ? <div className="pb-3"><KundliTabs k={kundli} person={kundli.person} hide={['reports', 'pdf', 'ask']} /></div> : (
+            <p className="px-4 py-4 text-sm text-slate-700">{kundli.failed ? 'The kundli could not be loaded right now.' : `The kundli cannot be made yet: the user has not saved their ${kundli.missing.join(', ')}. Ask them in the chat.`}</p>
+          )}
+        </section>
+      )}
 
       <div translate="no" className="flex-1 space-y-2 overflow-y-auto px-3 py-4">
         {chat && messages.length === 0 && <p className="mx-auto mt-10 max-w-xs text-center text-sm text-slate-500">{chat.open ? 'Say hello to start the conversation.' : 'No messages were sent in this session.'}</p>}
@@ -200,6 +224,7 @@ export default function ChatScreen({ role }) {
           return (
             <div key={m._id} className={cn('flex', own ? 'justify-end' : 'justify-start')}>
               <div className={cn('max-w-[80%] rounded-2xl px-3.5 py-2 text-sm shadow-sm', own ? 'rounded-br-md bg-indigo-700 text-white' : 'rounded-bl-md bg-white text-slate-800 ring-1 ring-slate-200')}>
+                {m.kind === 'birth' && <p className={cn('mb-1 text-[10px] font-semibold uppercase tracking-wide', own ? 'text-amber-200' : 'text-amber-700')}>Birth details · sent automatically</p>}
                 <p className="whitespace-pre-wrap break-words">{m.text}</p>
                 <p className={cn('mt-0.5 text-right text-[10px]', own ? 'text-white/60' : 'text-slate-400')}>{time(m.createdAt)}</p>
               </div>

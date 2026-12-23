@@ -26,6 +26,9 @@ import { activePlans, mySubscriptions, snapshotOf } from '../../astrology/servic
 import { perksFor } from '../../../core/services/entitlements.service.js';
 import { AUDIENCE_RESOLVERS, deliver } from '../../../core/notifications/broadcast.service.js';
 import { PushNotification } from '../../astrology/admin/models/marketing.model.js';
+import { postBirthDetails } from '../../chat/birthMessage.js';
+import { buildKundli, plainReading } from '../../../utils/kundli.js';
+import { resolvePlace } from '../../user/places.js';
 
 const str = (v) => (typeof v === 'string' ? v : '');
 const paged = (req, def = 20) => {
@@ -166,6 +169,21 @@ export const bookingCustomer = asyncHandler(async (req, res) => {
   sendResponse(res, 200, 'OK', { customer: c, booking: { _id: b._id, code: b.bookingId, mode: b.mode, status: b.status, minutes: b.durationMinutes, scheduledAt: b.scheduledAt } });
 });
 
+/** The kundli of the person who booked this astrologer, worked out from the birth details on their profile (shown inside the chat). */
+export const bookingKundli = asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(404, 'Booking not found');
+  const b = await Booking.findOne({ _id: req.params.id, astrologer: req.user.sub, status: { $in: ['accepted', 'completed'] } }).populate('customer', 'name dob birthTime birthPlace city').lean();
+  if (!b?.customer) throw new ApiError(404, 'Booking not found');
+  const c = b.customer;
+  const dob = String(c.dob || '').slice(0, 10);
+  const time = String(c.birthTime || '').slice(0, 5);
+  const placeText = c.birthPlace || c.city || '';
+  const missing = [!/^\d{4}-\d{2}-\d{2}$/.test(dob) && 'date of birth', !time && 'time of birth', !placeText && 'place of birth'].filter(Boolean);
+  const k = /^\d{4}-\d{2}-\d{2}$/.test(dob) ? buildKundli({ dob, time, place: await resolvePlace(placeText) }) : null;
+  if (!k) return sendResponse(res, 200, 'OK', { complete: false, name: c.name, missing: missing.length ? missing : ['a valid date of birth'] });
+  sendResponse(res, 200, 'OK', { complete: true, missing, name: c.name, person: { name: c.name, dob, time, place: placeText }, ...k, reading: plainReading(k) });
+});
+
 export const acceptBooking = asyncHandler(async (req, res) => {
   await approvedMe(req);
   const pending = await Booking.findOne({ _id: req.params.id, astrologer: req.user.sub, status: 'pending' }).select('scheduledAt durationMinutes');
@@ -175,6 +193,7 @@ export const acceptBooking = asyncHandler(async (req, res) => {
   const b = await Booking.findOneAndUpdate({ _id: pending._id, status: 'pending' }, { $set: { status: 'accepted', phase: 'live', startedAt, expiresAt: new Date(startedAt.getTime() + pending.durationMinutes * 60_000) } }, { new: true });
   if (!b) throw new ApiError(409, 'Only pending requests can be accepted');
   await notify({ role: 'ADMIN', type: 'booking', title: 'Booking accepted', body: `${b.bookingId} was accepted by the astrologer`, link: '/admin/astrology/consultations' });
+  await postBirthDetails(b); // chat: the user's name, date, time and place of birth arrive as the first message
   // audio / video booked for now: the call starts as soon as the astrologer accepts (the user's phone rings)
   let callId = null;
   if (['audio', 'video'].includes(b.mode) && isInstant(b)) {

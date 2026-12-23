@@ -6,7 +6,7 @@ import { t } from '@/i18n/astroTerms'
 import { NorthChart } from '@user/components/KundliBits'
 import { TOPICS } from '@user/components/yearlyTopics'
 
-const TABS = [['chart', 'Kundli'], ['avakhada', 'Avakhada'], ['lucky', 'Shubh & Ashubh'], ['dasha', 'Dasha'], ['reading', 'Prediction'], ['reports', 'Reports'], ['pdf', 'Download PDF'], ['ask', 'Ask']]
+const TABS = [['chart', 'Kundli'], ['avakhada', 'Avakhada'], ['lucky', 'Shubh & Ashubh'], ['yogas', 'Yoga & Dosha'], ['dasha', 'Dasha'], ['reading', 'Prediction'], ['reports', 'Reports'], ['pdf', 'Download PDF'], ['ask', 'Ask']]
 
 const Band = ({ children }) => <div className="bg-amber-400 px-3 py-1.5 text-[13px] font-bold text-indigo-950">{children}</div>
 
@@ -110,7 +110,7 @@ function DashaTab({ k }) {
 }
 
 /** The Kundli screens as tabs. `pdf` is what the Download PDF tab shows; `person` is the birth details, sent on to the report pages. */
-export default function KundliTabs({ k, person, pdf }) {
+export default function KundliTabs({ k, person, pdf, hide = [] }) {
   const [tab, setTab] = useState('chart')
   const [seen, setSeen] = useState(() => new Set(['chart']))
   const open = (t) => { setTab(t); setSeen((s) => new Set(s).add(t)) }
@@ -119,13 +119,19 @@ export default function KundliTabs({ k, person, pdf }) {
   return (
     <div>
       <div role="tablist" className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 py-2">
-        {TABS.map(([key, label]) => (
+        {TABS.filter(([key]) => !hide.includes(key)).map(([key, label]) => (
           <button key={key} role="tab" aria-selected={tab === key} onClick={() => open(key)} className={cn('shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold ring-1', tab === key ? 'bg-amber-400 text-indigo-950 ring-amber-400' : 'bg-white text-slate-600 ring-amber-200')}>{t(label)}</button>
         ))}
       </div>
       <div className="space-y-3 px-4 pt-2">
         {tab === 'chart' && <ChartTab k={k} />}
         {tab === 'avakhada' && <Table title="Avakhada Chakra" rows={k.avakhada} />}
+        {tab === 'yogas' && (
+          <>
+            <Table title="Yoga and Dosha" rows={k.yogas || []} />
+            <p className="text-center text-[11px] text-slate-400">Worked out from the planets of your chart by the classical Parashari rules. Indicative only; ask an astrologer for what it means for you.</p>
+          </>
+        )}
         {tab === 'lucky' && (
           <>
             <Table title="Favourable points (Anukool Bindu)" rows={k.lucky.favourable} />

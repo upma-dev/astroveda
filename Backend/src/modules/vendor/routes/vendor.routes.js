@@ -24,6 +24,7 @@ router.get('/dashboard', c.dashboard);
 router.get('/reviews', c.reviews);
 router.get('/bookings', c.listBookings);
 router.get('/bookings/:id/customer', c.bookingCustomer);
+router.get('/bookings/:id/kundli', c.bookingKundli);
 router.post('/bookings/:id/accept', c.acceptBooking);
 router.post('/bookings/:id/reject', c.rejectBooking);
 router.post('/bookings/:id/complete', c.finishBooking);

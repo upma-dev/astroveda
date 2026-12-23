@@ -138,8 +138,9 @@ export function buildKundli({ dob, time, place, future = false }) {
     planets, houses, signsChart,
     manglik: { lagna: manglikLagna, moon: manglikMoon, isManglik: manglikLagna },
     dasha,
-    avakhada: avakhada({ planets, lagna, moonIdx, dasha }),
+    avakhada: avakhada({ planets, lagna, moonIdx, dasha, dob, ay }),
     lucky: lucky({ moonIdx, dob }),
+    yogas: yogas({ planets, lagna, moonIdx }),
   };
 }
 
@@ -264,21 +265,117 @@ export const PLANET_NUM = { Sun: 1, Moon: 2, Jupiter: 3, Rahu: 4, Mercury: 5, Ve
 export const PLANET_DAY = { Sun: 'Sunday', Moon: 'Monday', Mars: 'Tuesday', Mercury: 'Wednesday', Jupiter: 'Thursday', Venus: 'Friday', Saturn: 'Saturday' };
 export const PLANET_GEM = { Sun: ['Ruby (Manik)', 'Gold'], Moon: ['Pearl (Moti)', 'Silver'], Mars: ['Red Coral (Moonga)', 'Copper'], Mercury: ['Emerald (Panna)', 'Bronze'], Jupiter: ['Yellow Sapphire (Pukhraj)', 'Gold'], Venus: ['Diamond (Heera)', 'Silver or platinum'], Saturn: ['Blue Sapphire (Neelam)', 'Iron'] };
 
-function avakhada({ planets, lagna, moonIdx, dasha }) {
+/** Julian day number of a calendar date (Gregorian, at noon), e.g. 1998-03-28 -> 2450901. */
+const julianDay = (dob) => {
+  const [Y, M, D] = String(dob).split('-').map(Number);
+  const a = Math.floor((14 - M) / 12);
+  const y = Y + 4800 - a;
+  const m = M + 12 * a - 3;
+  return D + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) - 32045;
+};
+
+/** The dasha the person is born in and how much of it was left at birth, as "Mercury 11 Years 11 Months 12 Days". */
+const dashaBhogya = (moonLon) => {
+  const span = 360 / 27;
+  const [lord, yrs] = DASHA[Math.floor(moonLon / span) % 9];
+  const left = yrs * (1 - (moonLon % span) / span);
+  const years = Math.floor(left);
+  const months = Math.floor((left - years) * 12);
+  const days = Math.floor(((left - years) * 12 - months) * 30);
+  return `${lord} ${years} Years ${months} Months ${days} Days`;
+};
+
+function avakhada({ planets, lagna, moonIdx, dasha, dob, ay }) {
   const moon = planets[1];
+  const sun = planets[0];
   const nak = Math.floor(moon.longitude / (360 / 27));
   const pada = Math.floor((moon.longitude % (360 / 27)) / (360 / 108));
   const cur = dasha.list.find((d) => d.current);
   const moonHouse = lagna == null ? null : ((moonIdx - lagna + 12) % 12) + 1;
   const paya = moonHouse == null ? '' : PAYA[[0, 1, 2, 3, 1, 0, 2, 3, 1, 2, 0, 3][moonHouse - 1]];
+  // same order as the Avakhada screen of the apps people compare us with; the extra rows (Tatva, name letter, running dasha) sit beside it
   return [
-    ['Varna', VARNA_NAME[VARNA[moonIdx]]], ['Vashya', VASHYA_NAME[vashyaOf(moon.longitude)]], ['Yoni', YONI[YONI_OF[nak]]], ['Gana', GANA[GANA_OF[nak]]],
-    ['Nadi', NADI[nadiOf(nak)]], ['Tatva', TATVA[[0, 1, 2, 3][moonIdx % 4]]], ...(paya ? [['Paya', paya]] : []),
-    ['Moon sign (Rashi)', SIGNS[moonIdx]], ['Rashi lord', SIGN_LORD[moonIdx]],
+    ...(paya ? [['Paya', paya]] : []), ['Varna', VARNA_NAME[VARNA[moonIdx]]], ['Yoni', YONI[YONI_OF[nak]]], ['Gana', GANA[GANA_OF[nak]]],
+    ['Vashya', VASHYA_NAME[vashyaOf(moon.longitude)]], ['Nadi', NADI[nadiOf(nak)]], ['Tatva', TATVA[[0, 1, 2, 3][moonIdx % 4]]],
+    ['Dasha Bhogya', dashaBhogya(moon.longitude)],
     ...(lagna == null ? [] : [['Ascendant (Lagna)', SIGNS[lagna]], ['Lagna lord', SIGN_LORD[lagna]]]),
+    ['Moon sign (Rashi)', SIGNS[moonIdx]], ['Rashi lord', SIGN_LORD[moonIdx]],
     ['Nakshatra', `${NAKSHATRAS[nak]} (pada ${pada + 1})`], ['Nakshatra lord', DASHA[nak % 9][0]], ['Name letter', NAME_LETTERS[nak][pada]],
+    ['Julian day', String(julianDay(dob))],
+    ['Sun sign (Hindu)', SIGNS[Math.floor(sun.longitude / 30)]], ['Sun sign (Western)', SIGNS[Math.floor(norm(sun.longitude + ay) / 30)]],
     ...(cur ? [['Running Mahadasha', `${cur.lord} (${cur.from} to ${cur.to})`]] : []),
   ].map(([label, value]) => ({ label, value }));
+}
+
+// ---------- Yogas and doshas ----------
+const DEBILITATED = { Sun: 6, Moon: 7, Mars: 3, Mercury: 11, Jupiter: 9, Venus: 5, Saturn: 0 }; // sign index
+const EXALTED = { Sun: 0, Moon: 1, Mars: 9, Mercury: 5, Jupiter: 3, Venus: 11, Saturn: 6 };
+const DUAL_SIGNS = [2, 5, 8, 11];
+const SEVEN = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'];
+
+/**
+ * The yogas and doshas of the chart, by the usual Parashari rules (indicative, not a judgement): one row each with
+ * "Present" (and what forms it) or "Absent". Rules that need houses say so when the birth time or place is missing.
+ */
+function yogas({ planets, lagna, moonIdx, manglik }) {
+  const at = Object.fromEntries(planets.map((p) => [p.name, p.signNo - 1]));
+  const lonOf = Object.fromEntries(planets.map((p) => [p.name, p.longitude]));
+  const has = lagna != null;
+  const need = 'Needs birth time and place';
+  const yes = (what) => `Present${what ? ` (${what})` : ''}`;
+  const lordOfHouse = (h) => SIGN_LORD[(lagna + h - 1) % 12];
+  const houseFrom = (from, planet) => ((at[planet] - from + 12) % 12) + 1;
+  // two planets are linked when together, in each other's signs, or facing each other (7th aspect)
+  const linked = (a, b) => a !== b && (at[a] === at[b] || (SIGN_LORD[at[a]] === b && SIGN_LORD[at[b]] === a) || (at[a] - at[b] + 12) % 12 === 6);
+  const pairs = (list) => list.flatMap((a, i) => list.slice(i + 1).map((b) => [a, b])).filter(([a, b]) => linked(a, b));
+  const row = (label, value) => ({ label, value });
+
+  // Mangal dosha: Mars in 1, 2, 4, 7, 8, 12 from the Lagna and / or from the Moon
+  const mars = planets.find((p) => p.name === 'Mars');
+  const fromMoon = MANGLIK_HOUSES.includes(houseFrom(moonIdx, 'Mars'));
+  const fromLagna = has && MANGLIK_HOUSES.includes(mars.house);
+  const mangal = fromLagna && fromMoon ? 'Present (strong)' : fromLagna || fromMoon ? 'Present (mild)' : 'Absent';
+
+  // Kalsarp: the seven planets all on one side of the Rahu-Ketu line
+  const side = SEVEN.map((p) => norm(lonOf[p] - lonOf.Rahu) < 180);
+  const kalsarp = side.every(Boolean) || side.every((x) => !x);
+
+  const nala = SEVEN.every((p) => DUAL_SIGNS.includes(at[p]));
+  const cm = at.Moon === at.Mars;
+  const ba = at.Sun === at.Mercury;
+  const fromMoonHas = (offset) => ['Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'].filter((p) => at[p] === (moonIdx + offset) % 12);
+  const anapha = fromMoonHas(11).length > 0 && fromMoonHas(1).length === 0 ? fromMoonHas(11) : [];
+  const voshi = ['Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'].filter((p) => at[p] === (at.Sun + 11) % 12);
+
+  // Neecha-bhanga: a debilitated planet whose sign lord, or the planet exalted in that sign, stands in a kendra from the Lagna or the Moon
+  const kendra = (from, p) => [1, 4, 7, 10].includes(houseFrom(from, p));
+  const exaltedIn = (s) => Object.keys(EXALTED).find((p) => EXALTED[p] === s);
+  const neecha = SEVEN.filter((p) => at[p] === DEBILITATED[p]).filter((p) => [SIGN_LORD[at[p]], exaltedIn(at[p])].some((c) => c !== p && ((has && kendra(lagna, c)) || kendra(moonIdx, c))));
+
+  let parashari = [];
+  let vimal = false;
+  let dhana = [];
+  if (has) {
+    const kendraLords = [...new Set([1, 4, 7, 10].map(lordOfHouse))];
+    const trikonaLords = [...new Set([1, 5, 9].map(lordOfHouse))];
+    parashari = kendraLords.flatMap((a) => trikonaLords.filter((b) => linked(a, b)).map((b) => `${a} + ${b}`));
+    vimal = [6, 8, 12].includes(houseFrom(lagna, lordOfHouse(12)));
+    dhana = pairs([...new Set([2, 5, 9, 11].map(lordOfHouse))]).map(([a, b]) => `${a} + ${b}`);
+  }
+
+  return [
+    row('Mangal Dosh vivechan', mangal),
+    row('Kalsarp Dosh / Yog', kalsarp ? 'Present' : 'Absent'),
+    row('Nala Yoga', nala ? yes('all planets in dual signs') : 'Absent'),
+    row('Chandra-Mangal Yoga', cm ? yes(`Moon and Mars in ${SIGNS[at.Moon]}`) : 'Absent'),
+    row('Budh-Aditya Yoga', ba ? yes(`Sun and Mercury in ${SIGNS[at.Sun]}`) : 'Absent'),
+    row('Anapha Yoga', anapha.length ? yes(anapha.join(', ')) : 'Absent'),
+    row('Neecha-Bhanga Raj Yoga', neecha.length ? yes(neecha.join(', ')) : 'Absent'),
+    row('Parashari Raj Yoga', !has ? need : parashari.length ? yes(parashari[0]) : 'Absent'),
+    row('Vimal Viparit Raj Yoga', !has ? need : vimal ? yes(`12th lord ${lordOfHouse(12)} in house ${houseFrom(lagna, lordOfHouse(12))}`) : 'Absent'),
+    row('Voshi Yoga', voshi.length ? yes(voshi.join(', ')) : 'Absent'),
+    row('Dhan Yoga', !has ? need : dhana.length ? yes(dhana[0]) : 'Absent'),
+  ];
 }
 
 const digitSum = (n) => { let s = Math.abs(n); while (s > 9) s = String(s).split('').reduce((a, c) => a + Number(c), 0); return s; };
