@@ -251,6 +251,14 @@ export function plainReading(k) {
 }
 
 // ---------- Avakhada and lucky points ----------
+/** The same 108 sounds in Devanagari, in the same order, for the Hindi screens. */
+export const NAME_LETTERS_HI = [
+  ['चू', 'चे', 'चो', 'ला'], ['ली', 'लू', 'ले', 'लो'], ['अ', 'ई', 'उ', 'ए'], ['ओ', 'वा', 'वी', 'वू'], ['वे', 'वो', 'का', 'की'], ['कू', 'घ', 'ङ', 'छ'],
+  ['के', 'को', 'हा', 'ही'], ['हू', 'हे', 'हो', 'डा'], ['डी', 'डू', 'डे', 'डो'], ['मा', 'मी', 'मू', 'मे'], ['मो', 'टा', 'टी', 'टू'], ['टे', 'टो', 'पा', 'पी'],
+  ['पू', 'ष', 'ण', 'ठ'], ['पे', 'पो', 'रा', 'री'], ['रू', 'रे', 'रो', 'ता'], ['ती', 'तू', 'ते', 'तो'], ['ना', 'नी', 'नू', 'ने'], ['नो', 'या', 'यी', 'यू'],
+  ['ये', 'यो', 'भा', 'भी'], ['भू', 'धा', 'फा', 'ढा'], ['भे', 'भो', 'जा', 'जी'], ['खी', 'खू', 'खे', 'खो'], ['गा', 'गी', 'गू', 'गे'], ['गो', 'सा', 'सी', 'सू'],
+  ['से', 'सो', 'दा', 'दी'], ['दू', 'थ', 'झ', 'ञ'], ['दे', 'दो', 'चा', 'ची'],
+];
 /** The first sound of the name for each nakshatra pada (27 x 4). */
 export const NAME_LETTERS = [
   ['Chu', 'Che', 'Cho', 'La'], ['Li', 'Lu', 'Le', 'Lo'], ['A', 'I', 'U', 'E'], ['O', 'Va', 'Vi', 'Vu'], ['Ve', 'Vo', 'Ka', 'Ki'], ['Ku', 'Gha', 'Ng', 'Chha'],
@@ -300,11 +308,11 @@ function avakhada({ planets, lagna, moonIdx, dasha, dob, ay }) {
     ['Dasha Bhogya', dashaBhogya(moon.longitude)],
     ...(lagna == null ? [] : [['Ascendant (Lagna)', SIGNS[lagna]], ['Lagna lord', SIGN_LORD[lagna]]]),
     ['Moon sign (Rashi)', SIGNS[moonIdx]], ['Rashi lord', SIGN_LORD[moonIdx]],
-    ['Nakshatra', `${NAKSHATRAS[nak]} (pada ${pada + 1})`], ['Nakshatra lord', DASHA[nak % 9][0]], ['Name letter', NAME_LETTERS[nak][pada]],
+    ['Nakshatra', `${NAKSHATRAS[nak]} (pada ${pada + 1})`], ['Nakshatra lord', DASHA[nak % 9][0]], ['Name letter', NAME_LETTERS[nak][pada], NAME_LETTERS_HI[nak][pada]],
     ['Julian day', String(julianDay(dob))],
     ['Sun sign (Hindu)', SIGNS[Math.floor(sun.longitude / 30)]], ['Sun sign (Western)', SIGNS[Math.floor(norm(sun.longitude + ay) / 30)]],
     ...(cur ? [['Running Mahadasha', `${cur.lord} (${cur.from} to ${cur.to})`]] : []),
-  ].map(([label, value]) => ({ label, value }));
+  ].map(([label, value, hi]) => ({ label, value, ...(hi ? { hi } : {}) }));
 }
 
 // ---------- Yogas and doshas ----------

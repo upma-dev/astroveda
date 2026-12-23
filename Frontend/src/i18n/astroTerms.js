@@ -32,6 +32,11 @@ const HI = {
   Varna: 'वर्ण', Vashya: 'वश्य', Yoni: 'योनि', Gana: 'गण', Nadi: 'नाड़ी', Tatva: 'तत्व', Paya: 'पाया', Nakshatra: 'नक्षत्र', Avakhada: 'अवकहड़ा', Mahadasha: 'महादशा', Antardasha: 'अंतर्दशा', Lagna: 'लग्न', Rashi: 'राशि',
   paksha: 'पक्ष', pada: 'पद', tithi: 'तिथि', Vimshottari: 'विंशोत्तरी', Panchang: 'पंचांग', Choghadiya: 'चौघड़िया', Muhurta: 'मुहूर्त', Muhurat: 'मुहूर्त', Hora: 'होरा', Panchak: 'पंचक', Bhadra: 'भद्रा', Amrit: 'अमृत', Labh: 'लाभ', Udveg: 'उद्वेग', Chal: 'चल', Rog: 'रोग', Kaal: 'काल',
   'Rahu Kaal': 'राहु काल', Yamaganda: 'यमगण्ड', 'Gulika Kaal': 'गुलिक काल', Abhijit: 'अभिजित', Godhuli: 'गोधूलि', Nishita: 'निशीथ', 'Brahma Muhurta': 'ब्रह्म मुहूर्त',
+  // labels and values of the Shubh & Ashubh and Yoga tables
+  'Lucky numbers': 'शुभ अंक', 'Lucky days': 'शुभ दिन', 'Lucky planets': 'शुभ ग्रह', 'Friendly signs': 'मित्र राशियाँ', 'Lucky Lagna': 'शुभ लग्न',
+  'Lucky metal': 'शुभ धातु', 'Lucky gemstone': 'शुभ रत्न', 'Numbers to avoid': 'बचने योग्य अंक', 'Days to be careful': 'सावधानी के दिन',
+  'Planets to be careful with': 'सावधानी वाले ग्रह', 'Signs to be careful with': 'सावधानी वाली राशियाँ', 'None in particular': 'कोई विशेष नहीं',
+  'Needs birth time and place': 'जन्म समय और स्थान चाहिए',
 }
 
 const KEYS = Object.keys(HI).sort((a, b) => b.length - a.length)
@@ -40,8 +45,30 @@ const RX = new RegExp(`(?<![A-Za-z])(${KEYS.map((k) => k.replace(/[.*+?^${}()|[\
 /** The text with these names in Hindi when the app is in Hindi; unchanged in every other language. */
 export const t = (text) => (currentLanguage() === 'hi' && typeof text === 'string' && text ? text.replace(RX, (m) => HI[m]) : text)
 
+/** True when no English letters are left, apart from the "(R)" of a retrograde planet. */
+const allHindi = (text) => !/[A-Za-z]/.test(String(text ?? '').replace(/\(R\)/g, ''))
+
 /**
- * Props for an element whose text went through t(): in Hindi, Google's page translator must not touch it again. It can turn a name
- * that also means something else (Budh is Mercury and Wednesday) back into English, which showed one planet in English among Hindi ones.
+ * Props for an element that shows text already made Hindi by t() / tv(): Google's page translator must not touch it again. It can turn a
+ * name that also means something else (Budh is Mercury and Wednesday) back into English. Text that still has English words in it is
+ * left to Google, so no screen is ever half English because of this.
  */
-export const noTr = () => (currentLanguage() === 'hi' ? { translate: 'no' } : {})
+export const noTr = (text) => (currentLanguage() === 'hi' && allHindi(text) ? { translate: 'no' } : {})
+
+const SIGN_RX = '(Aries|Taurus|Gemini|Cancer|Leo|Virgo|Libra|Scorpio|Sagittarius|Capricorn|Aquarius|Pisces)'
+/** A row value of the chart tables in Hindi: names, the long "Dasha Bhogya", the running dasha, the yogas and the name letter. */
+export const tv = (label, value, hi) => {
+  if (currentLanguage() !== 'hi' || typeof value !== 'string') return value
+  if (hi) return hi // the backend's own Hindi (name letter)
+  let m
+  if ((m = value.match(/^(\w+) (\d+) Years (\d+) Months (\d+) Days$/))) return `${t(m[1])} ${m[2]} वर्ष ${m[3]} माह ${m[4]} दिन`
+  if ((m = value.match(/^(\w+) \((\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})\)$/))) return `${t(m[1])} (${m[2]} से ${m[3]})`
+  if ((m = value.match(/^Present \((mild|strong)\)$/))) return `उपस्थित (${m[1] === 'mild' ? 'सामान्य' : 'प्रबल'})`
+  if ((m = value.match(new RegExp(`^Present \\((\\w+) and (\\w+) in ${SIGN_RX}\\)$`)))) return `उपस्थित (${t(m[1])} और ${t(m[2])} एक साथ, ${t(m[3])} राशि में)`
+  if ((m = value.match(/^Present \((\d+)(?:st|nd|rd|th) lord (\w+) in house (\d+)\)$/))) return `उपस्थित (${m[1]}वें भाव का स्वामी ${t(m[2])}, भाव ${m[3]} में)`
+  return t(value)
+}
+
+/** Column headings of the planet and house tables. */
+const HEAD = { Planets: 'ग्रह स्थिति', Planet: 'ग्रह', Sign: 'राशि', Degree: 'अंश', House: 'भाव', Nakshatra: 'नक्षत्र', Lord: 'स्वामी' }
+export const tHead = (name) => (currentLanguage() === 'hi' ? HEAD[name] || name : name)
