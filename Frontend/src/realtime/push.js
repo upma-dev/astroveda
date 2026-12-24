@@ -12,13 +12,22 @@ if (!keyLooksRight) console.warn('Notifications are off: the Web Push key in con
 
 export const pushSupported = () => keyLooksRight && typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window && window.isSecureContext
 
+// a device registered with an earlier Firebase project keeps a subscription made with the old key: drop it, or nothing arrives
+const dropOldSubscription = async (worker) => {
+  const sub = await worker.pushManager.getSubscription()
+  const used = sub?.options?.applicationServerKey
+  if (used && btoa(String.fromCharCode(...new Uint8Array(used))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') !== vapidKey) await sub.unsubscribe()
+}
+
 /** Saves this device for the signed-in person. Permission must already be granted. */
 export const registerPush = async (role) => {
   const [{ initializeApp, getApps }, { getMessaging, getToken, isSupported }] = await Promise.all([import('firebase/app'), import('firebase/messaging')])
   if (!(await isSupported())) throw new Error('This browser cannot receive notifications')
   const app = getApps()[0] || initializeApp(firebaseConfig)
   await navigator.serviceWorker.register('/firebase-messaging-sw.js')
-  const token = await getToken(getMessaging(app), { vapidKey, serviceWorkerRegistration: await navigator.serviceWorker.ready })
+  const worker = await navigator.serviceWorker.ready
+  await dropOldSubscription(worker)
+  const token = await getToken(getMessaging(app), { vapidKey, serviceWorkerRegistration: worker })
   await appAPI.post(`/${role}/push-token`, { token, base: role === 'vendor' ? partnerBase() : '' })
   localStorage.setItem(KEY, token)
 }

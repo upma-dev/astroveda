@@ -1,11 +1,12 @@
 // Public web settings of the Firebase project (they are visible in every website that uses Firebase).
 // The secret service account file lives only on the server.
 export const firebaseConfig = {
-  apiKey: 'AIzaSyCMV-71d07YPNjtJyEvwIWXYSAw4uzYMWk',
-  authDomain: 'astrology-b500f.firebaseapp.com',
-  projectId: 'astrology-b500f',
-  storageBucket: 'astrology-b500f.firebasestorage.app',
-  messagingSenderId: '161151409038',
-  appId: '1:161151409038:web:a02ba67e703aa64073a2df',
+  apiKey: 'AIzaSyDxfq5yLZ_HDypDX8FsQHb2JhnxOUyWoDM',
+  authDomain: 'astro-samadhan-d8155.firebaseapp.com',
+  projectId: 'astro-samadhan-d8155',
+  storageBucket: 'astro-samadhan-d8155.firebasestorage.app',
+  messagingSenderId: '349944774085',
+  appId: '1:349944774085:web:be6f6ce8f3eabcef7f1fac',
+  measurementId: 'G-GTG31XRT5Y',
 }
-export const vapidKey = 'BEezXrj4zJPqCjQo5wqCZvsAx-nd8ASkAoMKbqzSUJggwLP-NCXUJ3dnNJMYfwK3rgr2iBz5Q54F1LPbl_pdFU'
+export const vapidKey = 'BOtNMedYn8LxjiaSX5pUUMSlJa1fsYlHuvm0nCGYbUbZQwQriT42kbnq7Jhd474nl1P8A2W0mLkIodDdx9v8QQQ'

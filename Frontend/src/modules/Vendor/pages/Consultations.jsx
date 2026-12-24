@@ -1,21 +1,25 @@
 import { useState } from 'react'
-import { User } from 'lucide-react'
+import { Sparkles, User } from 'lucide-react'
 import CustomerProfileModal from '@/modules/Vendor/components/CustomerProfileModal'
+import KundliDesk from '@/modules/Vendor/components/KundliDesk'
 import { partnerBase } from '@/shared/utils/partnerBase'
 import TabbedPage from '@/shared/components/TabbedPage'
 import { formatDateTime } from '@/shared/utils/format'
 
 const url = (r, action) => `/vendor/bookings/${r._id}/${action}`
 
-/** The user's real name, number (once accepted) and a button to open their full profile. */
+/** The user's real name, number (once accepted) and buttons to open their full profile and kundli. */
 function UserCell({ r }) {
   const [open, setOpen] = useState(false)
+  const [kundli, setKundli] = useState(false)
   return (
     <div className="min-w-0">
       <p className="font-medium text-slate-900">{r.customer?.name}</p>
       {r.customer?.phone && <a href={`tel:${r.customer.phone}`} className="block text-xs font-medium text-indigo-600">{r.customer.phone}</a>}
       {r.customer?.dob && <p className="text-xs text-slate-500">DOB {r.customer.dob} {r.customer.birthTime}</p>}
       <button type="button" onClick={() => setOpen(true)} className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline"><User className="h-3 w-3" />View profile</button>
+      {['accepted', 'completed'].includes(r.status) && <button type="button" onClick={() => setKundli(true)} className="mt-1 flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-xs font-semibold text-indigo-950"><Sparkles className="h-3 w-3" />Analyze Kundli</button>}
+      {kundli && <KundliDesk bookingId={r._id} onClose={() => setKundli(false)} />}
       {open && <CustomerProfileModal bookingId={r._id} onClose={() => setOpen(false)} />}
     </div>
   )

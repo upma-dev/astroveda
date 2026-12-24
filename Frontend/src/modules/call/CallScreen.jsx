@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Mic, MicOff, PhoneOff, Video, VideoOff } from 'lucide-react'
+import { Mic, MicOff, PhoneOff, Sparkles, Video, VideoOff } from 'lucide-react'
 import { appAPI } from '@/services/api'
 import { emitAck, getSocket } from '@/realtime/socket'
 import { startRingback, stopRingtone } from '@/realtime/sounds'
 import { cn } from '@/shared/utils/cn'
 import { partnerBase } from '@/shared/utils/partnerBase'
+import KundliDesk from '@/modules/Vendor/components/KundliDesk'
 
 const backPath = (role) => (role === 'vendor' ? `${partnerBase()}/consultations` : '/user/astrology/sessions')
 const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
@@ -41,6 +42,7 @@ export default function CallScreen({ role }) {
   const [camOff, setCamOff] = useState(false)
   const [seconds, setSeconds] = useState(0)
   const [via, setVia] = useState('')
+  const [kundli, setKundli] = useState(false)
   const engineRef = useRef(null)
   const localBox = useRef(null)
   const remoteBox = useRef(null)
@@ -219,6 +221,10 @@ export default function CallScreen({ role }) {
       {video && <div ref={localBox} className={cn('absolute bottom-28 right-4 z-10 h-36 w-24 overflow-hidden rounded-xl border border-white/20 bg-black shadow-xl', camOff && 'opacity-40')} />}
 
       <div className="relative z-10 mt-auto pb-10">
+        {role === 'vendor' && info?.booking && phase !== 'ended' && phase !== 'error' && (
+          <div className="mb-4 flex justify-center"><button onClick={() => setKundli(true)} className="flex items-center gap-2 rounded-full bg-amber-400 px-5 py-2.5 text-sm font-semibold text-indigo-950 shadow-lg"><Sparkles className="h-4 w-4" />Analyze Kundli</button></div>
+        )}
+        {kundli && <KundliDesk bookingId={info.booking} onClose={() => setKundli(false)} status={phase === 'live' ? mmss(seconds) : null} />}
         {via && phase === 'live' && <p className="mb-3 text-center text-[11px] uppercase tracking-widest text-white/40">{via === 'agora' ? 'Agora' : 'Backup connection (WebRTC)'}</p>}
         <div className="flex items-center justify-center gap-5">
           {phase === 'error' || phase === 'ended' ? (

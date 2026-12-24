@@ -1,6 +1,8 @@
-import { Phone, MapPin, Cake, Clock, Languages, Users } from 'lucide-react'
+import { useState } from 'react'
+import { Phone, MapPin, Cake, Clock, Languages, Users, Sparkles } from 'lucide-react'
 import useApi from '@/shared/hooks/useApi'
 import { Modal } from '@/shared/components/ui'
+import KundliDesk from '@/modules/Vendor/components/KundliDesk'
 
 const Row = ({ icon: Icon, label, value }) => value ? (
   <div className="flex items-start gap-3 py-2.5">
@@ -13,6 +15,10 @@ const Row = ({ icon: Icon, label, value }) => value ? (
 export default function CustomerProfileModal({ bookingId, onClose }) {
   const { data, loading, error } = useApi(`/vendor/bookings/${bookingId}/customer`)
   const c = data?.customer
+  const [kundli, setKundli] = useState(false)
+  const canAnalyze = ['accepted', 'completed'].includes(data?.booking?.status)
+  // the kundli screen covers this box: while it is open, Escape and taps belong to it alone
+  if (kundli) return <KundliDesk bookingId={bookingId} onClose={() => setKundli(false)} />
   return (
     <Modal title="User profile" onClose={onClose}>
       {loading && <p className="py-6 text-center text-sm text-slate-500">Loading…</p>}
@@ -24,6 +30,7 @@ export default function CustomerProfileModal({ bookingId, onClose }) {
             <div className="min-w-0"><p className="truncate text-lg font-semibold text-slate-900">{c.name}</p>{c.premium && <span className="inline-block rounded-full bg-amber-400 px-2 py-px text-[10px] font-bold text-indigo-950">Premium member</span>}{c.gender && <p className="text-xs capitalize text-slate-500">{c.gender}</p>}</div>
           </div>
           {c.phone ? <Row icon={Phone} label="Mobile number" value={c.phone} /> : <p className="my-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">The mobile number is shown after you accept the request.</p>}
+          {canAnalyze && <button onClick={() => setKundli(true)} className="my-2 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 py-2.5 text-sm font-semibold text-indigo-950"><Sparkles className="h-4 w-4" />Analyze Kundli</button>}
           <Row icon={Cake} label="Date of birth" value={c.dob} />
           <Row icon={Clock} label="Birth time" value={c.birthTime} />
           <Row icon={MapPin} label="Birth place" value={[c.birthPlace, c.city].filter(Boolean).join(' · ')} />

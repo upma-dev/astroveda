@@ -36,7 +36,8 @@ const messaging = () => (loading ||= (async () => {
   return getMessaging(initializeApp({ credential: cert(JSON.parse(fs.readFileSync(path.resolve(BACKEND, file), 'utf8'))) }, 'push'));
 })().catch((e) => { console.error('push is off:', e.message); return null; }));
 
-const DEAD = ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token'];
+// mismatched-credential: the device was registered under another Firebase project; it registers again when the app is opened
+const DEAD = ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token', 'messaging/mismatched-credential'];
 
 /** Sends stored notification records to their recipients' devices. Fire and forget. */
 export const pushNotifications = async (notifications) => {
