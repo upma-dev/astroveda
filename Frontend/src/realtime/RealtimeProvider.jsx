@@ -5,9 +5,10 @@ import { X } from 'lucide-react'
 import DesignedMessage from '@/shared/components/DesignedMessage'
 import { appAPI } from '@/services/api'
 import { getSocket, onReconnect } from './socket'
-import { installAudioUnlock, playNotification, startRingtone, stopRingtone, audioReady, unlockAudio } from './sounds'
+import { installAudioUnlock, playNotification, playMessage, startRingtone, stopRingtone, audioReady, unlockAudio } from './sounds'
 import IncomingCall from './IncomingCall'
 import { enablePush, registerPush, pushSupported } from './push'
+import { canInstall, installApp, onInstallChange } from './install'
 import IncomingRequest from './IncomingRequest'
 import { mapPartnerLink, partnerBase } from '@/shared/utils/partnerBase'
 
@@ -23,6 +24,7 @@ export function RealtimeProvider({ role }) {
   const [incoming, setIncoming] = useState(null)
   const [soundLocked, setSoundLocked] = useState(!audioReady()) // the browser keeps ringing silent until the page is tapped once
   const [request, setRequest] = useState(null) // astrologer: a user wants a consultation now
+  const [installable, setInstallable] = useState(canInstall)
   const [message, setMessage] = useState(null) // a designed broadcast being shown as a card
   const [newOrder, setNewOrder] = useState(null) // admin / seller: rings until someone answers it
   const orderTimer = useRef(null)
@@ -36,7 +38,18 @@ export function RealtimeProvider({ role }) {
   const base = `/${role}`
   const canCall = role === 'user' || role === 'vendor'
 
-  useEffect(() => { installAudioUnlock() }, [])
+  useEffect(() => {
+    installAudioUnlock()
+    // an installed app (or a site allowed to play sound) needs no tap: start the sound right away
+    unlockAudio().then((ok) => ok && setSoundLocked(false))
+  }, [])
+  useEffect(() => onInstallChange(setInstallable), [])
+  // a phone can switch the sound off again while the app is in the background: offer the tap once more
+  useEffect(() => {
+    const check = () => { if (!document.hidden) unlockAudio().then((ok) => setSoundLocked(!ok)) }
+    document.addEventListener('visibilitychange', check)
+    return () => document.removeEventListener('visibilitychange', check)
+  }, [])
   useEffect(() => {
     if (!soundLocked) return undefined
     const t = setInterval(() => { if (audioReady()) setSoundLocked(false) }, 500)
@@ -51,6 +64,18 @@ export function RealtimeProvider({ role }) {
       sessionStorage.setItem('as_push_asked', '1')
       toast('🔔 Get messages on your phone', { description: 'Turn on notifications to receive them even when the app is closed.', duration: 15000, action: { label: 'Turn on', onClick: () => enablePush(role).then(() => toast.success('Notifications are on')).catch((e) => toast.error(e.message)) } })
     }
+  }, [role])
+
+  // opened by tapping an "incoming call" notification: the live event was missed, so ask whether it is still ringing
+  useEffect(() => {
+    if (role !== 'user' && role !== 'vendor') return
+    const callId = new URLSearchParams(window.location.search).get('call')
+    if (!callId) return
+    appAPI.get(`/${role}/calls/${callId}`).then((c) => {
+      if (c.status !== 'ringing' || c.me !== 'callee') return
+      setIncoming({ callId, mode: c.mode, from: c.peer })
+      startRingtone()
+    }).catch(() => {})
   }, [role])
 
   // today's message that arrived while the app was closed still opens as a card, once
@@ -76,7 +101,11 @@ export function RealtimeProvider({ role }) {
         orderTimer.current = setTimeout(quiet, 60_000)
         return
       }
-      playNotification() // an incoming call rings on its own; the results of calls (missed, declined, ended) get the chime too
+      // chat messages have their own sound below (one for every message, while this notification comes once per burst).
+      // A new booking for later rings for a few seconds; one for right now already rings with its accept screen.
+      if (n.type === 'booking' && role === 'vendor' && n.title === 'New consultation request') {
+        if (!requestRef.current) { startRingtone(); clearTimeout(orderTimer.current); orderTimer.current = setTimeout(() => { if (!requestRef.current && !incomingRef.current) stopRingtone() }, 6000) }
+      } else if (n.type !== 'chat') playNotification() // the results of calls (missed, declined, ended) get the chime too
       if (n.type === 'daily') localStorage.setItem('as_daily_seen', n._id)
       if (n.theme) return setMessage(n) // designed messages pop up as a card
       toast(n.title, { description: n.body, action: n.link ? { label: 'View', onClick: () => navigate(role === 'vendor' ? mapPartnerLink(n.link) : n.link) } : undefined })
@@ -85,6 +114,12 @@ export function RealtimeProvider({ role }) {
     const onIncoming = (c) => { setIncoming(c); startRingtone() }
     let requestTimer
     const onRequest = (r) => { setRequest(r); startRingtone(); clearTimeout(requestTimer); requestTimer = setTimeout(() => { stopRingtone(); setRequest(null) }, 45000) }
+    // every message from the other person makes a sound, wherever they are in the app (the open chat plays its own)
+    const onChatMessage = (m) => {
+      if (role === 'admin' || m.senderRole === (role === 'user' ? 'USER' : 'VENDOR')) return
+      if (!window.location.pathname.endsWith(`/chat/${m.booking}`)) playMessage('in')
+    }
+    socket.on('chat:message', onChatMessage)
     socket.on('notification', onNotification)
     if (role === 'vendor') socket.on('booking:request', onRequest)
     const stopReconnect = onReconnect(socket, () => { refresh(); setArrived((c) => c + 1) }) // catch up on anything missed while offline
@@ -98,6 +133,7 @@ export function RealtimeProvider({ role }) {
       clearTimeout(orderTimer.current)
       socket.off('booking:request', onRequest)
       socket.off('notification', onNotification)
+      socket.off('chat:message', onChatMessage)
       stopReconnect()
       socket.off('call:incoming', onIncoming)
       socket.off('call:cancelled', dismiss)
@@ -147,9 +183,12 @@ export function RealtimeProvider({ role }) {
   return (
     <Ctx.Provider value={value}>
       {soundLocked && (role === 'vendor' || role === 'user') && (
-        <button type="button" onClick={() => unlockAudio().then((ok) => ok && setSoundLocked(false))} className="fixed inset-x-0 top-0 z-[90] mx-auto flex w-full max-w-md items-center justify-center gap-2 bg-amber-400 px-4 py-2.5 text-[13px] font-bold text-indigo-950 shadow-lg">
-          🔔 Tap here to turn on the ring sound for {role === 'vendor' ? 'requests and calls' : 'calls'}
-        </button>
+        <div className="fixed inset-x-0 top-0 z-[90] mx-auto flex w-full max-w-md items-stretch bg-amber-400 text-[13px] font-bold text-indigo-950 shadow-lg">
+          <button type="button" onClick={() => unlockAudio().then((ok) => ok && setSoundLocked(false))} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5">
+            🔔 Tap here to turn on the ring sound for {role === 'vendor' ? 'requests and calls' : 'calls'}
+          </button>
+          {installable && <button type="button" onClick={installApp} className="shrink-0 bg-indigo-950 px-3 text-[12px] text-amber-300">Install app<span className="block text-[10px] font-medium text-white/70">no tap next time</span></button>}
+        </div>
       )}
       <Outlet />
       {message && !incoming && !request && (

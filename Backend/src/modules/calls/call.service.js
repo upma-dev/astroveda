@@ -7,6 +7,7 @@ import { Booking } from '../astrology/admin/models/booking.model.js';
 import { CallSession } from './callSession.model.js';
 import { emitTo, onSocketEvent } from '../../realtime/socket.js';
 import { notify } from '../../core/notifications/notify.js';
+import { pushNotifications } from '../../core/notifications/push.js';
 
 const agoraReady = () => Boolean(config.agoraAppId && config.agoraAppCertificate);
 /** Agora is the primary provider whenever it is configured; otherwise (or when forced) WebRTC is used. */
@@ -65,6 +66,8 @@ export const startCall = async (actor, bookingId) => {
   const session = await CallSession.create({ booking: booking._id, mode: booking.mode, caller, callee, provider: pickProvider(), channel: `call_${new mongoose.Types.ObjectId()}` });
 
   emitTo(callee.role, callee.id, 'call:incoming', { callId: session._id, bookingId: booking._id, mode: session.mode, from: { name: caller.name, role: caller.role } });
+  // the phone rings even when the app is closed; tapping it opens the accept screen
+  pushNotifications([{ _id: session._id, recipientRole: callee.role, recipientId: callee.id, type: 'incoming_call', title: `Incoming ${session.mode} call`, body: `${caller.name} is calling you. Tap to answer.`, link: `${appLink(callee.role)}?call=${session._id}` }]);
   timers.set(String(session._id), setTimeout(() => expireRinging(session._id).catch(() => {}), config.callRingTimeoutMs).unref());
   return { session, existing: false };
 };
