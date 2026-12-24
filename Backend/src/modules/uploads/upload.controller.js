@@ -67,10 +67,16 @@ export const storeImage = async (file) => {
   }
 };
 
+// the type a browser sends is only a claim: the first bytes of the file say what it really is
+const looksLikeImage = (b) => (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) // JPEG
+  || b.subarray(0, 4).toString('hex') === '89504e47' // PNG
+  || (b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP');
+
 /** Reads the multipart field "file" into memory. */
 export function receiveImage(req, res, next) {
   upload.single('file')(req, res, (err) => {
     if (err?.code === 'LIMIT_FILE_SIZE') return next(new ApiError(400, 'Image must be 3 MB or smaller'));
+    if (!err && req.file && !looksLikeImage(req.file.buffer)) return next(new ApiError(400, 'Only JPG, PNG or WebP images are allowed'));
     next(err);
   });
 }

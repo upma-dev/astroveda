@@ -43,10 +43,23 @@ export const publicAPI = {
   landing: () => api.get('/public/landing').then(unwrap),
 }
 
+// Components that ask for the same thing at the same moment share one request. Any change drops the list,
+// so a read made after saving never gets an answer from before it.
+const pending = new Map()
+const sharedGet = (path, params) => {
+  const key = `${path}?${JSON.stringify(params || {})}`
+  if (!pending.has(key)) {
+    const request = api.get(path, { params }).then(unwrap).finally(() => { if (pending.get(key) === request) pending.delete(key) })
+    pending.set(key, request)
+  }
+  return pending.get(key)
+}
+const change = (request) => { pending.clear(); return request.then(unwrap) }
+
 // User and vendor apps use the same helpers (the token is picked from the URL prefix).
 export const appAPI = {
-  get: (path, params) => api.get(path, { params }).then(unwrap),
-  post: (path, body, config) => api.post(path, body, config).then(unwrap), // config: e.g. a longer timeout
-  patch: (path, body) => api.patch(path, body).then(unwrap),
-  delete: (path, body) => api.delete(path, body ? { data: body } : undefined).then(unwrap),
+  get: sharedGet,
+  post: (path, body, config) => change(api.post(path, body, config)), // config: e.g. a longer timeout
+  patch: (path, body) => change(api.patch(path, body)),
+  delete: (path, body) => change(api.delete(path, body ? { data: body } : undefined)),
 }

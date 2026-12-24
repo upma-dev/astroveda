@@ -39,7 +39,8 @@ export const parseBirth = (dob, time, future = false) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dob || ''))) return null;
   const t = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(time || '')) ? time : null;
   const born = new Date(`${dob}T${t || '12:00'}:00+05:30`);
-  if (Number.isNaN(born.getTime()) || born.getUTCFullYear() < 1900 || (!future && born > new Date())) return null;
+  // "31 February" would silently roll over into March
+  if (Number.isNaN(born.getTime()) || !new Date(`${dob}T00:00:00Z`).toISOString().startsWith(dob) || born.getUTCFullYear() < 1900 || (!future && born > new Date())) return null;
   return { born, timeKnown: Boolean(t) };
 };
 
@@ -90,7 +91,8 @@ export function buildKundli({ dob, time, place, future = false }) {
   const ay = ayanamsa(born);
   const sid = (trop) => norm(trop - ay);
   const hasPlace = place && Number.isFinite(place.lat);
-  const ascLon = hasPlace ? sid(ascendant(born, place.lat, place.lon)) : null;
+  // the Lagna moves a sign every two hours: without the birth time it would only be a guess
+  const ascLon = hasPlace && b.timeKnown ? sid(ascendant(born, place.lat, place.lon)) : null;
   const lagna = ascLon == null ? null : Math.floor(ascLon / 30);
 
   const grahas = BODIES.map(([name, body]) => {

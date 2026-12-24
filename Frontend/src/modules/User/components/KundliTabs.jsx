@@ -44,7 +44,7 @@ function ChartTab({ k }) {
   return (
     <div className="space-y-3">
       <NorthChart signsChart={k.signsChart} ascSign={asc} />
-      {!k.lagna && <p className="rounded-xl bg-amber-50 p-2.5 text-[12px] text-amber-800">The place of birth was not given, so the chart is drawn from the Moon sign. Add the place and the exact time for the Lagna chart.</p>}
+      {!k.lagna && <p className="rounded-xl bg-amber-50 p-2.5 text-[12px] text-amber-800">The time or place of birth is missing, so the chart is drawn from the Moon sign. Add both for the Lagna chart.</p>}
       <div className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-amber-200/70">
         <Band>{tHead('Planets')}</Band>
         <div className="overflow-x-auto">

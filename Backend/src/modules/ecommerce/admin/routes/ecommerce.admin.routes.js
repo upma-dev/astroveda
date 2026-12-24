@@ -12,7 +12,7 @@ router.use('/support', supportAdmin);
 router.get('/dashboard', c.dashboard);
 router.get('/tax-report', c.taxReport);
 
-mountCrud(router, '/categories', c.productCategories);
+mountCrud(router, '/categories', { ...c.productCategories, remove: c.removeCategory });
 mountCrud(router, '/products', c.products);
 mountCrud(router, '/coupons', c.coupons);
 mountCrud(router, '/orders', c.orders, { update: false, remove: false });

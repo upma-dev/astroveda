@@ -9,6 +9,16 @@ import { applyOrderStatus } from '../../services/order.service.js';
 import { withGst, round2 } from '../../../../core/pricing/pricing.service.js';
 
 export const productCategories = makeCrud(ProductCategory, { search: ['name'], filters: ['active', 'parent'], populate: [{ path: 'parent', select: 'name' }], sort: { name: 1 } });
+
+/** A category that is still in use is not deleted: its products and subcategories would be left without one. */
+export const removeCategory = async (req, res, next) => {
+  try {
+    const id = req.params.id;
+    if (await Product.exists({ category: id })) throw new ApiError(409, 'This category still has products. Move or delete them first.');
+    if (await ProductCategory.exists({ parent: id })) throw new ApiError(409, 'This category still has subcategories. Delete them first.');
+    return productCategories.remove(req, res, next);
+  } catch (e) { return next(e); }
+};
 export const products = makeCrud(Product, {
   search: ['name', 'sku', 'vendorName'],
   filters: ['category', 'vendorName', 'vendorId', 'sellerType', 'approval', 'active'],

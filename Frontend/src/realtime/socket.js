@@ -15,6 +15,15 @@ export const getSocket = (role) => {
   return sockets[role]
 }
 
+/** Runs `fn` when a lost connection comes back (not on the first connect). Returns the function that stops listening. */
+export const onReconnect = (socket, fn) => {
+  let lost = false
+  const down = () => { lost = true }
+  const up = () => { if (lost) { lost = false; fn() } }
+  socket.on('disconnect', down); socket.on('connect_error', down); socket.on('connect', up)
+  return () => { socket.off('disconnect', down); socket.off('connect_error', down); socket.off('connect', up) }
+}
+
 export const closeSocket = (role) => {
   sockets[role]?.disconnect()
   delete sockets[role]

@@ -54,7 +54,7 @@ export default function CallScreen({ role }) {
     let engine = null
     const buffered = []
 
-    const closeEngine = async () => { const e = engine; engine = null; engineRef.current = null; await e?.close?.().catch(() => {}) }
+    const closeEngine = async () => { const e = engine; engine = null; engineRef.current = null; try { await e?.close?.() } catch { /* already closed */ } }
     const finish = (text) => { if (dead) return; stopRingtone(); setNote(text); setPhase('ended'); closeEngine(); setTimeout(() => !dead && goBack(), 2200) }
     const deliver = (d) => (engine?.signal ? engine.signal(d) : buffered.push(d))
 
@@ -91,9 +91,15 @@ export default function CallScreen({ role }) {
       const pc = new RTCPeerConnection({ iceServers: j.iceServers })
       stream.getTracks().forEach((t) => pc.addTrack(t, stream))
       if (j.mode === 'video') mount(localBox.current, videoEl(stream, true))
-      const remote = new MediaStream()
-      mount(remoteBox.current, videoEl(remote, false)) // a <video> plays audio-only streams too
-      pc.ontrack = (e) => { e.streams[0]?.getTracks().forEach((t) => remote.addTrack(t)); if (!dead) setRemoteHere(true) }
+      const remote = videoEl(null, false) // a <video> plays audio-only streams too
+      mount(remoteBox.current, remote)
+      // the real incoming stream is attached when it arrives: an empty one filled later stays paused (silent audio calls)
+      pc.ontrack = (e) => {
+        const stream = e.streams[0] || new MediaStream([e.track])
+        if (remote.srcObject !== stream) remote.srcObject = stream
+        remote.play().catch(() => {})
+        if (!dead) setRemoteHere(true)
+      }
       const send = (data) => emitAck(socket, 'webrtc:signal', { callId: id, data }).catch(() => {})
       pc.onicecandidate = (e) => e.candidate && send({ candidate: e.candidate })
       pc.onconnectionstatechange = () => {

@@ -13,11 +13,14 @@ const FALLBACK = {
 
 let cache = null // shared by every screen so colours do not flash on each page change
 let inflight = null
-const load = () => (inflight ||= publicAPI.appConfig().then((c) => {
+let readAt = 0
+const FRESH_MS = 60_000 // the admin's changes show up within a minute
+const load = () => (cache && Date.now() - readAt < FRESH_MS ? Promise.resolve(cache) : (inflight ||= publicAPI.appConfig().then((c) => {
   cache = { ...FALLBACK, ...c }
+  readAt = Date.now()
   if (c?.logos?.favicon) document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach((l) => { l.href = c.logos.favicon })
   return cache
-}).finally(() => { inflight = null }))
+}).finally(() => { inflight = null })))
 
 /** App-wide settings from Admin > Global > App customization: login images, colours, slider behaviour. */
 export default function useAppConfig() {

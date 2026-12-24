@@ -3,6 +3,7 @@ import { publicAPI } from '@/services/api'
 
 const FALLBACK = [{ slug: 'terms', title: 'Terms & Conditions' }, { slug: 'privacy', title: 'Privacy Policy' }, { slug: 'refund', title: 'Refund & Cancellation Policy' }]
 const cache = {}
+const asked = {}
 
 // each app shows its own set of pages
 const audienceHere = () => {
@@ -21,7 +22,8 @@ export default function useLegalLinks() {
   useEffect(() => {
     let alive = true
     if (cache[audience]) { setLinks(withLinks(cache[audience], audience)); return undefined }
-    publicAPI.legalList(audience).then((l) => { cache[audience] = l; if (alive) setLinks(withLinks(l, audience)) }).catch(() => {})
+    asked[audience] ||= publicAPI.legalList(audience).finally(() => { delete asked[audience] })
+    asked[audience].then((l) => { cache[audience] = l; if (alive) setLinks(withLinks(l, audience)) }).catch(() => {})
     return () => { alive = false }
   }, [audience])
   return links

@@ -54,7 +54,7 @@ function Overview({ k, onUse }) {
   const maha = k.dasha.list.find((d) => d.current)
   const antar = k.dasha.antar.find((d) => d.current)
   const present = (k.yogas || []).filter((y) => String(y.value).startsWith('Present'))
-  const reliable = k.houses && k.birth.timeKnown
+  const reliable = Boolean(k.houses)
   const a = AREAS.find((x) => x.key === area)
   const f = reliable ? areaFacts(k, a) : null
   const lucky = (label) => k.lucky.favourable.find((r) => r.label === label)?.value
@@ -123,10 +123,10 @@ function Overview({ k, onUse }) {
 
 /**
  * The astrologer's full screen for studying the kundli of the person who booked, made from their saved birth details.
- * `data` can be passed when the caller already loaded it; `onUse` puts a line into the chat box; `status` shows e.g. the time left.
+ * `data` is passed when the caller loads it itself (null while loading); `onUse` puts a line into the chat box; `status` shows e.g. the time left.
  */
 export default function KundliDesk({ bookingId, data: given, onClose, onUse, status }) {
-  const { data: fetched, loading, error } = useApi(`/vendor/bookings/${bookingId}/kundli`, undefined, { enabled: !given })
+  const { data: fetched, error } = useApi(`/vendor/bookings/${bookingId}/kundli`, undefined, { enabled: given === undefined })
   const k = given || fetched
   const [view, setView] = useState('overview')
 
@@ -161,7 +161,7 @@ export default function KundliDesk({ bookingId, data: given, onClose, onUse, sta
         </header>
 
         <div className="flex-1 overflow-y-auto pb-6">
-          {!k && loading && <p className="py-10 text-center text-sm text-slate-500">Making the kundli…</p>}
+          {!k && !error && <p className="py-10 text-center text-sm text-slate-500">Making the kundli…</p>}
           {!k && error && <p className="py-10 text-center text-sm text-rose-600">{error}</p>}
           {k && !k.complete && (
             <div className="m-4 rounded-2xl bg-white p-5 text-center text-sm text-slate-700 ring-1 ring-amber-200">

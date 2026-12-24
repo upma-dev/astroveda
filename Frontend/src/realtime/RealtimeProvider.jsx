@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { X } from 'lucide-react'
 import DesignedMessage from '@/shared/components/DesignedMessage'
 import { appAPI } from '@/services/api'
-import { getSocket } from './socket'
+import { getSocket, onReconnect } from './socket'
 import { installAudioUnlock, playNotification, startRingtone, stopRingtone, audioReady, unlockAudio } from './sounds'
 import IncomingCall from './IncomingCall'
 import { enablePush, registerPush, pushSupported } from './push'
@@ -19,6 +19,7 @@ export function RealtimeProvider({ role }) {
   const navigate = useNavigate()
   const [items, setItems] = useState([])
   const [unread, setUnread] = useState(0)
+  const [arrived, setArrived] = useState(0) // goes up when something new happens on the server, not when the old list loads
   const [incoming, setIncoming] = useState(null)
   const [soundLocked, setSoundLocked] = useState(!audioReady()) // the browser keeps ringing silent until the page is tapped once
   const [request, setRequest] = useState(null) // astrologer: a user wants a consultation now
@@ -65,6 +66,7 @@ export function RealtimeProvider({ role }) {
     const onNotification = (n) => {
       setItems((l) => [n, ...l].slice(0, 30))
       setUnread((c) => c + 1)
+      setArrived((c) => c + 1)
       // already looking at this chat: the chat screen plays its own message sound, no toast / chime on top
       if (n.type === 'chat' && n.link && window.location.pathname === mapPartnerLink(n.link)) return
       if (n.type === 'new_order' && role !== 'user') {
@@ -85,7 +87,7 @@ export function RealtimeProvider({ role }) {
     const onRequest = (r) => { setRequest(r); startRingtone(); clearTimeout(requestTimer); requestTimer = setTimeout(() => { stopRingtone(); setRequest(null) }, 45000) }
     socket.on('notification', onNotification)
     if (role === 'vendor') socket.on('booking:request', onRequest)
-    socket.on('connect', refresh) // catch up on anything missed while offline
+    const stopReconnect = onReconnect(socket, () => { refresh(); setArrived((c) => c + 1) }) // catch up on anything missed while offline
     if (canCall) {
       socket.on('call:incoming', onIncoming)
       socket.on('call:cancelled', dismiss)
@@ -96,7 +98,7 @@ export function RealtimeProvider({ role }) {
       clearTimeout(orderTimer.current)
       socket.off('booking:request', onRequest)
       socket.off('notification', onNotification)
-      socket.off('connect', refresh)
+      stopReconnect()
       socket.off('call:incoming', onIncoming)
       socket.off('call:cancelled', dismiss)
       socket.off('call:handled', dismiss)
@@ -105,7 +107,7 @@ export function RealtimeProvider({ role }) {
   }, [role, canCall, navigate, refresh, quiet])
 
   const value = useMemo(() => ({
-    role, items, unread, incoming,
+    role, items, unread, incoming, arrived,
     showMessage: setMessage,
     markAllRead: async () => { setUnread(0); setItems((l) => l.map((n) => ({ ...n, readAt: n.readAt || new Date().toISOString() }))); await appAPI.post(`${base}/notifications/read-all`).catch(() => {}) },
     clearAll: async () => { setUnread(0); setItems([]); await appAPI.delete(`${base}/notifications`).catch(() => {}) },
@@ -140,7 +142,7 @@ export function RealtimeProvider({ role }) {
       stopRingtone(); setIncoming(null)
       await appAPI.post(`${base}/calls/${c.callId}/decline`).catch(() => {})
     },
-  }), [role, items, unread, incoming, base, navigate])
+  }), [role, items, unread, incoming, arrived, base, navigate])
 
   return (
     <Ctx.Provider value={value}>

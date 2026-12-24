@@ -4,7 +4,7 @@ import { ArrowLeft, ChevronRight, Clock, Lock, Send, Sparkles, User } from 'luci
 import { toast } from 'sonner'
 import { formatINR } from '@/shared/utils/format'
 import { appAPI, apiError } from '@/services/api'
-import { getSocket } from '@/realtime/socket'
+import { getSocket, onReconnect } from '@/realtime/socket'
 import { playMessage } from '@/realtime/sounds'
 import { partnerBase } from '@/shared/utils/partnerBase'
 import { cn } from '@/shared/utils/cn'
@@ -102,17 +102,21 @@ export default function ChatScreen({ role }) {
   const ownCount = messages.filter((m) => m.senderRole === mine).length
   const suggestions = SUGGEST[role === 'user' ? 'user' : 'vendor'][ownCount === 0 && messages.length === 0 ? 'start' : 'reply']
 
+  const [reloads, setReloads] = useState(0)
+  // messages and "session ended" sent while the connection was down never arrive by themselves: read the chat again
+  useEffect(() => onReconnect(getSocket(role === 'user' ? 'user' : 'vendor'), () => setReloads((n) => n + 1)), [role])
+
   useEffect(() => {
     let live = true
     appAPI.get(`${api}/${id}`).then((d) => {
       if (!live) return
-      setChat(d); setMessages(d.messages); setQuotes(d.extend || [])
+      setChat(d); setMessages(d.messages); setQuotes(d.extend || []); setError('')
       setSkew(new Date(d.serverNow).getTime() - Date.now())
       setClock({ expiresAt: d.booking.expiresAt, graceUntil: d.booking.graceUntil, expired: d.expired, ended: d.booking.status !== 'accepted' })
       setSheet(role === 'user' && d.expired)
     }).catch((e) => live && setError(apiError(e, 'Chat not available')))
     return () => { live = false }
-  }, [api, id])
+  }, [api, id, reloads])
 
   // astrologer: the user's kundli is made as soon as the chat opens, so the analysis screen is ready at a tap
   useEffect(() => {
@@ -172,6 +176,7 @@ export default function ChatScreen({ role }) {
     const t = text.trim()
     if (!t || sending) return
     setSending(true)
+    setError('')
     try {
       const m = await appAPI.post(`${api}/${id}/messages`, { text: t })
       setMessages((list) => (list.some((x) => x._id === m._id) ? list : [...list, m]))

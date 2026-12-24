@@ -7,7 +7,7 @@ import { useRealtime } from '@/realtime/RealtimeProvider'
  */
 export default function useLiveReload(reload, wait = 1500) {
   const rt = useRealtime()
-  const latest = rt?.items?.[0]?._id
+  const latest = rt?.arrived
   const first = useRef(true)
   const fn = useRef(reload)
   fn.current = reload

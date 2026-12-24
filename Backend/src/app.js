@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
+import jwt from 'jsonwebtoken';
 import { config } from './config/env.js';
 import routes from './routes/index.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
@@ -20,9 +21,20 @@ if (config.nodeEnv !== 'test') app.use(morgan('dev'));
 
 app.use('/uploads', (_req, res, next) => { res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); next(); }, express.static(UPLOAD_DIR, { maxAge: '7d', index: false }));
 
+// A signed-in person is counted by account, so people sharing one mobile network or office Wi-Fi do not use up each
+// other's requests. Only a token we signed counts; everyone else is counted by address.
+const account = (req) => {
+  try { return jwt.verify(String(req.headers.authorization || '').replace(/^Bearer /, ''), config.jwtAccessSecret).sub; } catch { return ''; }
+};
 app.use(
   '/api',
-  rateLimit({ windowMs: config.rateLimitWindowMs, max: config.rateLimitMax, standardHeaders: true, legacyHeaders: false })
+  rateLimit({
+    windowMs: config.rateLimitWindowMs,
+    max: (req) => (account(req) ? config.rateLimitMax * 5 : config.rateLimitMax),
+    keyGenerator: (req) => account(req) || req.ip,
+    standardHeaders: true,
+    legacyHeaders: false,
+  })
 );
 app.use('/api', routes);
 
