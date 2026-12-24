@@ -23,7 +23,7 @@ export const PRICING_DEFAULTS = {
   wallet: { minTopup: 10, maxTopup: 50000, quickAmounts: [100, 500, 1000, 2000] },
   freeChat: { enabled: true, minutes: 5, until: '' }, // until: last day of the offer (YYYY-MM-DD), blank = always
   // Kundli tools: price 0 = free; if a price is set it is charged from the wallet, except until the `freeUntil` date
-  tools: { kundli: { enabled: true, price: 0, freeUntil: '' }, milan: { enabled: true, price: 0, freeUntil: '' }, kundliPdf: { enabled: true, price: 0, freeUntil: '', freeDownloads: 0 } }, // freeDownloads: PDFs each user gets free before the price applies
+  tools: { kundli: { enabled: true, price: 0, freeUntil: '' }, milan: { enabled: true, price: 0, freeUntil: '' }, kundliPdf: { enabled: true, price: 0, freeUntil: '', freeDownloads: 0 }, sketch: { enabled: true, price: 99, freeUntil: '' }, palm: { enabled: true, price: 49, freeUntil: '' } }, // freeDownloads: PDFs each user gets free before the price applies
   toolsGstPercent: 0, // GST added on top of the Kundli, Milan and Kundli PDF prices
   ai: { enabled: true, dailyFree: 5, freeMinutes: 10 }, // freeMinutes: how long the free AI chat stays open each day once the first question is asked (0 = no time limit)
   business: { name: 'Astro Samadhan', gstin: '', address: '', phone: '', email: '', invoicePrefix: 'AS' },
@@ -99,7 +99,7 @@ export const normalizePricing = (raw = {}, legacyShipping = {}) => {
       return { minTopup: min, maxTopup: max, quickAmounts: Array.isArray(w.quickAmounts) ? quick : d.wallet.quickAmounts.filter((x) => x >= min && x <= max) };
     })(),
     freeChat: { enabled: bool(raw.freeChat?.enabled, true), minutes: Math.floor(num(raw.freeChat?.minutes, 5, 1, 60)), until: day(raw.freeChat?.until) },
-    tools: Object.fromEntries(['kundli', 'milan', 'kundliPdf'].map((k) => [k, { enabled: bool(raw.tools?.[k]?.enabled, true), price: num(raw.tools?.[k]?.price, 0, 0, 100000), freeUntil: day(raw.tools?.[k]?.freeUntil), ...(k === 'kundliPdf' && { freeDownloads: Math.floor(num(raw.tools?.[k]?.freeDownloads, 0, 0, 1000)) }) }])),
+    tools: Object.fromEntries(['kundli', 'milan', 'kundliPdf', 'sketch', 'palm'].map((k) => [k, { enabled: bool(raw.tools?.[k]?.enabled, true), price: num(raw.tools?.[k]?.price, d.tools[k].price, 0, 100000), freeUntil: day(raw.tools?.[k]?.freeUntil), ...(k === 'kundliPdf' && { freeDownloads: Math.floor(num(raw.tools?.[k]?.freeDownloads, 0, 0, 1000)) }) }])),
     toolsGstPercent: num(raw.toolsGstPercent, 0, 0, 100),
     ai: { enabled: bool(raw.ai?.enabled, true), dailyFree: Math.floor(num(raw.ai?.dailyFree, 5, 0, 200)), freeMinutes: Math.floor(num(raw.ai?.freeMinutes, 10, 0, 600)) },
     business: { name: (b.name === 'Astrology Samadhan' ? '' : text(b.name, d.business.name, 80)) || d.business.name, gstin: text(b.gstin, '', 20).toUpperCase(), address: text(b.address, '', 300), phone: text(b.phone, '', 20), email: text(b.email, '', 80), invoicePrefix: text(b.invoicePrefix, 'AS', 8).toUpperCase() || 'AS' },

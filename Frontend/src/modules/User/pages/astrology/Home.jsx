@@ -2,7 +2,7 @@ import { useState } from 'react'
 import AstrologerSeller from '@/shared/components/AstrologerSeller'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ChevronRight, Phone, Star, BadgeCheck, MoonStar, Crown, Check, Heart, Scale, Orbit } from 'lucide-react'
+import { ChevronRight, Phone, Star, BadgeCheck, MoonStar, Crown, Check, Hand, Heart, Scale, Orbit } from 'lucide-react'
 import useApi from '@/shared/hooks/useApi'
 import usePresence from '@/shared/hooks/usePresence'
 import { formatINR, planDuration } from '@/shared/utils/format'
@@ -273,6 +273,65 @@ function CallChatRow({ astrologers }) {
   )
 }
 
+/** A face with a mole on the cheek. */
+const MoleIcon = ({ className }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M12 2.5c-4.7 0-7.5 3.2-7.5 8 0 5.800 4 11 7.500 11s7.500-5.200 7.500-11c0-4.800-2.800-8-7.500-8z" />
+    <path d="M8 10h1.500M14.500 10H16M10 17c1.300.8 2.700.8 4 0" />
+    <circle cx="15.500" cy="14" r="1.500" fill="currentColor" stroke="none" />
+  </svg>
+)
+
+/** The two AI services with a picture each; one alone takes the full width. */
+const SPECIALS = [
+  { key: 'sketch', title: 'Partner Sketch', text: 'See your future partner, from your Kundli', cta: 'Draw now', to: '/user/astrology/partner-sketch', img: '/seed/ai/partner-sketch.jpg', icon: Heart },
+  { key: 'palm', title: 'Palm Reading', text: 'What the lines of your hand say', cta: 'Scan palm', to: '/user/astrology/palm-reading', img: '/seed/ai/palm-reading.jpg', icon: Hand },
+]
+
+function AiSpecials({ tools, cfg }) {
+  // the admin's words and pictures (Admin > Astrology > Sketch, Palm & Mole) win over the built-in ones
+  const list = SPECIALS.filter((s) => tools?.[s.key]?.enabled && cfg[`show${s.key[0].toUpperCase()}${s.key.slice(1)}`] !== false)
+    .map((s) => ({ ...s, title: cfg[`${s.key}Title`] || s.title, text: cfg[`${s.key}Text`] || s.text, cta: cfg[`${s.key}Button`] || s.cta, img: cfg[`${s.key}Image`] || s.img }))
+  const mole = cfg.showMole !== false
+  if (!list.length && !mole) return null
+  return (
+    <Section title={cfg.specialsTitle || 'Specials'}>
+      <div className={cn('grid gap-3', list.length > 1 && 'grid-cols-2')}>
+        {list.map(({ key, title, text, cta, to, img, icon: Icon }) => (
+          <Link key={key} to={to} className="group flex flex-col overflow-hidden rounded-3xl bg-white shadow-[0_14px_30px_-18px_rgba(30,27,75,.7)] ring-1 ring-amber-200 transition-transform active:scale-[0.97]">
+            <span className="relative block aspect-[4/3] overflow-hidden bg-amber-50">
+              <img src={img} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+              <span className="absolute right-2 top-2 rounded-full bg-amber-300 px-2.5 py-0.5 text-[11px] font-bold text-indigo-950 shadow">{tools[key].charge > 0 ? `₹${tools[key].charge}` : 'Free'}</span>
+              <span className="absolute bottom-2 left-2 flex h-8 w-8 items-center justify-center rounded-full bg-indigo-950/85 text-amber-300 ring-1 ring-amber-300/60"><Icon className="h-4 w-4" /></span>
+            </span>
+            <span className="flex flex-1 flex-col p-3">
+              <b className="font-[Cormorant_Garamond] text-[19px] font-bold leading-none text-indigo-950">{title}</b>
+              <span className="mt-1 flex-1 text-[11px] leading-snug text-slate-500">{text}</span>
+              <span className="mt-2.5 flex items-center justify-center gap-1 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 py-1.5 text-[12px] font-bold text-indigo-950">{cta}<ChevronRight className="h-3.5 w-3.5" /></span>
+            </span>
+          </Link>
+        ))}
+      </div>
+      {/* fixed text, free */}
+      {mole && <Link to="/user/astrology/mole-meaning" className="group mt-3 flex items-stretch overflow-hidden rounded-3xl bg-white shadow-[0_14px_30px_-18px_rgba(30,27,75,.7)] ring-1 ring-amber-200 transition-transform active:scale-[0.98]">
+        <span className="relative w-28 shrink-0 overflow-hidden bg-indigo-950">
+          <img src={cfg.moleImage || '/seed/ai/mole.jpg'} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+          <span className="absolute bottom-2 left-2 flex h-8 w-8 items-center justify-center rounded-full bg-indigo-950/85 text-amber-300 ring-1 ring-amber-300/60"><MoleIcon className="h-5 w-5" /></span>
+        </span>
+        <span className="min-w-0 flex-1 p-3">
+          <span className="flex items-center justify-between gap-2">
+            <b className="font-[Cormorant_Garamond] text-[19px] font-bold leading-none text-indigo-950">{cfg.moleTitle || 'Mole Meanings'}</b>
+            <span className="shrink-0 rounded-full bg-emerald-500 px-2.5 py-0.5 text-[10px] font-bold uppercase text-white">Free</span>
+          </span>
+          <span className="mt-1 block text-[12px] font-semibold text-amber-700" >{cfg.moleSubtitle || 'तिल विचार'}</span>
+          <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">{cfg.moleText || 'What your moles say, by where they are'}</span>
+          <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 px-3.5 py-1.5 text-[12px] font-bold text-indigo-950">{cfg.moleButton || 'Find your mole'}<ChevronRight className="h-3.5 w-3.5" /></span>
+        </span>
+      </Link>}
+    </Section>
+  )
+}
+
 export default function Home() {
   const navigate = useNavigate()
   const { data, loading, error, reload, setData } = useApi('/user/home')
@@ -294,6 +353,8 @@ export default function Home() {
     <div className="pb-6 pt-1">
       <FreeChatPopup cfg={cfg} />
       <QuickActions categories={data.categories || []} services={services} ai={ai} tools={tools} cfg={cfg} onDaily={cfg.showDaily !== false ? readDaily : null} />
+
+      <AiSpecials tools={tools} cfg={cfg} />
 
       {/* Opens under the shortcuts when the Daily Horoscope tile is tapped (unless the admin set a link for it) */}
       <AnimatePresence initial={false}>

@@ -153,7 +153,7 @@ function ToolPrices({ cfg, set }) {
       <Card title="Kundli & PDF prices">
         <p className="mb-4 text-sm text-slate-600">Set a price of 0 to keep a tool free. With a price, users pay from their wallet, except until the "free until" date.</p>
         <L className="mb-4" label="GST (%) added on these prices" hint={`0 = no GST. A ₹100 price becomes ₹${100 + (Number(cfg.toolsGstPercent) || 0)} for the user`}><Num value={cfg.toolsGstPercent} max="100" onChange={(v) => set((c) => ({ ...c, toolsGstPercent: v }))} /></L>
-        {[['kundli', 'Kundli AI (on screen)'], ['kundliPdf', 'Kundli PDF download'], ['milan', 'Kundli Milan']].map(([k, name]) => (
+        {[['kundli', 'Kundli AI (on screen)'], ['kundliPdf', 'Kundli PDF download'], ['milan', 'Kundli Milan'], ['sketch', 'Partner sketch (AI picture)'], ['palm', 'Palm reading (AI)']].map(([k, name]) => (
           <div key={k} className="mb-4 rounded-xl border border-slate-200 p-3">
             <label className="flex items-center gap-3 text-sm font-semibold text-slate-800"><Switch checked={cfg.tools[k].enabled} onChange={(v) => set((c) => ({ ...c, tools: { ...c.tools, [k]: { ...c.tools[k], enabled: v } } }))} />{name} on</label>
             <div className="mt-3 grid grid-cols-2 gap-3">

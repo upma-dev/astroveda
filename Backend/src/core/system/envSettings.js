@@ -30,6 +30,8 @@ export const ENV_KEYS = [
   row('AI2_MODEL', 'AI (backup)', 'Model', 'ai2Model'),
   row('ANTHROPIC_API_KEY', 'AI (Claude, paid)', 'API key', 'anthropicApiKey', { secret: true }),
   row('ANTHROPIC_MODEL', 'AI (Claude, paid)', 'Model', 'anthropicModel'),
+  row('CLOUDFLARE_ACCOUNT_ID', 'AI (images: partner sketch)', 'Cloudflare Account ID', 'cloudflare.accountId'),
+  row('CLOUDFLARE_API_TOKEN', 'AI (images: partner sketch)', 'Cloudflare Workers AI API token', 'cloudflare.apiToken', { secret: true }),
   row('GOOGLE_MAPS_API_KEY', 'Google Maps', 'API key (place suggestions)', null, { secret: true }),
   row('AGORA_APP_ID', 'Video and calls', 'Agora App ID', 'agoraAppId'),
   row('AGORA_APP_CERTIFICATE', 'Video and calls', 'Agora certificate', 'agoraAppCertificate', { secret: true }),

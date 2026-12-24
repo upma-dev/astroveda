@@ -43,6 +43,8 @@ export const config = {
   ai2ApiKey: process.env.AI2_API_KEY || '',
   ai2BaseUrl: (process.env.AI2_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, ''),
   ai2Model: process.env.AI2_MODEL || 'openai/gpt-oss-120b',
+  // Partner sketch pictures: Cloudflare Workers AI (free daily allowance). Leave empty to switch the feature off.
+  cloudflare: { accountId: process.env.CLOUDFLARE_ACCOUNT_ID || '', apiToken: process.env.CLOUDFLARE_API_TOKEN || '' },
   anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
   anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5',
   allowTestPayments: process.env.ALLOW_TEST_PAYMENTS ? process.env.ALLOW_TEST_PAYMENTS === 'true' : (process.env.NODE_ENV || 'development') !== 'production',

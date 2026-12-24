@@ -9,6 +9,9 @@ import * as kd from '../controllers/kundli.controller.js';
 import * as kr from '../controllers/kundliRecord.controller.js';
 import { yearly } from '../controllers/yearly.controller.js';
 import * as af from '../controllers/appFeedback.controller.js';
+import * as ps from '../controllers/partnerSketch.controller.js';
+import * as palm from '../controllers/palmReading.controller.js';
+import { receiveImage } from '../../uploads/upload.controller.js';
 import * as ai from '../controllers/aiConsult.controller.js';
 import { searchPlaces } from '../places.js';
 
@@ -24,6 +27,7 @@ router.delete('/me', c.deleteMe);
 
 router.get('/home', c.home);
 router.get('/topic-config', c.topicConfig);
+router.get('/specials', c.specials);
 
 // Kundli, Kundli Milan and Rashifal: free for everyone signed in, for anyone's birth details. Limited per account (the AI reading costs money).
 const kundliLimit = rateLimit({ windowMs: 10 * 60_000, max: 20, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Too many requests. Please try again in a few minutes.' } });
@@ -42,6 +46,13 @@ router.post('/kundli/share', kundliLimit, kd.shareReport);
 router.post('/kundli/match', kundliLimit, kd.milan);
 router.post('/kundli/match/pdf', kundliLimit, kd.milanDownload);
 router.get('/rashifal/:sign', kd.rashifal);
+// Partner sketch: paid from the wallet (Price Management)
+router.get('/partner-sketch', ps.mine);
+router.get('/partner-sketch/:id', ps.one);
+router.post('/partner-sketch', rateLimit({ windowMs: 10 * 60_000, max: 6, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Too many requests. Please try again in a few minutes.' } }), ps.create);
+// Palm reading: a photo of the palm is read by the AI; the photo itself is not kept
+router.get('/palm-reading', palm.mine);
+router.post('/palm-reading', rateLimit({ windowMs: 10 * 60_000, max: 6, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Too many requests. Please try again in a few minutes.' } }), receiveImage, palm.create);
 router.get('/app-feedback', af.mine);
 router.post('/app-feedback', rateLimit({ windowMs: 60_000, max: 10, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Please wait a moment.' } }), af.rateApp);
 router.post('/yearly/:topic', rateLimit({ windowMs: 60_000, max: 40, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Please go a little slower.' } }), yearly);

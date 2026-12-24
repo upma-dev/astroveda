@@ -17,6 +17,8 @@ import { completeText } from '../../assistant/assistant.controller.js';
 import { cachedAnswer } from '../../../core/aiCache.js';
 import crypto from 'node:crypto';
 import { SharedReport } from '../sharedReport.model.js';
+import { sketchReady } from './partnerSketch.controller.js';
+import { palmReady } from './palmReading.controller.js';
 
 // Free for every signed-in user, and for any person's birth details (not only their own).
 const person = (p, label) => {
@@ -46,7 +48,7 @@ async function aiReading(k, name) {
 
 /** What the admin set for a tool (Price Management): on/off, price, and the date it stays free until. */
 const toolInfo = (pricing, key) => ({ enabled: pricing.tools[key].enabled, price: pricing.tools[key].price, freeUntil: pricing.tools[key].freeUntil, charge: toolPrice(pricing, key) });
-export const tools = asyncHandler(async (req, res) => { const p = await getPricing(); sendResponse(res, 200, 'OK', { kundli: toolInfo(p, 'kundli'), milan: toolInfo(p, 'milan'), kundliPdf: { ...toolInfo(p, 'kundliPdf'), ...(await freeQuota(req.user.sub, p)) } }); });
+export const tools = asyncHandler(async (req, res) => { const p = await getPricing(); sendResponse(res, 200, 'OK', { kundli: toolInfo(p, 'kundli'), milan: toolInfo(p, 'milan'), kundliPdf: { ...toolInfo(p, 'kundliPdf'), ...(await freeQuota(req.user.sub, p)) }, sketch: { ...toolInfo(p, 'sketch'), enabled: p.tools.sketch.enabled && sketchReady() }, palm: { ...toolInfo(p, 'palm'), enabled: p.tools.palm.enabled && palmReady() } }); });
 
 /** Takes the tool's price from the wallet (nothing while it is free). Returns a function that gives the money back. */
 async function charge(req, pricing, key, label) {

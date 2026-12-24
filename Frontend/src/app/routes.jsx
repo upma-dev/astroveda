@@ -21,6 +21,7 @@ const AstroUsers = A('Users')
 const AstroComplaints = A('Complaints')
 const AstroAppRatings = A('AppRatings')
 const AstroHomeTiles = A('HomeTiles')
+const AstroSpecials = A('Specials')
 const AstroConsultChips = A('ConsultChips')
 const AstroList = A('Astrologers')
 const AstroRequests = A('JoiningRequests')
@@ -83,6 +84,9 @@ const UAiAstrologers = U('astrology/AiAstrologers')
 const UHistory = U('History')
 const UKundli = U('astrology/Kundli')
 const UKundliMilan = U('astrology/KundliMilan')
+const UPartnerSketch = U('astrology/PartnerSketch')
+const UPalmReading = U('astrology/PalmReading')
+const UMoleMeaning = U('astrology/MoleMeaning')
 const URashifal = U('astrology/Rashifal')
 const UYearly = U('astrology/Yearly')
 const UAstrologer = U('astrology/AstrologerDetail')
@@ -160,6 +164,7 @@ export default function AppRoutes() {
             <Route path="complaints" element={<AstroComplaints />} />
             <Route path="app-ratings" element={<AstroAppRatings />} />
             <Route path="home-tiles" element={<AstroHomeTiles />} />
+            <Route path="specials" element={<AstroSpecials />} />
             <Route path="consult-chips" element={<AstroConsultChips />} />
             <Route path="astrologers" element={<AstroList />} />
             <Route path="astrologers/requests" element={<AstroRequests />} />
@@ -251,6 +256,9 @@ export default function AppRoutes() {
             <Route path="live/:id" element={<ULive />} />
             <Route path="kundli" element={<UKundli />} />
             <Route path="kundli-milan" element={<UKundliMilan />} />
+            <Route path="partner-sketch" element={<UPartnerSketch />} />
+            <Route path="palm-reading" element={<UPalmReading />} />
+            <Route path="mole-meaning" element={<UMoleMeaning />} />
             <Route path="rashifal" element={<URashifal />} />
             <Route path="yearly/:topic" element={<UYearly />} />
             <Route path="sessions" element={<USessions />} />

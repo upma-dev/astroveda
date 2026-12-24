@@ -1,3 +1,5 @@
+import { PartnerSketch } from '../partnerSketch.model.js';
+import { PalmReading } from '../palmReading.model.js';
 import { KundliRecord } from '../kundliRecord.model.js';
 import { ProductReview } from '../../ecommerce/admin/models/catalog.model.js';
 import { asyncHandler } from '../../../utils/asyncHandler.js';
@@ -96,23 +98,41 @@ export const deleteMe = asyncHandler(async (req, res) => {
   if (await Booking.exists({ customer: id, status: { $in: ['pending', 'accepted'] } })) throw new ApiError(409, 'You have a consultation in progress. Finish or cancel it before deleting your account.');
   if (await Order.exists({ customer: id, status: { $in: ['placed', 'confirmed', 'shipped', 'return_requested'] } })) throw new ApiError(409, 'You have an order on its way. Please wait for it to be delivered before deleting your account.');
   await Customer.updateOne({ _id: id }, { $set: { name: 'Deleted user', phone: `deleted-${id}`, email: '', gender: '', dob: '', birthTime: '', birthPlace: '', city: '', photoUrl: '', addresses: [], familyMembers: [], interests: [], language: '', extraAnswers: {}, status: 'deleted' } });
-  await Promise.all([KundliRecord.deleteMany({ customer: id }), AiMessage.deleteMany({ customer: id }), AiUsage.deleteMany({ customer: id })]);
+  await Promise.all([KundliRecord.deleteMany({ customer: id }), PartnerSketch.deleteMany({ customer: id }), PalmReading.deleteMany({ customer: id }), AiMessage.deleteMany({ customer: id }), AiUsage.deleteMany({ customer: id })]);
   sendResponse(res, 200, 'Your account has been deleted');
 });
 
 // ---------- home / discovery ----------
 // one image per home shortcut, uploaded by the admin (Admin > Global > App customization > Poster & home sections)
 export const TILE_KEYS = ['kundli', 'milan', 'rashifal', 'predictions', 'ai'].map((k) => `tile_${k}`);
-const HOME_TEXT = [...TILE_KEYS, 'aiQuestions', 'popupImage', 'popupTitle', 'popupHeading', 'popupButton', 'plansTitle', 'servicesTitle', 'expertsTitle', 'dailyTitle', 'dailyImage', 'dailyLink'];
-const HOME_FLAGS = ['showPlans', 'showServices', 'showDaily', 'showExperts', 'showStore', 'showTools', 'showAi', 'showSlider', 'showCallChat', 'showPopup', 'showYearly'];
+// the Specials cards: partner sketch, palm reading, mole meanings
+const SPECIAL_IMAGES = ['sketchImage', 'palmImage', 'moleImage'];
+const SPECIAL_TEXT = ['specialsTitle', 'sketchTitle', 'sketchText', 'sketchButton', 'palmTitle', 'palmText', 'palmButton', 'moleTitle', 'moleSubtitle', 'moleText', 'moleButton', ...SPECIAL_IMAGES];
+const HOME_TEXT = [...TILE_KEYS, ...SPECIAL_TEXT, 'aiQuestions', 'popupImage', 'popupTitle', 'popupHeading', 'popupButton', 'plansTitle', 'servicesTitle', 'expertsTitle', 'dailyTitle', 'dailyImage', 'dailyLink'];
+const HOME_FLAGS = ['showPlans', 'showServices', 'showDaily', 'showExperts', 'showStore', 'showTools', 'showAi', 'showSlider', 'showCallChat', 'showPopup', 'showYearly', 'showSketch', 'showPalm', 'showMole'];
 /** Whitelists what the admin's "Home screen" settings expose to the app (text, an image path and on/off switches). */
 const publicHomeConfig = (v = {}) => {
   const out = {};
   for (const k of HOME_TEXT) out[k] = typeof v[k] === 'string' ? v[k].slice(0, 300) : '';
   for (const k of HOME_FLAGS) out[k] = v[k] !== false && v[k] !== 'false';
-  for (const k of ['dailyImage', 'popupImage', ...TILE_KEYS]) if (out[k] && !/^(\/|https?:\/\/)/.test(out[k])) out[k] = '';
+  for (const k of ['dailyImage', 'popupImage', ...TILE_KEYS, ...SPECIAL_IMAGES]) if (out[k] && !/^(\/|https?:\/\/)/.test(out[k])) out[k] = '';
   return out;
 };
+/** For the sketch, palm and mole screens: the admin's card words, and the mole list when the admin saved one. */
+export const specials = asyncHandler(async (_req, res) => {
+  const [home, moles] = await Promise.all(['astrology.home', 'astrology.moles'].map((key) => Setting.findOne({ key }).lean()));
+  const config = publicHomeConfig(home?.value);
+  sendResponse(res, 200, 'OK', { cards: Object.fromEntries(SPECIAL_TEXT.map((k) => [k, config[k]])), moles: cleanMoles(moles?.value) });
+});
+const clip = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+const cleanMoles = (v) => {
+  const areas = (Array.isArray(v?.areas) ? v.areas : []).slice(0, 12).map((a) => ({
+    name: clip(a?.name, 40),
+    spots: (Array.isArray(a?.spots) ? a.spots : []).slice(0, 60).map((s) => ({ place: clip(s?.place, 80), male: clip(s?.male, 400), female: clip(s?.female, 400) })).filter((s) => s.place),
+  })).filter((a) => a.name && a.spots.length);
+  return areas.length ? { areas, note: clip(v?.note, 400) } : null;
+};
+
 /** What the admin changed on the home "Panchang, Reports & Astrology" tiles: name, picture, hidden, group. Admin > Astrology > Home tiles. */
 export const topicConfig = asyncHandler(async (_req, res) => {
   const v = (await Setting.findOne({ key: 'astrology.topics' }).lean())?.value?.topics || {};

@@ -46,7 +46,7 @@ export const publicAPI = {
 // User and vendor apps use the same helpers (the token is picked from the URL prefix).
 export const appAPI = {
   get: (path, params) => api.get(path, { params }).then(unwrap),
-  post: (path, body) => api.post(path, body).then(unwrap),
+  post: (path, body, config) => api.post(path, body, config).then(unwrap), // config: e.g. a longer timeout
   patch: (path, body) => api.patch(path, body).then(unwrap),
   delete: (path, body) => api.delete(path, body ? { data: body } : undefined).then(unwrap),
 }

@@ -43,7 +43,8 @@ router.get('/v1/public/legal', legalList);
 router.get('/v1/public/report/:token', rateLimit({ windowMs: 60_000, max: 20, standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Too many requests. Please wait a minute.' } }), openShared);
 router.get('/v1/public/legal/:slug', legalPage);
 // the chat bot costs money per answer, so each visitor gets a limited number of questions
-router.post('/v1/public/assistant', rateLimit({ windowMs: 60_000, max: 12, standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Too many questions. Please wait a minute.' } }), askAssistant);
+// no login here, so also a daily ceiling for each address (generous: many phones can share one)
+router.post('/v1/public/assistant', rateLimit({ windowMs: 24 * 3_600_000, max: 200, standardHeaders: false, legacyHeaders: false, message: { success: false, message: 'Today\'s chat limit is over. Please try again tomorrow.' } }), rateLimit({ windowMs: 60_000, max: 12, standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Too many questions. Please wait a minute.' } }), askAssistant);
 
 // Auth (admin email+password, user / vendor mobile OTP)
 // DELIVERY BOY (OFF): router.use('/v1/auth/delivery', deliveryAuth);
