@@ -60,5 +60,6 @@ export const renewSession = async (token) => {
   if (!old || old.expiresAt <= new Date() || !(await stillAllowed(old.role, old.sub, old.createdAt))) throw bad();
   const closes = new Date(Date.now() + GRACE_MS);
   if (old.expiresAt > closes) await RefreshToken.updateOne({ _id: old._id }, { $set: { expiresAt: closes } });
+  if (old.role === 'USER') await Customer.updateOne({ _id: old.sub }, { $set: { lastActiveAt: new Date() } }, { timestamps: false });
   return issueSession(old.sub, old.role);
 };

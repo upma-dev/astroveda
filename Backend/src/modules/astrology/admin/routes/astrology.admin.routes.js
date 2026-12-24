@@ -1,3 +1,4 @@
+import { exportCustomers } from '../controllers/customerExport.controller.js';
 import { makeCrud } from '../../../../utils/crud.js';
 import { YearlyRashifal, MuhuratDate } from '../models/astroContent.model.js';
 import { recordList, recordOne, recordDelete, recordRestore, recordPurge, recordPdf } from '../../../user/controllers/kundliRecord.controller.js';
@@ -13,6 +14,7 @@ const router = express.Router();
 
 router.get('/dashboard', c.dashboard);
 
+router.get('/customers/export', exportCustomers);
 mountCrud(router, '/customers', c.customers);
 mountCrud(router, '/astrologers', c.astrologers);
 mountCrud(router, '/categories', c.categories);

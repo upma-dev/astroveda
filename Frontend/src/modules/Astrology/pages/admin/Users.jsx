@@ -1,4 +1,8 @@
-import { PageShell } from '@/shared/components/ui'
+import { useState } from 'react'
+import { Download } from 'lucide-react'
+import { toast } from 'sonner'
+import api, { apiError } from '@/services/api/axios'
+import { Button, PageShell } from '@/shared/components/ui'
 import ResourcePage from '@/shared/components/ResourcePage'
 
 const BASE = '/admin/astrology'
@@ -16,6 +20,7 @@ const config = {
     { key: 'walletBalance', label: 'Wallet', type: 'money' },
     { key: 'status', label: 'Status', type: 'badge' },
   ],
+  exportName: false, // the Excel button above has everything
   canCreate: false,
   canDelete: false,
   fields: [
@@ -36,8 +41,21 @@ const config = {
 }
 
 export default function Users() {
+  const [busy, setBusy] = useState(false)
+  const download = async () => {
+    setBusy(true)
+    try {
+      const res = await api.get(`${BASE}/customers/export`, { responseType: 'blob', timeout: 120000 })
+      const url = URL.createObjectURL(res.data)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `clients-${new Date().toLocaleDateString('en-CA')}.xlsx`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (e) { toast.error(apiError(e, 'Download failed')) } finally { setBusy(false) }
+  }
   return (
-    <PageShell title="Users" subtitle="View registered users, booking history and manage account status">
+    <PageShell title="Users" subtitle="View registered users, booking history and manage account status" actions={<Button variant="gold" loading={busy} onClick={download}><Download className="h-4 w-4" />Download Excel</Button>}>
       <ResourcePage config={config} />
     </PageShell>
   )

@@ -293,18 +293,19 @@ function AiSpecials({ tools, cfg }) {
   const list = SPECIALS.filter((s) => tools?.[s.key]?.enabled && cfg[`show${s.key[0].toUpperCase()}${s.key.slice(1)}`] !== false)
     .map((s) => ({ ...s, title: cfg[`${s.key}Title`] || s.title, text: cfg[`${s.key}Text`] || s.text, cta: cfg[`${s.key}Button`] || s.cta, img: cfg[`${s.key}Image`] || s.img }))
   const mole = cfg.showMole !== false
+  const alone = list.length === 1 // one card lies flat, or its picture would fill the screen
   if (!list.length && !mole) return null
   return (
     <Section title={cfg.specialsTitle || 'Specials'}>
       <div className={cn('grid gap-3', list.length > 1 && 'grid-cols-2')}>
         {list.map(({ key, title, text, cta, to, img, icon: Icon }) => (
-          <Link key={key} to={to} className="group flex flex-col overflow-hidden rounded-3xl bg-white shadow-[0_14px_30px_-18px_rgba(30,27,75,.7)] ring-1 ring-amber-200 transition-transform active:scale-[0.97]">
-            <span className="relative block aspect-[4/3] overflow-hidden bg-amber-50">
-              <img src={img} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+          <Link key={key} to={to} className={cn('group flex overflow-hidden rounded-3xl bg-white shadow-[0_14px_30px_-18px_rgba(30,27,75,.7)] ring-1 ring-amber-200 transition-transform active:scale-[0.97]', alone ? 'items-stretch' : 'flex-col')}>
+            <span className={cn('relative block overflow-hidden bg-amber-50', alone ? 'w-32 shrink-0' : 'aspect-[4/3]')}>
+              <img src={img} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
               <span className="absolute right-2 top-2 rounded-full bg-amber-300 px-2.5 py-0.5 text-[11px] font-bold text-indigo-950 shadow">{tools[key].charge > 0 ? `₹${tools[key].charge}` : 'Free'}</span>
               <span className="absolute bottom-2 left-2 flex h-8 w-8 items-center justify-center rounded-full bg-indigo-950/85 text-amber-300 ring-1 ring-amber-300/60"><Icon className="h-4 w-4" /></span>
             </span>
-            <span className="flex flex-1 flex-col p-3">
+            <span className="flex min-w-0 flex-1 flex-col p-3">
               <b className="font-[Cormorant_Garamond] text-[19px] font-bold leading-none text-indigo-950">{title}</b>
               <span className="mt-1 flex-1 text-[11px] leading-snug text-slate-500">{text}</span>
               <span className="mt-2.5 flex items-center justify-center gap-1 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 py-1.5 text-[12px] font-bold text-indigo-950">{cta}<ChevronRight className="h-3.5 w-3.5" /></span>

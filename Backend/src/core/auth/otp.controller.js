@@ -60,6 +60,8 @@ export const verifyOtp = asyncHandler(async (req, res) => {
     const isNew = intent === 'signup';
     if (isNew) user = await Customer.create({ phone, name: name || 'New User' });
     if (user.status === 'blocked') throw new ApiError(403, 'This account is blocked. Contact support.');
+    const now = new Date();
+    await Customer.updateOne({ _id: user._id }, { $set: { lastLoginAt: now, lastActiveAt: now } }, { timestamps: false });
     return sendResponse(res, 200, isNew ? 'Account created' : 'Login successful', { ...(await issueSession(user._id, role)), profile: user, isNew });
   }
 
