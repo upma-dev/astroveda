@@ -206,7 +206,7 @@ function Shop({ cfg, set }) {
     </div>
   )
   return (
-    <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_24rem]">
+    <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_24rem]">
       <div className="space-y-3">
         <Card title="GST & platform fee">
           <div className="grid gap-3 sm:grid-cols-2">

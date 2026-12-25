@@ -192,7 +192,12 @@ export default function ResourcePage({ config }) {
             </div>
           </div>
         )
-      default: return v === undefined || v === null || v === '' ? '—' : String(v)
+      default: {
+        if (v === undefined || v === null || v === '') return '—'
+        const text = String(v)
+        // a very long value is cut with … so the other columns stay in view; hovering shows all of it
+        return text.length > 60 ? <span title={text} className="inline-block max-w-[min(22rem,55vw)] truncate align-middle">{text}</span> : text
+      }
     }
   }
 

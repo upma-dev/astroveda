@@ -160,7 +160,7 @@ export default function AppCustomization({ page }) {
 
   return (
     <PageShell title={meta.title} subtitle={meta.subtitle}>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_330px]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_330px]">
         <div className="space-y-6">
           {isLoginPage(page) && (
             <Card title="Photos">
@@ -242,7 +242,7 @@ export default function AppCustomization({ page }) {
           <Card className="p-4">
             {meta.partner ? (
               <>
-                <div style={themeVars(cfg.theme.light.partner)} className="overflow-hidden rounded-2xl border border-slate-200 bg-neutral-100 text-xs shadow">
+                <div style={themeVars(cfg.theme.light.partner)} className="light-island overflow-hidden rounded-2xl border border-slate-200 bg-neutral-100 text-xs shadow">
                   <div className="flex">
                     <div className="w-24 space-y-1.5 bg-brand-950 p-2.5 text-white">
                       <p className="font-[Cormorant_Garamond] text-sm font-bold text-gold">Samadhan</p>

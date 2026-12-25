@@ -71,7 +71,7 @@ const config = {
   ],
   columns: [
     astrologerColumns[0],
-    { key: 'category', label: 'Specialization', render: (r) => <div className="max-w-40"><p className="font-medium text-slate-900">{r.category || '—'}</p><p className="text-xs text-slate-500">{r.experience} yrs experience</p></div>, text: (r) => r.category },
+    { key: 'category', label: 'Specialization', render: (r) => <div><p className="font-medium text-slate-900">{r.category || '—'}</p><p className="text-xs text-slate-500">{r.experience} yrs experience</p></div>, text: (r) => r.category },
     {
       key: 'servicesOffered',
       inDetail: true,

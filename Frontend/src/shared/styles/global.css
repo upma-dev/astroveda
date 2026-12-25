@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* Dark mode is opt-in per subtree: add the `dark` class to a wrapper (the user app shell does). */
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.light-island, .light-island *)));
 
 :root {
   font-family: 'Poppins', system-ui, Avenir, Helvetica, Arial, sans-serif;
@@ -98,28 +98,28 @@ body { margin: 0; }
 /* ---------- User app dark theme ----------
    Pages written with plain light utilities (bg-white, text-slate-*, ...) are remapped here so every
    screen follows the theme; the home screen and layout also use explicit dark: variants. */
-.dark { color-scheme: dark; color: #f6f0dd; }
-.dark .bg-white { background-color: #15103a; }
-.dark .bg-slate-50 { background-color: #0d0a29; }
-.dark .bg-slate-100 { background-color: #1e1850; }
-.dark .bg-slate-200 { background-color: #2a2366; }
-.dark .text-slate-900, .dark .text-slate-800, .dark .text-indigo-950 { color: #f6f0dd; }
-.dark .text-slate-700, .dark .text-slate-600 { color: #d4cee9; }
-.dark .text-slate-500 { color: #a69fcc; }
-.dark .text-slate-400 { color: #8d86b8; }
-.dark .text-indigo-700, .dark .text-indigo-600 { color: #f0b440; }
-.dark .bg-indigo-50 { background-color: #251e60; }
-.dark .text-indigo-800, .dark .text-indigo-900 { color: #f0b440; }
-.dark .text-emerald-600, .dark .text-emerald-700, .dark .text-emerald-800 { color: #5ee0a8; }
-.dark .text-rose-600, .dark .text-rose-700 { color: #ff8fa3; }
-.dark .bg-amber-50 { background-color: #3a2c1a; }
-.dark .bg-emerald-50 { background-color: #12332b; }
-.dark .bg-rose-50 { background-color: #3b1626; }
-.dark .border-slate-100, .dark .border-slate-200, .dark .border-slate-300 { border-color: rgba(240, 180, 64, 0.16); }
-.dark .ring-slate-200, .dark .ring-slate-100 { --tw-ring-color: rgba(240, 180, 64, 0.18); }
-.dark .divide-slate-100 > :not(:last-child), .dark .divide-slate-200 > :not(:last-child) { border-color: rgba(240, 180, 64, 0.14); }
-.dark input, .dark select, .dark textarea { background-color: #1b1548; color: #f6f0dd; border-color: rgba(240, 180, 64, 0.22); }
-.dark ::placeholder { color: #8d86b8; }
+.dark:not(:where(.light-island, .light-island *)) { color-scheme: dark; color: #f6f0dd; }
+.dark .bg-white:not(:where(.light-island, .light-island *)) { background-color: #15103a; }
+.dark .bg-slate-50:not(:where(.light-island, .light-island *)) { background-color: #0d0a29; }
+.dark .bg-slate-100:not(:where(.light-island, .light-island *)) { background-color: #1e1850; }
+.dark .bg-slate-200:not(:where(.light-island, .light-island *)) { background-color: #2a2366; }
+.dark .text-slate-900:not(:where(.light-island, .light-island *)), .dark .text-slate-800:not(:where(.light-island, .light-island *)), .dark .text-indigo-950:not(:where(.light-island, .light-island *)) { color: #f6f0dd; }
+.dark .text-slate-700:not(:where(.light-island, .light-island *)), .dark .text-slate-600:not(:where(.light-island, .light-island *)) { color: #d4cee9; }
+.dark .text-slate-500:not(:where(.light-island, .light-island *)) { color: #a69fcc; }
+.dark .text-slate-400:not(:where(.light-island, .light-island *)) { color: #8d86b8; }
+.dark .text-indigo-700:not(:where(.light-island, .light-island *)), .dark .text-indigo-600:not(:where(.light-island, .light-island *)) { color: #f0b440; }
+.dark .bg-indigo-50:not(:where(.light-island, .light-island *)) { background-color: #251e60; }
+.dark .text-indigo-800:not(:where(.light-island, .light-island *)), .dark .text-indigo-900:not(:where(.light-island, .light-island *)) { color: #f0b440; }
+.dark .text-emerald-600:not(:where(.light-island, .light-island *)), .dark .text-emerald-700:not(:where(.light-island, .light-island *)), .dark .text-emerald-800:not(:where(.light-island, .light-island *)) { color: #5ee0a8; }
+.dark .text-rose-600:not(:where(.light-island, .light-island *)), .dark .text-rose-700:not(:where(.light-island, .light-island *)) { color: #ff8fa3; }
+.dark .bg-amber-50:not(:where(.light-island, .light-island *)) { background-color: #3a2c1a; }
+.dark .bg-emerald-50:not(:where(.light-island, .light-island *)) { background-color: #12332b; }
+.dark .bg-rose-50:not(:where(.light-island, .light-island *)) { background-color: #3b1626; }
+.dark .border-slate-100:not(:where(.light-island, .light-island *)), .dark .border-slate-200:not(:where(.light-island, .light-island *)), .dark .border-slate-300:not(:where(.light-island, .light-island *)) { border-color: rgba(240, 180, 64, 0.16); }
+.dark .ring-slate-200:not(:where(.light-island, .light-island *)), .dark .ring-slate-100:not(:where(.light-island, .light-island *)) { --tw-ring-color: rgba(240, 180, 64, 0.18); }
+.dark .divide-slate-100:not(:where(.light-island, .light-island *)) > :not(:last-child), .dark .divide-slate-200:not(:where(.light-island, .light-island *)) > :not(:last-child) { border-color: rgba(240, 180, 64, 0.14); }
+.dark input:not(:where(.light-island, .light-island *)), .dark select:not(:where(.light-island, .light-island *)), .dark textarea:not(:where(.light-island, .light-island *)) { background-color: #1b1548; color: #f6f0dd; border-color: rgba(240, 180, 64, 0.22); }
+.dark ::placeholder:not(:where(.light-island, .light-island *)) { color: #8d86b8; }
 
 /* Soft starfield behind the dark home screen */
 .starfield {

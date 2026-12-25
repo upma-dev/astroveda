@@ -184,7 +184,7 @@ export default function PhonePreview({ screen, cfg, banners, services, mode = 'l
   const shop = screen === 'shop'
   const section = shop ? 'shop' : 'astrology'
   return (
-    <div data-section={section} style={themeVars(cfg.theme[mode]?.[section])} className={cn('mx-auto h-[590px] w-[292px] overflow-hidden rounded-[2.2rem] border-[7px] border-slate-900 bg-slate-50 shadow-2xl dark:bg-[#0a0722]', mode === 'dark' && 'dark')}>
+    <div data-section={section} style={themeVars(cfg.theme[mode]?.[section])} className={cn('mx-auto h-[590px] w-[292px] overflow-hidden rounded-[2.2rem] border-[7px] border-slate-900 bg-slate-50 shadow-2xl dark:bg-[#0a0722]', mode === 'dark' ? 'dark' : 'light-island')}>
       <div className="flex h-full flex-col">
         {screen === 'login' ? <LoginScreen cfg={cfg} /> : screen === 'vendorLogin' || screen === 'astrologerLogin' ? <PartnerLoginScreen cfg={cfg} kind={screen === 'vendorLogin' ? 'vendor' : 'astrologer'} /> : <HomeScreen cfg={cfg} banners={banners} services={services} shop={shop} />}
       </div>

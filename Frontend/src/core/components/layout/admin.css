@@ -50,3 +50,35 @@ body.admin-panel table td .line-clamp-1 {
 @media (max-width: 1600px) {
   body.admin-panel table th, body.admin-panel table td { padding-left: 0.9rem; padding-right: 0.9rem; }
 }
+
+/* ---------- dark theme, in the side menu's navy and gold ----------
+   global.css recolours the plain light classes under .dark; these are the ones only the admin pages use. */
+body.admin-panel.dark { background-color: #0d0a29; }
+body.admin-panel.dark main, body.admin-panel.dark .bg-neutral-100:not(.light-island), body.admin-panel.dark .bg-neutral-200 { background-color: #0d0a29; }
+body.admin-panel.dark header.bg-white { background-color: #15103a; }
+body.admin-panel.dark .bg-neutral-50 { background-color: #1b1548; }
+body.admin-panel.dark .text-neutral-900, body.admin-panel.dark .text-neutral-800, body.admin-panel.dark .text-black { color: #f6f0dd; }
+body.admin-panel.dark .text-neutral-700, body.admin-panel.dark .text-neutral-600 { color: #d4cee9; }
+body.admin-panel.dark .text-neutral-500, body.admin-panel.dark .text-neutral-400 { color: #a69fcc; }
+body.admin-panel.dark .border-neutral-100, body.admin-panel.dark .border-neutral-200, body.admin-panel.dark .border-neutral-300 { border-color: rgba(240, 180, 64, 0.16); }
+body.admin-panel.dark .hover\:bg-slate-50:hover, body.admin-panel.dark .hover\:bg-slate-100:hover,
+body.admin-panel.dark .hover\:bg-neutral-50:hover, body.admin-panel.dark .hover\:bg-neutral-100:hover { background-color: #1e1850; }
+body.admin-panel.dark .hover\:bg-rose-50:hover { background-color: #3b1626; }
+body.admin-panel.dark .hover\:text-black:hover, body.admin-panel.dark .hover\:text-slate-900:hover { color: #f6f0dd; }
+body.admin-panel.dark .bg-indigo-100:not(:where(.light-island *)) { background-color: #2a2366; }
+body.admin-panel.dark .bg-emerald-100:not(:where(.light-island *)) { background-color: #12332b; }
+body.admin-panel.dark .bg-amber-100:not(:where(.light-island *)) { background-color: #3a2c1a; }
+body.admin-panel.dark .bg-rose-100:not(:where(.light-island *)) { background-color: #3b1626; }
+body.admin-panel.dark .bg-sky-50, body.admin-panel.dark .bg-sky-100, body.admin-panel.dark .bg-blue-50, body.admin-panel.dark .bg-violet-50, body.admin-panel.dark .bg-violet-100 { background-color: #1e1f5c; }
+body.admin-panel.dark .text-amber-600, body.admin-panel.dark .text-amber-700, body.admin-panel.dark .text-amber-800, body.admin-panel.dark .text-amber-900 { color: #f6cd6a; }
+body.admin-panel.dark .text-emerald-700, body.admin-panel.dark .text-emerald-800 { color: #5ee0a8; }
+body.admin-panel.dark .text-sky-700, body.admin-panel.dark .text-blue-700, body.admin-panel.dark .text-violet-700 { color: #a9c4ff; }
+/* outline buttons and inputs */
+body.admin-panel.dark input[type='checkbox'], body.admin-panel.dark input[type='radio'] { background-color: revert; }
+body.admin-panel.dark option { background-color: #1b1548; color: #f6f0dd; }
+/* tab switches */
+body.admin-panel.dark .bg-slate-200\/70 { background-color: #1e1850; }
+body.admin-panel.dark .bg-slate-200\/70 > .bg-white { background-color: #3a3080; color: #f6f0dd; }
+/* gold buttons keep navy text; dark warning text on the maroon box */
+body.admin-panel.dark .bg-amber-400.text-indigo-950, body.admin-panel.dark .bg-gold.text-indigo-950, body.admin-panel.dark [class*="from-amber"].text-indigo-950 { color: #140f3a; }
+body.admin-panel.dark .text-rose-800, body.admin-panel.dark .text-rose-900 { color: #ffb3c0; }

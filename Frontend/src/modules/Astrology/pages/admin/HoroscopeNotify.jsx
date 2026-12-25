@@ -39,7 +39,7 @@ export default function HoroscopeNotify() {
           <Button variant="gold" loading={busy} onClick={save}>Save</Button>
         </div>
         <div className="flex items-center justify-center rounded-2xl bg-gradient-to-b from-indigo-950 to-slate-900 p-5">
-          <div className="w-full max-w-xs rounded-2xl bg-white/95 p-3 shadow-lg">
+          <div className="light-island w-full max-w-xs rounded-2xl bg-white/95 p-3 shadow-lg">
             <p className="text-[11px] font-semibold text-slate-500">Astro Samadhan · now</p>
             <p className="mt-1 text-sm font-bold text-slate-900">{sample(cfg.title.trim() || AUTO.title)}</p>
             <p className="mt-0.5 line-clamp-4 text-[13px] leading-snug text-slate-700">{sample(cfg.body.trim() || AUTO.body)}</p>

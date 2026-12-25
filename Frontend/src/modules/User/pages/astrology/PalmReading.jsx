@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Camera, Hand, Loader2, Wallet } from 'lucide-react'
+import { Camera, Hand, Image, Loader2, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { appAPI, apiError } from '@/services/api'
 import useApi from '@/shared/hooks/useApi'
 import { cn } from '@/shared/utils/cn'
 import { PageHead, PriceBadge } from '@user/components/KundliBits'
+import PalmCamera from '@user/components/PalmCamera'
 
 /** Phone photos are large: shrink to at most 1280px JPEG before sending. */
 async function shrink(file) {
@@ -26,6 +27,7 @@ export default function PalmReading() {
   const [hand, setHand] = useState('right')
   const [photo, setPhoto] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [camera, setCamera] = useState(false)
   const [needMoney, setNeedMoney] = useState(false)
   const [r, setR] = useState(null)
   const { data: tools } = useApi('/user/tools')
@@ -34,11 +36,13 @@ export default function PalmReading() {
   const { data: past, reload } = useApi('/user/palm-reading')
   const tool = tools?.palm
 
-  const pick = async (e) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
+  const use = async (file) => {
     if (!file) return
     try { setPhoto(await shrink(file)) } catch { toast.error('This photo could not be opened. Please try another one.') }
+  }
+  const pick = (e) => {
+    use(e.target.files?.[0])
+    e.target.value = ''
   }
   const submit = async () => {
     const body = new FormData()
@@ -71,11 +75,18 @@ export default function PalmReading() {
             <button key={k} type="button" aria-pressed={hand === k} onClick={() => setHand(k)} className={cn('rounded-xl py-2.5 text-[13px] font-semibold ring-1', hand === k ? 'bg-amber-400 text-indigo-950 ring-amber-400' : 'bg-white text-slate-700 ring-amber-200')}>{label}</button>
           ))}
         </div>
-        <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-4 text-[13px] font-semibold text-amber-800">
-          {photo ? <img src={photo.url} alt="Your palm" className="max-h-72 rounded-xl" /> : <Camera className="h-8 w-8" />}
-          {photo ? 'Change photo' : 'Take or choose a photo of your palm'}
-          <input type="file" accept="image/*" className="sr-only" onChange={pick} />
-        </label>
+        <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-4 text-[13px] font-semibold text-amber-800">
+          {photo ? <img src={photo.url} alt="Your palm" className="max-h-72 rounded-xl" /> : <Hand className="h-8 w-8" />}
+          <span>{photo ? 'Change photo' : 'Add a photo of your palm'}</span>
+          <div className="grid w-full grid-cols-2 gap-2">
+            <button type="button" onClick={() => setCamera(true)} className="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2.5 ring-1 ring-amber-300"><Camera className="h-4 w-4" />Take photo</button>
+            <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-white py-2.5 ring-1 ring-amber-300">
+              <Image className="h-4 w-4" />Gallery
+              <input type="file" accept="image/*" className="sr-only" onChange={pick} />
+            </label>
+          </div>
+        </div>
+        {camera && <PalmCamera onClose={() => setCamera(false)} onCapture={(blob) => { setCamera(false); use(blob) }} />}
         <p className="text-[11px] text-slate-500">Your photo is sent to an AI service to be read. We do not save it.</p>
         <button onClick={submit} disabled={!photo || busy || (tool && !tool.enabled)} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 py-3 text-[14px] font-bold text-indigo-950 shadow-md disabled:opacity-60">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Hand className="h-4 w-4" />}{busy ? 'Reading your palm…' : tool?.charge > 0 ? `Read my palm · ₹${tool.charge}` : 'Read my palm'}

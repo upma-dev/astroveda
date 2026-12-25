@@ -154,11 +154,14 @@ export default function EnvKeys() {
           </div>
         </Card></div>
       ))}
-      <div className="sticky bottom-3 flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-lg ring-1 ring-slate-200 sm:flex-row sm:items-center">
-        <span className="text-sm font-semibold text-slate-700">{changed} change{changed === 1 ? '' : 's'}</span>
-        <input type="password" autoComplete="current-password" className={`${inputClass} sm:flex-1`} placeholder="Your admin password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        <Button variant="gold" loading={busy} disabled={!changed || !password} onClick={save}>Save keys</Button>
-      </div>
+      {/* shown only after a key is changed, so it does not cover the page before that */}
+      {changed > 0 && (
+        <div className="sticky bottom-3 flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-lg ring-1 ring-slate-200 sm:flex-row sm:items-center">
+          <span className="text-sm font-semibold text-slate-700">{changed} change{changed === 1 ? '' : 's'}</span>
+          <input type="password" autoComplete="current-password" className={`${inputClass} sm:flex-1`} placeholder="Your admin password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Button variant="gold" loading={busy} disabled={!changed || !password} onClick={save}>Save keys</Button>
+        </div>
+      )}
     </div>
   )
 }

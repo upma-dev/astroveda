@@ -62,7 +62,7 @@ export function RealtimeProvider({ role }) {
     if (Notification.permission === 'granted') registerPush(role).catch((e) => console.warn('push:', e.message))
     else if (Notification.permission === 'default' && !sessionStorage.getItem('as_push_asked')) {
       sessionStorage.setItem('as_push_asked', '1')
-      toast('🔔 Get messages on your phone', { description: 'Turn on notifications to receive them even when the app is closed.', duration: 15000, action: { label: 'Turn on', onClick: () => enablePush(role).then(() => toast.success('Notifications are on')).catch((e) => toast.error(e.message)) } })
+      toast('🔔 Get messages on your phone', { description: 'Turn on notifications to receive them even when the app is closed.', duration: 15000, position: role === 'admin' ? 'bottom-right' : undefined, action: { label: 'Turn on', onClick: () => enablePush(role).then(() => toast.success('Notifications are on')).catch((e) => toast.error(e.message)) } })
     }
   }, [role])
 
