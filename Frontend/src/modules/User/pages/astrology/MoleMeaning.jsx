@@ -1,15 +1,17 @@
 import { useState } from 'react'
-import { Search } from 'lucide-react'
+import { ChevronRight, Search, X } from 'lucide-react'
 import { cn } from '@/shared/utils/cn'
 import { PageHead, field } from '@user/components/KundliBits'
 import useApi from '@/shared/hooks/useApi'
 import { DEFAULT_MOLES, HINDI_MOLES } from '@/shared/data/moles'
+import { moleDetail } from '@/shared/data/moleDetails'
 import { currentLanguage } from '@/i18n/translate'
 
 export default function MoleMeaning() {
   const [who, setWho] = useState('m')
   const [tab, setTab] = useState(0)
   const [q, setQ] = useState('')
+  const [open, setOpen] = useState(null) // the row whose popup is showing
   const word = q.trim().toLowerCase()
   // the admin's own list when one is saved, else the built-in one
   const { data } = useApi('/user/specials')
@@ -43,15 +45,33 @@ export default function MoleMeaning() {
         )}
         <div key={hindi ? 'hi' : 'en'} className="space-y-2" translate={hindi ? 'no' : undefined}>
           {rows.map((r, i) => (
-            <div key={`${r.place}-${i}`} className="rounded-2xl bg-white px-4 py-3 ring-1 ring-amber-200">
-              <p className="text-[13.5px] font-bold text-indigo-950">{r.place}</p>
-              <p className="mt-0.5 text-[12.5px] leading-snug text-slate-600">{who === 'm' ? r.male : r.female}</p>
-            </div>
+            <button key={`${r.place}-${i}`} type="button" onClick={() => setOpen(r)} className="flex w-full items-center gap-2 rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-amber-200">
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13.5px] font-bold text-indigo-950">{r.place}</span>
+                <span className="mt-0.5 block text-[12.5px] leading-snug text-slate-600">{who === 'm' ? r.male : r.female}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-amber-500" />
+            </button>
           ))}
           {!rows.length && <p className="py-6 text-center text-[13px] text-slate-500">Nothing found.</p>}
         </div>
         <p key={hindi ? 'hi' : 'en'} className="text-[11.5px] text-slate-500" translate={hindi ? 'no' : undefined}>{moles.note}</p>
       </div>
+      {open && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-5" onClick={() => setOpen(null)}>
+          <div role="dialog" aria-modal="true" aria-label={open.place} className="max-h-full w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-[16px] font-bold text-indigo-950" translate={hindi ? 'no' : undefined}>{open.place}</p>
+              <button type="button" autoFocus onClick={() => setOpen(null)} aria-label="Close" className="rounded-full bg-amber-50 p-1.5 text-amber-800"><X className="h-4 w-4" /></button>
+            </div>
+            <div key={hindi ? 'hi' : 'en'} translate={hindi ? 'no' : undefined}>
+              <p className="mt-2 rounded-xl bg-amber-50 p-3 text-[13.5px] font-semibold leading-relaxed text-slate-800">{who === 'm' ? open.male : open.female}</p>
+              {moleDetail(open.place, hindi) && <p className="mt-3 text-[13px] leading-relaxed text-slate-700">{moleDetail(open.place, hindi)}</p>}
+              <p className="mt-3 text-[11px] leading-snug text-slate-500">{moles.note}</p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
