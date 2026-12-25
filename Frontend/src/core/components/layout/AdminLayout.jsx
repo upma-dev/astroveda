@@ -13,8 +13,8 @@ export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   useEffect(() => {
-    document.body.classList.add('admin-panel', 'dark')
-    return () => document.body.classList.remove('admin-panel', 'dark')
+    document.body.classList.add('admin-panel')
+    return () => document.body.classList.remove('admin-panel')
   }, [])
 
   return (
