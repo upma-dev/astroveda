@@ -2,7 +2,7 @@ import { useState } from 'react'
 import AstrologerSeller from '@/shared/components/AstrologerSeller'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ChevronRight, Phone, Star, BadgeCheck, MoonStar, Crown, Check, Hand, Heart, Scale, Orbit } from 'lucide-react'
+import { ChevronRight, Phone, Star, BadgeCheck, MoonStar, Crown, Check, Hand, Heart, Scale, Orbit, Search } from 'lucide-react'
 import useApi from '@/shared/hooks/useApi'
 import usePresence from '@/shared/hooks/usePresence'
 import { formatINR, planDuration } from '@/shared/utils/format'
@@ -141,6 +141,9 @@ function QuickActions({ categories, services, ai, tools, cfg, onDaily }) {
   const shortcuts = cfg.showTools !== false ? TOOLS : []
   return (
     <div className="px-4 pt-3">
+      <Link to="/user/astrology/search" className="mb-3 flex items-center gap-2.5 rounded-full bg-white px-4 py-2.5 text-[13px] text-slate-400 shadow-sm ring-1 ring-amber-200">
+        <Search className="h-4 w-4 shrink-0 text-amber-600" />Search kundli, panchang, muhurat…
+      </Link>
       {(shortcuts.length > 0 || onDaily) && <div className={cn('grid gap-1.5', onDaily ? 'grid-cols-5' : 'grid-cols-4')}>
         {shortcuts.map(({ key, label, badge: fixed, tool, to, icon: Icon }) => {
           const img = cfg[`tile_${key}`]

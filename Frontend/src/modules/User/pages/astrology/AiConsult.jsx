@@ -57,7 +57,9 @@ export default function AiConsult() {
   const { state: nav } = useLocation()
   const match = nav?.match?.boy?.dob && nav?.match?.girl?.dob ? nav.match : null
   const matchId = match ? `match-${match.boy.dob.slice(0, 10)}-${match.girl.dob.slice(0, 10)}` : ''
-  const [profile, setProfile] = useState(matchId || 'self')
+  // coming from a Kundli screen: that chart is asked about, whoever it belongs to
+  const chart = nav?.kundli?.dob ? nav.kundli : null
+  const [profile, setProfile] = useState(matchId || (chart ? `kundli-${chart.dob.slice(0, 10)}-${(chart.time || '').slice(0, 5)}` : 'self'))
   const [loaded, setLoaded] = useState(false) // the saved conversation has been read
   const auto = useRef(false)
   const sendRef = useRef(null)
@@ -106,7 +108,7 @@ export default function AiConsult() {
     abort.current = ctrl
     let answered = false
     try {
-      const send = () => fetch(API, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken('user')}` }, body: JSON.stringify({ messages: history.slice(-14), profile, guide: guideId, ...(match && { match }) }) })
+      const send = () => fetch(API, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken('user')}` }, body: JSON.stringify({ messages: history.slice(-14), profile, guide: guideId, ...(match && { match }), ...(chart && { kundli: chart }) }) })
       let res = await send()
       if (res.status === 401 && (await renewToken('user').catch(() => null))) res = await send() // the access token ran out: renewed quietly
       if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).message || 'AI is not available right now.')
@@ -150,7 +152,7 @@ export default function AiConsult() {
 
       <div className="no-scrollbar mb-2 flex gap-2 overflow-x-auto px-4">
         {st.guides?.map((g) => (
-          <button key={g.id} onClick={() => { if (g.id === guideId) return; abort.current?.abort(); setMsgs([]); setQuery({ guide: g.id }, { replace: true }) }} className={cn('shrink-0 rounded-xl px-3 py-1.5 text-left ring-1', g.id === guide.id ? 'bg-indigo-950 text-white ring-indigo-950' : 'bg-white text-slate-700 ring-amber-200')}>
+          <button key={g.id} onClick={() => { if (g.id === guideId) return; abort.current?.abort(); setMsgs([]); setQuery({ guide: g.id }, { replace: true, state: nav }) }} className={cn('shrink-0 rounded-xl px-3 py-1.5 text-left ring-1', g.id === guide.id ? 'bg-indigo-950 text-white ring-indigo-950' : 'bg-white text-slate-700 ring-amber-200')}>
             <span className="flex items-center gap-2">{g.imageUrl && <img src={g.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover" />}<span><b className="block text-[12px]">{g.name}</b><span className="block text-[10px] opacity-70">{g.topic}</span></span></span>
           </button>
         ))}
@@ -159,6 +161,8 @@ export default function AiConsult() {
       <div className="mx-4 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-[12px] shadow-sm ring-1 ring-amber-200/70">
         {match
           ? <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate font-semibold text-indigo-950"><Heart className="h-3.5 w-3.5 shrink-0 fill-rose-500 text-rose-500" /><span className="truncate" translate="no">{match.boy.name || 'Male'} &amp; {match.girl.name || 'Female'} · Kundli Milan</span></span>
+          : chart
+          ? <span className="min-w-0 flex-1 truncate font-semibold text-indigo-950" translate="no">{chart.name || 'This'} · Kundli</span>
           : st.profiles.length > 1
           ? <select value={profile} onChange={(e) => { abort.current?.abort(); setProfile(e.target.value); setMsgs([]) }} className="min-w-0 flex-1 bg-transparent font-semibold text-indigo-950 focus:outline-none">{st.profiles.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
           : <span className="min-w-0 flex-1 truncate font-semibold text-indigo-950">{me.label}</span>}
@@ -166,10 +170,10 @@ export default function AiConsult() {
         <span className={cn('shrink-0 rounded-full px-2 py-0.5 font-bold', out ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700')}>{st.left}/{st.limit} free questions today</span>
       </div>
 
-      {!match && !me.complete && (
+      {!match && !chart && !me.complete && (
         <Link to="/user/profile" className="mx-4 mt-2 block rounded-xl bg-amber-50 p-2.5 text-[12px] text-amber-800">Add your date of birth in Profile so the AI can answer from your chart. Time of birth is not required. <b className="underline">Open Profile</b></Link>
       )}
-      {!match && me.complete && !me.hasPlace && <p className="mx-4 mt-2 rounded-xl bg-amber-50 p-2.5 text-[12px] text-amber-800">Your place of birth did not match a city in our list, so the Ascendant could not be worked out. Enter the nearest large city in Profile.</p>}
+      {!match && !chart && me.complete && !me.hasPlace && <p className="mx-4 mt-2 rounded-xl bg-amber-50 p-2.5 text-[12px] text-amber-800">Your place of birth did not match a city in our list, so the Ascendant could not be worked out. Enter the nearest large city in Profile.</p>}
 
       <div className="flex-1 space-y-3 px-4 py-3">
         {msgs.length === 0 && !out && (

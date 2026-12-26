@@ -3,22 +3,26 @@ import { Link } from 'react-router-dom'
 import { MessageCircle, Phone } from 'lucide-react'
 import { cn } from '@/shared/utils/cn'
 import { t, tv, tHead, noTr } from '@/i18n/astroTerms'
+import { currentLanguage } from '@/i18n/translate'
+import ExtraTab, { AskBox, EXTRA_TABS } from '@user/components/KundliExtraTabs'
 import { NorthChart } from '@user/components/KundliBits'
 import { TOPICS } from '@user/components/yearlyTopics'
 
-const TABS = [['chart', 'Kundli'], ['avakhada', 'Avakhada'], ['lucky', 'Shubh & Ashubh'], ['yogas', 'Yoga & Dosha'], ['dasha', 'Dasha'], ['reading', 'Prediction'], ['reports', 'Reports'], ['pdf', 'Download PDF'], ['ask', 'Ask']]
+const NO_ASK = ['reports', 'pdf', 'ask']
+const TABS = [['chart', 'Kundli'], ['birth', 'Birth Details'], ['panchang', 'Panchang'], ['person', 'Personal Details'], ...EXTRA_TABS, ['avakhada', 'Avakhada'], ['lucky', 'Shubh & Ashubh'], ['yogas', 'Yoga & Dosha'], ['dasha', 'Dasha'], ['reading', 'Prediction'], ['reports', 'Reports'], ['pdf', 'Download PDF'], ['ask', 'Ask']]
 
 const Band = ({ children }) => <div className="bg-amber-400 px-3 py-1.5 text-[13px] font-bold text-indigo-950">{children}</div>
 
 /** A table of label and value rows under an orange band, like the AstroSage Kundli screens. */
 function Table({ title, rows }) {
+  const label = (r) => (currentLanguage() === 'hi' && r.labelHi) || t(r.label)
   return (
     <div className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-amber-200/70">
       <Band>{title}</Band>
       <table className="w-full text-[13px]"><tbody>
         {rows.map((r, i) => (
           <tr key={`${r.label}-${i}`} className={i % 2 ? 'bg-amber-50/50' : ''}>
-            <th {...noTr(t(r.label))} className="w-[46%] px-3 py-2 text-left align-top font-semibold text-slate-800">{t(r.label)}</th>
+            <th {...noTr(label(r))} className="w-[46%] px-3 py-2 text-left align-top font-semibold text-slate-800">{label(r)}</th>
             <td {...noTr(tv(r.label, r.value, r.hi))} className="px-3 py-2 text-slate-700">{tv(r.label, r.value, r.hi)}</td>
           </tr>
         ))}
@@ -119,12 +123,17 @@ export default function KundliTabs({ k, person, pdf, hide = [] }) {
   return (
     <div>
       <div role="tablist" className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 py-2">
-        {TABS.filter(([key]) => !hide.includes(key)).map(([key, label]) => (
+        {TABS.filter(([key]) => !hide.includes(key) && (!['birth', 'panchang', 'person'].includes(key) || k.details) && (!EXTRA_TABS.some(([x]) => x === key) || k.tables)).map(([key, label]) => (
           <button key={key} role="tab" aria-selected={tab === key} onClick={() => open(key)} className={cn('shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold ring-1', tab === key ? 'bg-amber-400 text-indigo-950 ring-amber-400' : 'bg-white text-slate-600 ring-amber-200')}>{t(label)}</button>
         ))}
       </div>
       <div className="space-y-3 px-4 pt-2">
+        {!hide.includes('ask') && !NO_ASK.includes(tab) && <AskBox about={TABS.find(([key]) => key === tab)[1]} person={person} />}
+        {EXTRA_TABS.some(([key]) => key === tab) && <ExtraTab tab={tab} k={k} />}
         {tab === 'chart' && <ChartTab k={k} />}
+        {tab === 'birth' && <Table title="Birth Details" rows={k.details.birth} />}
+        {tab === 'panchang' && <Table title="Panchang at birth" rows={k.details.panchang} />}
+        {tab === 'person' && <Table title="Personal Details" rows={k.details.person} />}
         {tab === 'avakhada' && <Table title="Avakhada Chakra" rows={k.avakhada} />}
         {tab === 'yogas' && (
           <>

@@ -4,6 +4,7 @@ import { ApiError } from '../../../utils/ApiError.js';
 import { sendResponse } from '../../../utils/response.js';
 import { SIGNS, predictionFor } from '../../../utils/jyotish.js';
 import { buildKundli, matchKundli, plainReading } from '../../../utils/kundli.js';
+import { detailedKundli } from '../../../utils/kundliTables.js';
 import { CITY_LIST } from '../../../utils/cities.js';
 import { resolvePlace } from '../places.js';
 import { getPricing, toolPrice } from '../../../core/pricing/pricing.service.js';
@@ -25,7 +26,8 @@ const person = (p, label) => {
   const dob = String(p?.dob || '').slice(0, 10);
   const time = String(p?.time || '').slice(0, 5);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) throw new ApiError(400, `${label}: please enter a valid date of birth`);
-  return { name: String(p?.name || '').trim().slice(0, 60), dob, time };
+  const gender = ['male', 'female'].includes(p?.gender) ? p.gender : '';
+  return { name: String(p?.name || '').trim().slice(0, 60), dob, time, ...(gender && { gender }) };
 };
 
 export const cities = asyncHandler(async (_req, res) => sendResponse(res, 200, 'OK', CITY_LIST.map(({ name, state }) => ({ name, state }))));
@@ -73,7 +75,7 @@ export const kundli = asyncHandler(async (req, res) => {
   let reading;
   try { written = await aiReading(k, p.name); reading = written || plainReading(k); } catch (e) { await refund(); throw e; }
   await remember(req.user.sub, 'kundli', { ...p, place: req.body?.place || '', city }, { reading, ai: Boolean(written) });
-  sendResponse(res, 200, 'OK', { name: p.name, ...k, reading, ai: Boolean(written) });
+  sendResponse(res, 200, 'OK', { name: p.name, ...detailedKundli(k, { ...p, place: city }), reading, ai: Boolean(written) });
 });
 
 /** A report PDF at the price the admin set for PDFs. The same one can be downloaded again free for 24 hours. */

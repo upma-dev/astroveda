@@ -53,6 +53,12 @@ const nowIso = () => new Date();
 
 const page = (title, v, sections, extra = '') => ({ title, note: [v?.note, extra, NOTE].filter(Boolean).join(' '), sections });
 
+/**
+ * Every planet gets one of three words. Good: exalted, in its own sign, or in a house that suits it. Bad: debilitated,
+ * or in the 6th, 8th or 12th without that strength. Average: the rest.
+ */
+const verdict = (title, sub, strong, weak) => (strong ? good(title, sub) : weak ? row(title, sub, 'Bad', 'bad') : row(title, sub, 'Average', 'warn'));
+
 // ---------- life ----------
 const AREAS = [[1, 'Self and health'], [2, 'Wealth and family'], [4, 'Home and peace of mind'], [5, 'Children and education'], [7, 'Marriage and partnership'], [10, 'Career and status'], [11, 'Gains and friends']];
 function life(v) {
@@ -266,7 +272,8 @@ function lalkitabTeva(v) {
     const h = v.at(p.signNo);
     const own = PAKKA[p.name]?.includes(h);
     const dg = dignity(p.name, p.signNo);
-    return (own || dg === 'exalted' || dg === 'in its own sign' ? good : row)(`${p.name} in house ${h} (${p.sign})`, `${cap(KARAKA[p.name])}. ${area(h)}.${own ? ' This is a pakka ghar of the planet in Lal Kitab, so it is strong.' : ''}${dg ? ` ${cap(p.name)} is ${dg}.` : ''}${p.retro && p.name !== 'Rahu' && p.name !== 'Ketu' ? ' Retrograde.' : ''}`, ...(own ? ['Strong', 'good'] : []));
+    const strong = own || dg === 'exalted' || dg === 'in its own sign';
+    return verdict(`${p.name} in house ${h} (${p.sign})`, `${cap(KARAKA[p.name])}. ${area(h)}.${own ? ' This is a pakka ghar of the planet in Lal Kitab, so it is strong.' : ''}${dg ? ` ${cap(p.name)} is ${dg}.` : ''}${p.retro && p.name !== 'Rahu' && p.name !== 'Ketu' ? ' Retrograde.' : ''}`, strong, dg === 'debilitated' || [6, 8, 12].includes(h));
   });
   const empty = Array.from({ length: 12 }, (_, i) => i + 1).filter((h) => !k.planets.some((p) => v.at(p.signNo) === h));
   return page('Lal Kitab Teva', v, [
@@ -322,7 +329,7 @@ function grahaVichar(v) {
       const strong = dg === 'exalted' || dg === 'in its own sign' || GOOD[p.name]?.includes(h);
       const weak = dg === 'debilitated' || [6, 8, 12].includes(h);
       const text = `${p.name} in ${p.sign} (${p.degree}°) in house ${h}, the house of ${HOUSE_AREA[h - 1]}. ${p.name} stands for ${KARAKA[p.name]}.${dg ? ` It is ${dg}.` : ''}${p.retro && !['Rahu', 'Ketu'].includes(p.name) ? ' It is retrograde: its results come late and from inside.' : ''} In ${p.nakshatra} nakshatra.`;
-      return (weak && !strong ? care : good)(`${p.name}`, text, weak && !strong ? 'Needs care' : strong ? 'Strong' : 'Average');
+      return verdict(p.name, text, strong, weak);
     }),
   }]);
 }

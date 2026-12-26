@@ -151,7 +151,7 @@ export function sadeSati(moonSignIdx, born, years = 90) {
 }
 
 // ---------- friendship ----------
-const NATURAL = {
+export const NATURAL = {
   Sun: [['Moon', 'Mars', 'Jupiter'], ['Venus', 'Saturn']], Moon: [['Sun', 'Mercury'], []], Mars: [['Sun', 'Moon', 'Jupiter'], ['Mercury']],
   Mercury: [['Sun', 'Venus'], ['Moon']], Jupiter: [['Sun', 'Moon', 'Mars'], ['Mercury', 'Venus']], Venus: [['Mercury', 'Saturn'], ['Sun', 'Moon']],
   Saturn: [['Mercury', 'Venus'], ['Sun', 'Moon', 'Mars']],

@@ -6,7 +6,7 @@
  */
 import * as Astronomy from 'astronomy-engine';
 import { SIGNS, ayanamsa } from './jyotish.js';
-import { NAKSHATRAS, ascendant } from './kundli.js';
+import { NAKSHATRAS, ascendant, parseBirth } from './kundli.js';
 
 const MIN = 60_000;
 const HOUR = 3_600_000;
@@ -597,4 +597,115 @@ export function panchangTopic(topic, { date, month, year, place }) {
   if (DATE_PAGES[topic]) return parseDate(date) ? DATE_PAGES[topic](date, place || DELHI) : null;
   if (MONTH_PAGES[topic]) return MONTH_PAGES[topic](month, place || DELHI);
   return YEAR_PAGES[topic](year);
+}
+
+// ---------- birth details, the panchang of the birth moment and personal details (Kundli tabs) ----------
+const two = (n) => String(n).padStart(2, '0');
+/** 75943 seconds -> "21:05:43" */
+const hms = (seconds) => { const s = Math.round(Math.abs(seconds)); return `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; };
+const timeOfDay = (d) => ist(d).toISOString().slice(11, 19);
+const WEEKDAYS_HI = ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'];
+const GENDER = { male: ['Male', 'पुरुष'], female: ['Female', 'स्त्री'] };
+const NEED_TIME = ['Needs birth time', 'जन्म समय चाहिए'];
+const NEED_PLACE = ['Needs birth place', 'जन्म स्थान चाहिए'];
+
+/** Completed years, months and days from the date of birth to today (India). */
+function ageOn(dob, today) {
+  const [y, m, d] = parseDate(dob);
+  const [ty, tm, td] = parseDate(today);
+  let years = ty - y;
+  let months = tm - m;
+  let days = td - d;
+  if (days < 0) { months -= 1; days += new Date(Date.UTC(ty, tm - 1, 0)).getUTCDate(); }
+  if (months < 0) { years -= 1; months += 12; }
+  return [years, months, Math.max(0, days)];
+}
+
+/** Adds `details` ({ birth, panchang, person }: rows of { label, labelHi, value, hi }) to a kundli made by buildKundli. */
+export function withBirthDetails(k, { name, gender, dob, time, place } = {}) {
+  const parsed = k && parseBirth(dob, time);
+  if (!parsed) return k;
+  const { born, timeKnown } = parsed;
+  const lat = place?.lat;
+  const lon = place?.lon ?? place?.lng;
+  const hasPlace = Number.isFinite(lat) && Number.isFinite(lon);
+  const day = hasPlace ? sunTimes(dob, { lat, lon }) : null;
+
+  // the Hindu day runs from sunrise to sunrise: a birth before it belongs to the day before
+  const beforeSunrise = Boolean(day && timeKnown && born < day.rise);
+  const hinduDay = beforeSunrise ? sunTimes(iso(new Date(midnight(dob).getTime() - 12 * HOUR)), { lat, lon }) : day;
+  const weekday = new Date(`${dob}T00:00:00Z`).getUTCDay();
+  const hinduWeekday = (weekday + (beforeSunrise ? 6 : 0)) % 7;
+
+  const tithi = tithiAt(born);
+  const nak = nakAt(born);
+  const pada = Math.floor((sidMoon(born) % NAK) / (NAK / 4)) + 1;
+
+  const row = (label, labelHi, value, hi) => ({ label, labelHi, value, ...(hi && { hi }) });
+  const timed = (label, labelHi, make) => (timeKnown ? row(label, labelHi, make()) : row(label, labelHi, ...NEED_TIME));
+  const placed = (label, labelHi, make) => (hasPlace && day ? row(label, labelHi, make()) : row(label, labelHi, ...NEED_PLACE));
+
+  const date = dob.split('-').reverse().join('/');
+  const sex = GENDER[gender];
+  const correction = hasPlace ? (lon - 82.5) * 240 : 0; // seconds between India time and the local mean time
+  const clockSeconds = timeKnown ? Number(time.slice(0, 2)) * 3600 + Number(time.slice(3)) * 60 : 0;
+  const ay = ayanamsa(born);
+  const ayText = `${two(Math.floor(ay))}°${two(Math.floor((ay * 60) % 60))}'${two(Math.floor((ay * 3600) % 60))}"`;
+  const [years, months, days] = ageOn(dob, iso(new Date()));
+  const manglik = k.yogas.find((r) => r.label === 'Mangal Dosh vivechan')?.value || 'Absent'; // as on the Yoga & Dosha tab
+  const bhogya = k.avakhada.find((r) => r.label === 'Dasha Bhogya')?.value || '';
+
+  const tithiRow = row('Tithi', 'तिथि', tithiName(tithi));
+  const pakshaRow = row('Paksha', 'पक्ष', paksha(tithi));
+  const yogaRow = row('Yoga', 'योग', YOGA[yogaAt(born) % 27]);
+  const karanaRow = row('Karana', 'करण', karanaName(karanaAt(born)));
+  const hinduDayRow = row('Hindu day', 'हिन्दू दिन', WEEKDAYS[hinduWeekday], WEEKDAYS_HI[hinduWeekday]);
+  const sunriseRow = placed('Sunrise', 'सूर्योदय', () => timeOfDay(day.rise));
+  const sunsetRow = placed('Sunset', 'सूर्यास्त', () => timeOfDay(day.set));
+  const genderRows = sex ? [row('Gender', 'लिंग', ...sex)] : [];
+  const birthPlace = hasPlace ? row('Birth place', 'जन्म स्थान', place.name) : row('Birth place', 'जन्म स्थान', ...NEED_PLACE);
+
+  return {
+    ...k,
+    details: {
+      birth: [
+        ...(name ? [row('Name', 'नाम', name)] : []),
+        row('Date', 'दिनांक', date),
+        timed('Time', 'समय', () => `${time}:00`),
+        birthPlace,
+        ...genderRows,
+        row('Ayanamsa', 'अयनांश', `Lahiri (${ayText})`, `लाहिरी (${ayText})`),
+        row('DST', 'डीएसटी', '0'),
+        row('Mangal Dosh', 'मंगल दोष', manglik),
+        row('Rashi', 'राशि', k.moonSign.sign),
+        row('Age', 'आयु', `${years} years ${months} months ${days} days`, `${years} वर्ष ${months} माह ${days} दिन`),
+        row('Dasha Bhogya', 'दशा भोग्य', bhogya),
+      ],
+      panchang: [
+        pakshaRow, tithiRow,
+        row('Nakshatra', 'नक्षत्र', `${NAKSHATRAS[nak]} (${pada})`),
+        hinduDayRow,
+        row('English day', 'अंग्रेज़ी दिन', WEEKDAYS[weekday], WEEKDAYS_HI[weekday]),
+        yogaRow, karanaRow, sunriseRow, sunsetRow,
+      ],
+      person: [
+        ...genderRows,
+        row('Birth date', 'जन्म दिनांक', date),
+        timed('Birth time', 'जन्म समय', () => `${time}:00`),
+        row('Birth day', 'जन्म दिन', WEEKDAYS[weekday], WEEKDAYS_HI[weekday]),
+        // time from sunrise in ghati-pal-vipal: 60 ghati make a day, so one ghati is 24 minutes
+        !timeKnown ? row('Ishtkaal', 'इष्टकाल', ...NEED_TIME) : placed('Ishtkaal', 'इष्टकाल', () => hms(((born - hinduDay.rise) / 1000) * 2.5).replaceAll(':', '-')),
+        birthPlace,
+        row('Time zone', 'टाइम ज़ोन', '5.5'),
+        placed('Latitude', 'अक्षांश', () => `${Math.abs(lat).toFixed(2)}° ${lat < 0 ? 'S' : 'N'}`),
+        placed('Longitude', 'रेखांश', () => `${Math.abs(lon).toFixed(2)}° ${lon < 0 ? 'W' : 'E'}`),
+        placed('Local time correction', 'स्थानीय समय संशोधन', () => `${correction < 0 ? '-' : '+'}${hms(correction)}`),
+        row('War time correction', 'युद्ध कालिक संशोधन', '00:00:00'),
+        !timeKnown ? row('Local mean time', 'स्थानीय औसत समय', ...NEED_TIME) : placed('Local mean time', 'स्थानीय औसत समय', () => hms((clockSeconds + correction + 86_400) % 86_400)),
+        timed('Birth time (GMT)', 'जन्म समय - जीएमटी', () => timeOfDay(new Date(born.getTime() - IST))),
+        tithiRow, hinduDayRow, pakshaRow, yogaRow, karanaRow, sunriseRow, sunsetRow,
+        placed('Day duration', 'दिन अवधि', () => hms((day.set - day.rise) / 1000)),
+      ],
+    },
+  };
 }

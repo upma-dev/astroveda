@@ -2,6 +2,7 @@ import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { ApiError } from '../../../utils/ApiError.js';
 import { sendResponse } from '../../../utils/response.js';
 import { buildKundli, matchKundli, plainReading } from '../../../utils/kundli.js';
+import { detailedKundli } from '../../../utils/kundliTables.js';
 import { getPricing, toolPrice } from '../../../core/pricing/pricing.service.js';
 import { Customer } from '../../astrology/admin/models/customer.model.js';
 import { detailedKundliPdf, milanPdf } from '../../../core/mail/kundliReport.js';
@@ -62,7 +63,7 @@ export const savedOne = asyncHandler(async (req, res) => {
     return sendResponse(res, 200, 'OK', { kind: r.kind, input: r.input, result: { ...m, boy: { ...m.boy, name: boy.name }, girl: { ...m.girl, name: girl.name } } });
   }
   const k = buildKundli({ ...r.input, place: r.input.city });
-  return sendResponse(res, 200, 'OK', { kind: r.kind, input: r.input, result: { name: r.input.name, ...k, reading: r.reading || plainReading(k), ai: r.ai } });
+  return sendResponse(res, 200, 'OK', { kind: r.kind, input: r.input, result: { name: r.input.name, ...detailedKundli(k, { ...r.input, place: r.input.city }), reading: r.reading || plainReading(k), ai: r.ai } });
 });
 
 export const forget = asyncHandler(async (req, res) => {

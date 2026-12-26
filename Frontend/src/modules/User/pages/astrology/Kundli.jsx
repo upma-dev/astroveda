@@ -13,7 +13,7 @@ import { askAppRating, RateAppButton } from '@user/components/AppRating'
 import { toast } from 'sonner'
 import { appAPI, apiError } from '@/services/api'
 import useApi from '@/shared/hooks/useApi'
-import { PageHead, PriceBadge, BirthFields, emptyPerson } from '@user/components/KundliBits'
+import { PageHead, PriceBadge, BirthFields, emptyPerson, field } from '@user/components/KundliBits'
 
 export default function Kundli() {
   const [p, setP] = useState(emptyPerson)
@@ -25,7 +25,7 @@ export default function Kundli() {
   const tool = tools?.kundli
   useEffect(() => {
     if (!savedId) return
-    appAPI.get(`/user/kundli/saved/${savedId}`).then(({ input, result }) => { setP({ name: input.name, dob: input.dob, time: input.time, place: input.place }); setK(result) }).catch((e) => toast.error(apiError(e)))
+    appAPI.get(`/user/kundli/saved/${savedId}`).then(({ input, result }) => { setP({ name: input.name, dob: input.dob, time: input.time, place: input.place, gender: input.gender || '' }); setK(result) }).catch((e) => toast.error(apiError(e)))
   }, [savedId])
 
   const [deleting, setDeleting] = useState(false)
@@ -70,6 +70,7 @@ export default function Kundli() {
       <form onSubmit={submit} className="mx-4 mt-2 space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-amber-200/70">
         <div className="flex items-center justify-between"><span className="text-[12px] text-slate-500">Enter your own or anyone else's birth details</span><PriceBadge tool={tool} /></div>
         <BirthFields value={p} onChange={setP} withPlace />
+        <select className={field} aria-label="Gender" value={p.gender || ''} onChange={(e) => setP({ ...p, gender: e.target.value })}><option value="">Gender (optional)</option><option value="male">Male</option><option value="female">Female</option></select>
         <motion.button whileTap={{ scale: 0.97 }} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 py-3 text-[14px] font-bold text-indigo-950 shadow-md disabled:opacity-60">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KundliIcon className="h-4 w-4" />}{busy ? 'Generating Kundli…' : tool?.charge > 0 ? `Generate Kundli · ₹${tool.charge}` : 'Generate Kundli'}
         </motion.button>

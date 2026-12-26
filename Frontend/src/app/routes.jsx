@@ -87,6 +87,7 @@ const UKundliMilan = U('astrology/KundliMilan')
 const UPartnerSketch = U('astrology/PartnerSketch')
 const UPalmReading = U('astrology/PalmReading')
 const UMoleMeaning = U('astrology/MoleMeaning')
+const USearch = U('astrology/Search')
 const URashifal = U('astrology/Rashifal')
 const UYearly = U('astrology/Yearly')
 const UAstrologer = U('astrology/AstrologerDetail')
@@ -259,6 +260,7 @@ export default function AppRoutes() {
             <Route path="partner-sketch" element={<UPartnerSketch />} />
             <Route path="palm-reading" element={<UPalmReading />} />
             <Route path="mole-meaning" element={<UMoleMeaning />} />
+            <Route path="search" element={<USearch />} />
             <Route path="rashifal" element={<URashifal />} />
             <Route path="yearly/:topic" element={<UYearly />} />
             <Route path="sessions" element={<USessions />} />

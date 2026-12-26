@@ -1,0 +1,126 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Send } from 'lucide-react'
+import { cn } from '@/shared/utils/cn'
+import { t, tHead, noTr } from '@/i18n/astroTerms'
+import { currentLanguage } from '@/i18n/translate'
+import { NorthChart } from '@user/components/KundliBits'
+
+const hindi = () => currentLanguage() === 'hi'
+/** Our own Hindi word when there is one, so the translator leaves it alone. */
+const say = (en, hi) => (hindi() ? hi : en)
+
+/** The box above each tab: a question about this Kundli, answered by the AI astrologer. */
+export function AskBox({ about, person }) {
+  const navigate = useNavigate()
+  const [q, setQ] = useState('')
+  const question = q.trim()
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (question) navigate(`/user/astrology/ai?ask=${encodeURIComponent(question)}`, { state: { kundli: person } }) }} className="flex items-center gap-2 rounded-full bg-white p-1.5 pl-4 shadow-sm ring-1 ring-amber-300">
+      <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={500} placeholder={say(`Ask about ${about}`, `${t(about)} के बारे में पूछें`)} aria-label="Ask about this Kundli" className="min-w-0 flex-1 bg-transparent text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none" />
+      <button disabled={!question} aria-label="Send" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-amber-300 to-amber-500 text-indigo-950 disabled:opacity-40"><Send className="h-4 w-4" /></button>
+    </form>
+  )
+}
+
+const Name = ({ children, className }) => <span {...noTr(t(children))} className={className}>{t(children)}</span>
+
+function Card({ title, note, children }) {
+  return (
+    <div className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-amber-200/70">
+      <div className="bg-amber-400 px-3 py-1.5 text-[13px] font-bold text-indigo-950">{title}</div>
+      <div className="overflow-x-auto">{children}</div>
+      {note && <p className="px-3 py-2 text-[11px] text-slate-400">{note}</p>}
+    </div>
+  )
+}
+
+function Grid({ head, rows }) {
+  return (
+    <table className="w-full text-center text-[11px] text-slate-700">
+      <thead><tr className="text-slate-500">{head.map((h, i) => <th key={i} className="px-1 py-1.5 font-semibold">{h}</th>)}</tr></thead>
+      <tbody>{rows.map((cells, i) => <tr key={i} className={i % 2 ? 'bg-amber-50/50' : ''}>{cells.map((c, j) => <td key={j} className={cn('px-1 py-1.5', j === 0 && 'font-semibold text-slate-800')}>{c}</td>)}</tr>)}</tbody>
+    </table>
+  )
+}
+
+const NeedsTime = () => <p className="rounded-xl bg-amber-50 p-2.5 text-[12px] text-amber-800">This table needs the exact time and place of birth. Add both and make the Kundli again.</p>
+
+function Chalit({ data }) {
+  if (!data) return <NeedsTime />
+  const spot = (p) => <><Name>{p.sign}</Name> {p.degree}</>
+  return (
+    <>
+      <Card title="Chalit table" note="Sripati houses: the middle of the 1st house is the Ascendant and of the 10th the midheaven.">
+        <Grid head={[tHead('House'), say('Begins', 'भाव आरम्भ'), say('Middle', 'भाव मध्य')]} rows={data.houses.map((h) => [h.house, spot(h.start), spot(h.mid)])} />
+      </Card>
+      <Card title="Planets in Chalit">
+        <Grid head={[tHead('Planet'), say('Rashi chart house', 'लग्न कुंडली भाव'), say('Chalit house', 'चलित भाव')]} rows={data.planets.map((p) => [<Name>{p.name}</Name>, p.rashiHouse, <b className={p.rashiHouse !== p.chalitHouse ? 'text-rose-600' : ''}>{p.chalitHouse}</b>])} />
+      </Card>
+    </>
+  )
+}
+
+function Drishti({ data }) {
+  if (!data) return <NeedsTime />
+  return (
+    <Card title="Aspects on the house middles" note="Parashara drishti in virupas: 60 is a full aspect, 0 is none.">
+      <Grid head={[tHead('House'), ...data.planets.map((p) => <Name>{p}</Name>)]} rows={data.rows.map((r) => [r.house, ...r.values.map((v) => <span className={cn(v >= 45 && 'rounded bg-emerald-100 px-1 font-bold text-emerald-700', !v && 'text-slate-300')}>{v}</span>)])} />
+    </Card>
+  )
+}
+
+function Ashtak({ data }) {
+  if (!data) return <NeedsTime />
+  return (
+    <Card title="Ashtakavarga" note="Points (bindu) of each planet in each sign. The last column is the Sarvashtakavarga total; 28 or more is strong.">
+      <Grid head={[tHead('Sign'), ...data.planets.map((p) => <Name>{p}</Name>), say('Total', 'कुल')]} rows={data.rows.map((r) => [<Name>{r.sign}</Name>, ...r.points, <b className={r.total >= 28 ? 'text-emerald-700' : 'text-rose-600'}>{r.total}</b>])} />
+    </Card>
+  )
+}
+
+function Karakamsha({ data, signsChart }) {
+  return (
+    <>
+      <div className="rounded-xl bg-white p-3 text-[13px] text-slate-700 shadow-sm ring-1 ring-amber-200/70">
+        {say('Atmakaraka', 'आत्मकारक')}: <b><Name>{data.atma}</Name></b> · {say('Karakamsha sign', 'कारकांश राशि')}: <b><Name>{data.sign}</Name></b>
+      </div>
+      <NorthChart signsChart={signsChart} ascSign={data.signNo} />
+      <p className="text-[11px] text-slate-400">The Karakamsha sign is taken as the first house, with the planets in their birth chart signs.</p>
+      <Card title="Chara Karakas (Jaimini)">
+        <Grid head={[say('Karaka', 'कारक'), tHead('Planet'), tHead('Sign'), tHead('Degree')]} rows={data.karakas.map((k) => [say(k.karaka, k.karakaHi), <Name>{k.planet}</Name>, <Name>{k.sign}</Name>, k.degree])} />
+      </Card>
+    </>
+  )
+}
+
+const RELATION = { 2: ['Best friend', 'अतिमित्र', 'अमि'], 1: ['Friend', 'मित्र', 'मि'], 0: ['Neutral', 'सम', 'सम'], '-1': ['Enemy', 'शत्रु', 'श'], '-2': ['Bitter enemy', 'अतिशत्रु', 'अश'] }
+const SHORT_EN = { 2: 'BF', 1: 'F', 0: 'N', '-1': 'E', '-2': 'BE' }
+
+function Maitri({ data }) {
+  const planets = data.map((r) => r.planet)
+  const rows = (kind) => data.map((r) => [<Name>{r.planet}</Name>, ...planets.map((p) => {
+    const value = r.others.find((o) => o.planet === p)?.[kind]
+    if (value === undefined) return <span className="text-slate-300">—</span>
+    return <span translate="no" title={say(...RELATION[value])} className={value > 0 ? 'text-emerald-700' : value < 0 ? 'text-rose-600' : 'text-slate-500'}>{say(SHORT_EN[value], RELATION[value][2])}</span>
+  })])
+  const head = [tHead('Planet'), ...planets.map((p) => <Name>{p}</Name>)]
+  const key = say('F friend, N neutral, E enemy, BF best friend, BE bitter enemy. Read across the row.', 'मि मित्र, सम, श शत्रु, अमि अतिमित्र, अश अतिशत्रु। पंक्ति की तरफ़ से पढ़ें।')
+  return (
+    <>
+      <Card title="Natural friendship (Naisargik)"><Grid head={head} rows={rows('natural')} /></Card>
+      <Card title="Friendship in this chart (Tatkalik)"><Grid head={head} rows={rows('temporary')} /></Card>
+      <Card title="Five-fold friendship (Panchadha)" note={key}><Grid head={head} rows={rows('compound')} /></Card>
+    </>
+  )
+}
+
+export const EXTRA_TABS = [['chalit', 'Chalit Table'], ['drishti', 'House Aspects'], ['ashtak', 'Ashtakavarga'], ['karak', 'Karakamsha'], ['maitri', 'Friendship Chart']]
+
+export default function ExtraTab({ tab, k }) {
+  if (tab === 'chalit') return <Chalit data={k.tables.chalit} />
+  if (tab === 'drishti') return <Drishti data={k.tables.drishti} />
+  if (tab === 'ashtak') return <Ashtak data={k.tables.ashtak} />
+  if (tab === 'karak') return <Karakamsha data={k.tables.karak} signsChart={k.signsChart} />
+  return <Maitri data={k.tables.maitri} />
+}
