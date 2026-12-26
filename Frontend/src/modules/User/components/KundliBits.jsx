@@ -91,26 +91,36 @@ export function BirthFields({ value, onChange, withPlace = false, label, saved =
 export const emptyPerson = { name: '', dob: '', time: '', place: '' }
 
 // ---------- North Indian chart ----------
-const HI = { Sun: 'सू', Moon: 'चं', Mars: 'मं', Mercury: 'बु', Jupiter: 'गु', Venus: 'शु', Saturn: 'श', Rahu: 'रा', Ketu: 'के' }
+const HI = { Sun: 'सू', Moon: 'चं', Mars: 'मं', Mercury: 'बु', Jupiter: 'गु', Venus: 'शु', Saturn: 'श', Rahu: 'रा', Ketu: 'के', Uranus: 'यू', Neptune: 'ने', Pluto: 'प्लू', Lagna: 'ल' }
 export const planetHi = (n) => HI[n] || n
+const COLOR = { Sun: '#dc2626', Moon: '#dc2626', Mars: '#14532d', Mercury: '#1d4ed8', Jupiter: '#a21caf', Venus: '#15803d', Saturn: '#b91c1c', Rahu: '#991b1b', Ketu: '#b45309', Uranus: '#e11d48', Neptune: '#1e1b4b', Pluto: '#111827', Lagna: '#ea580c' }
 // centre of each house (1 to 12) for the sign number and the planets, in a 400 x 400 box
 const POS = [[200, 95], [105, 45], [45, 105], [100, 200], [45, 295], [105, 355], [200, 305], [295, 355], [355, 295], [300, 200], [355, 105], [295, 45]]
 const SIGN_POS = [[200, 150], [105, 70], [70, 105], [150, 200], [70, 295], [105, 330], [200, 250], [295, 330], [330, 295], [250, 200], [330, 105], [295, 70]]
 
-export function NorthChart({ signsChart, ascSign }) {
+/** Pass `signsChart` and `ascSign`, or `houses`: the sign number and planets of each of the 12 houses in order. */
+export function NorthChart({ signsChart, ascSign, houses }) {
+  const cells = houses || POS.map((_, i) => {
+    const signNo = ((ascSign - 1 + i) % 12) + 1
+    return { signNo, planets: signsChart.find((s) => s.signNo === signNo)?.planets || [] }
+  })
   return (
     <svg viewBox="0 0 400 400" className="w-full rounded-2xl bg-[#fffaf0] ring-1 ring-amber-300" role="img" aria-label="Kundli chart">
       <g fill="none" stroke="#b45309" strokeWidth="1.6">
         <rect x="4" y="4" width="392" height="392" /><path d="M4 4L396 396M396 4L4 396M200 4L396 200L200 396L4 200Z" />
       </g>
-      {POS.map(([x, y], i) => {
-        const signNo = ((ascSign - 1 + i) % 12) + 1
-        const pl = signsChart.find((s) => s.signNo === signNo)?.planets || []
+      {cells.map(({ signNo, planets: pl }, i) => {
+        const [x, y] = POS[i]
         const [sx, sy] = SIGN_POS[i]
+        // the wide triangles at the top and bottom take three in a row, so a crowded house stays inside its lines
+        // the narrow ones at the sides stack them in one column, clear of the sign number
+        const side = [2, 4, 8, 10].includes(i)
+        const cols = side ? (pl.length > 4 ? 2 : 1) : pl.length > 4 && [1, 5, 7, 11].includes(i) ? 3 : Math.min(2, pl.length)
+        const rows = Math.ceil(pl.length / (cols || 1))
         return (
-          <g key={i} textAnchor="middle">
+          <g key={i} textAnchor="middle" dominantBaseline="middle">
             <text x={sx} y={sy} fontSize="13" fill="#9a3412" fontWeight="700">{signNo}</text>
-            {pl.map((p, j) => <text key={p} x={x + (pl.length === 1 ? 0 : j % 2 ? 15 : -15)} y={y + Math.floor(j / 2) * 17 - (pl.length > 2 ? 6 : 0)} fontSize="14" fill="#1e1b4b" fontWeight="600">{planetHi(p)}</text>)}
+            {pl.map((p, j) => <text key={p} translate="no" x={x + (side ? (x < 200 ? -10 : 10) : 0) + ((j % cols) - (Math.min(cols, pl.length - Math.floor(j / cols) * cols) - 1) / 2) * 24} y={y + (Math.floor(j / cols) - (rows - 1) / 2) * 16} fontSize="14" fill={COLOR[p] || '#1e1b4b'} fontWeight="600">{planetHi(p)}</text>)}
           </g>
         )
       })}

@@ -9,6 +9,7 @@ const list = (names, hi) => Object.fromEntries(names.split('|').map((n, i) => [n
 
 const HI = {
   ...list('Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu', 'सूर्य|चंद्र|मंगल|बुध|बृहस्पति|शुक्र|शनि|राहु|केतु'),
+  Uranus: 'यूरेनस', Neptune: 'नेपच्यून', Pluto: 'प्लूटो',
   ...list('Aries|Taurus|Gemini|Cancer|Leo|Virgo|Libra|Scorpio|Sagittarius|Capricorn|Aquarius|Pisces', 'मेष|वृषभ|मिथुन|कर्क|सिंह|कन्या|तुला|वृश्चिक|धनु|मकर|कुंभ|मीन'),
   ...list('Mesha|Vrishabha|Vrishabh|Mithuna|Mithun|Karka|Kark|Simha|Kanya|Tula|Vrishchika|Vrishchik|Dhanu|Makara|Makar|Kumbha|Kumbh|Meena|Meen', 'मेष|वृषभ|वृषभ|मिथुन|मिथुन|कर्क|कर्क|सिंह|कन्या|तुला|वृश्चिक|वृश्चिक|धनु|मकर|मकर|कुंभ|कुंभ|मीन|मीन'),
   ...list('Ashwini|Bharani|Krittika|Rohini|Mrigashira|Ardra|Punarvasu|Pushya|Ashlesha|Magha|Purva Phalguni|Uttara Phalguni|Hasta|Chitra|Swati|Vishakha|Anuradha|Jyeshtha|Mula|Purva Ashadha|Uttara Ashadha|Shravana|Dhanishta|Shatabhisha|Purva Bhadrapada|Uttara Bhadrapada|Revati',
@@ -37,6 +38,8 @@ const HI = {
   'Lucky metal': 'शुभ धातु', 'Lucky gemstone': 'शुभ रत्न', 'Numbers to avoid': 'बचने योग्य अंक', 'Days to be careful': 'सावधानी के दिन',
   'Planets to be careful with': 'सावधानी वाले ग्रह', 'Signs to be careful with': 'सावधानी वाली राशियाँ', 'None in particular': 'कोई विशेष नहीं',
   'Needs birth time and place': 'जन्म समय और स्थान चाहिए',
+  // tabs of the Kundli screen
+  Traditional: 'पारम्परिक', Navamsa: 'नवमांश', Chandra: 'चन्द्र', Chalit: 'चलित', 'Chalit Table': 'चलित तालिका', Planets: 'ग्रह स्थिति', 'All Positions': 'ग्रह स्थिति सब',
 }
 
 const KEYS = Object.keys(HI).sort((a, b) => b.length - a.length)

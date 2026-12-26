@@ -44,7 +44,7 @@ export const parseBirth = (dob, time, future = false) => {
   return { born, timeKnown: Boolean(t) };
 };
 
-const DASHA = [['Ketu', 7], ['Venus', 20], ['Sun', 6], ['Moon', 10], ['Mars', 7], ['Rahu', 18], ['Jupiter', 16], ['Saturn', 19], ['Mercury', 17]];
+export const DASHA = [['Ketu', 7], ['Venus', 20], ['Sun', 6], ['Moon', 10], ['Mars', 7], ['Rahu', 18], ['Jupiter', 16], ['Saturn', 19], ['Mercury', 17]];
 const YEAR_MS = 365.25 * 86_400_000;
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
 

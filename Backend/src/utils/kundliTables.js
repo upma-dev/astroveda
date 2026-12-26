@@ -1,10 +1,11 @@
 /**
- * The extra tables of the Kundli screen: Bhava Chalit, aspects on the house middles, Ashtakavarga, Karakamsha and the
+ * The extra tables of the Kundli screen: the divisional and Chalit charts, full planet positions, Bhava Chalit,
+ * aspects on the house middles, Ashtakavarga, Karakamsha and the
  * friendship chart. Signs are 1 (Mesha) to 12 (Meena) in what is sent to the screen.
  */
 import * as Astronomy from 'astronomy-engine';
 import { SIGNS, ayanamsa } from './jyotish.js';
-import { ascendant, parseBirth } from './kundli.js';
+import { ascendant, parseBirth, DASHA, SIGN_LORD } from './kundli.js';
 import { ashtakavarga, vargaSign, NATURAL } from './reportData.js';
 import { withBirthDetails } from './panchang.js';
 
@@ -38,6 +39,43 @@ function sripati(born, lat, lon) {
   return { mids, starts };
 }
 
+/** Shown only in the charts and the position table: they take no part in the yogas, dashas or reports. */
+const OUTER = [['Uranus', Astronomy.Body.Uranus], ['Neptune', Astronomy.Body.Neptune], ['Pluto', Astronomy.Body.Pluto]];
+/** How close to the Sun (degrees) a planet counts as combust (asta); Mercury and Venus have a smaller limit when retrograde. */
+const COMBUST = { Moon: [12, 12], Mars: [17, 17], Mercury: [14, 12], Jupiter: [11, 11], Venus: [10, 8], Saturn: [15, 15] };
+
+const outerPlanets = (born) => OUTER.map(([name, body]) => {
+  const lonAt = (date) => norm(Astronomy.Ecliptic(Astronomy.GeoVector(body, date, true)).elon - ayanamsa(born));
+  const longitude = lonAt(born);
+  return { name, longitude, retro: norm(lonAt(new Date(born.getTime() + 86_400_000)) - longitude) > 180 };
+});
+
+/** The part of the Vimshottari cycle (counted from `first`) that a fraction 0..1 falls in, and how far into that part. */
+const vimshottari = (fraction, first) => {
+  let left = fraction * 120;
+  for (let i = 0; ; i++) {
+    const index = (first + i) % 9;
+    const years = DASHA[index][1];
+    if (left < years || i === 8) return { index, rest: left / years };
+    left -= years;
+  }
+};
+
+/** Sign, nakshatra, sub and sub-sub lords of a longitude (as in KP astrology). */
+export function lordsOf(longitude) {
+  const at = norm(longitude) / (360 / 27);
+  const star = Math.floor(at) % 9;
+  const sub = vimshottari(at - Math.floor(at), star);
+  const subSub = vimshottari(sub.rest, sub.index);
+  return [SIGN_LORD[Math.floor(norm(longitude) / 30)], DASHA[star][0], DASHA[sub.index][0], DASHA[subSub.index][0]];
+}
+
+/** 106.7703 as 106°46'13" */
+const dms = (lon) => {
+  const s = Math.floor(norm(lon) * 3600);
+  return `${String(Math.floor(s / 3600)).padStart(3, '0')}°${String(Math.floor(s / 60) % 60).padStart(2, '0')}'${String(s % 60).padStart(2, '0')}"`;
+};
+
 /** Parashara's aspect of a planet on a point, 0 to 60 virupas, with the special aspects of Mars, Jupiter and Saturn. */
 function aspect(planet, from, to) {
   const a = norm(to - from);
@@ -67,7 +105,7 @@ function tables(k, { time, place }, born, timeKnown) {
   // the house a planet falls in between the Chalit borders
   const chalitHouse = (at) => houses.starts.findIndex((start, i) => norm(at - start) < norm(houses.starts[(i + 1) % 12] - start)) + 1;
   const chalit = houses && {
-    houses: houses.mids.map((mid, i) => ({ house: i + 1, start: point(houses.starts[i]), mid: point(mid) })),
+    houses: houses.mids.map((mid, i) => ({ house: i + 1, signNo: Math.floor(mid / 30) + 1, start: point(houses.starts[i]), mid: point(mid) })),
     planets: k.planets.map((p) => ({ name: p.name, rashiHouse: p.house, chalitHouse: chalitHouse(p.longitude) })),
   };
   const drishti = houses && {
@@ -102,7 +140,25 @@ function tables(k, { time, place }, born, timeKnown) {
     }),
   }));
 
-  return { chalit, drishti, ashtak, karak, maitri };
+  // one row for the Lagna and each planet: what the Lagna, Navamsa, Chandra and Chalit charts and the position table are drawn from
+  const sun = planet.Sun.longitude;
+  const combust = (p) => {
+    const limit = COMBUST[p.name]?.[p.retro ? 1 : 0];
+    return Boolean(limit) && Math.abs(norm(p.longitude - sun + 180) - 180) <= limit;
+  };
+  const lagnaPoint = houses ? [{ name: 'Lagna', longitude: houses.mids[0], retro: false }] : [];
+  const positions = [...lagnaPoint, ...k.planets, ...outerPlanets(born)].map((p) => ({
+    name: p.name,
+    degree: dms(p.longitude),
+    retro: p.retro,
+    combust: combust(p),
+    signNo: Math.floor(p.longitude / 30) + 1,
+    navamsaNo: vargaSign(p.longitude, 9) + 1,
+    chalitHouse: houses ? (p.name === 'Lagna' ? 1 : chalitHouse(p.longitude)) : null,
+    lords: lordsOf(p.longitude),
+  }));
+
+  return { chalit, drishti, ashtak, karak, maitri, positions };
 }
 
 /** Everything the Kundli screens show beyond buildKundli(): birth details and the extra tables. */

@@ -9,6 +9,7 @@ import ShareButton from '@user/components/ShareButton'
 import PastKundlis from '@user/components/PastKundlis'
 import { rememberPerson } from '@user/components/SavedPeople'
 import KundliTabs from '@user/components/KundliTabs'
+import { say } from '@user/components/KundliExtraTabs'
 import { askAppRating, RateAppButton } from '@user/components/AppRating'
 import { toast } from 'sonner'
 import { appAPI, apiError } from '@/services/api'
@@ -46,7 +47,7 @@ export default function Kundli() {
   if (k) {
     return (
       <div className="space-y-3 pb-6">
-        <PageHead title={k.name ? `Kundli of ${k.name}` : 'Kundli'} subtitle={`${k.birth.dob}${k.birth.time ? ` · ${k.birth.time}` : ''}${k.birth.place ? ` · ${k.birth.place}` : ''}`} />
+        <PageHead title={k.name ? say(`Kundli of ${k.name}`, `${k.name} की कुंडली`) : say('Kundli', 'कुंडली')} subtitle={`${k.birth.dob}${k.birth.time ? ` · ${k.birth.time}` : ''}${k.birth.place ? ` · ${k.birth.place}` : ''}`} />
         <KundliTabs k={k} person={p} pdf={(
           <>
             <PdfViewer url="/user/kundli/preview" body={p} />
@@ -55,10 +56,10 @@ export default function Kundli() {
           </>
         )} />
         <div className="space-y-3 px-4 pt-3">
-          <Link to="/user/astrology/astrologers" className="flex items-center justify-center gap-2 rounded-xl bg-brand-900 py-3 text-[14px] font-semibold text-white shadow-md"><Phone className="h-4 w-4" />Consult an astrologer</Link>
-          <button onClick={() => { setK(null); setParams({}, { replace: true }) }} className="w-full rounded-xl py-2 text-[13px] font-medium text-indigo-900 ring-1 ring-amber-300">Create another Kundli</button>
+          <Link to="/user/astrology/astrologers" className="flex items-center justify-center gap-2 rounded-xl bg-brand-900 py-3 text-[14px] font-semibold text-white shadow-md"><Phone className="h-4 w-4" />{say('Consult an astrologer', 'ज्योतिषी से परामर्श लें')}</Link>
+          <button onClick={() => { setK(null); setParams({}, { replace: true }) }} className="w-full rounded-xl py-2 text-[13px] font-medium text-indigo-900 ring-1 ring-amber-300">{say('Create another Kundli', 'दूसरी कुंडली बनाएँ')}</button>
           <RateAppButton source="kundli" />
-          {savedId && <button onClick={deleteSaved} disabled={deleting} className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-[13px] font-medium text-rose-600 ring-1 ring-rose-200 disabled:opacity-50">{deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}Delete this Kundli</button>}
+          {savedId && <button onClick={deleteSaved} disabled={deleting} className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-[13px] font-medium text-rose-600 ring-1 ring-rose-200 disabled:opacity-50">{deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}{say('Delete this Kundli', 'यह कुंडली हटाएँ')}</button>}
         </div>
       </div>
     )
