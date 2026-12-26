@@ -69,7 +69,7 @@ export default function Kundli() {
       <PageHead title="Kundli AI" subtitle="Generate a birth chart for anyone" />
       <form onSubmit={submit} className="mx-4 mt-2 space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-amber-200/70">
         <div className="flex items-center justify-between"><span className="text-[12px] text-slate-500">Enter your own or anyone else's birth details</span><PriceBadge tool={tool} /></div>
-        <BirthFields value={p} onChange={setP} withPlace />
+        <BirthFields value={p} onChange={setP} withPlace fillGender />
         <select className={field} aria-label="Gender" value={p.gender || ''} onChange={(e) => setP({ ...p, gender: e.target.value })}><option value="">Gender (optional)</option><option value="male">Male</option><option value="female">Female</option></select>
         <motion.button whileTap={{ scale: 0.97 }} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 py-3 text-[14px] font-bold text-indigo-950 shadow-md disabled:opacity-60">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KundliIcon className="h-4 w-4" />}{busy ? 'Generating Kundli…' : tool?.charge > 0 ? `Generate Kundli · ₹${tool.charge}` : 'Generate Kundli'}

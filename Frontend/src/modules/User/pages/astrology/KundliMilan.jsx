@@ -34,7 +34,7 @@ export default function KundliMilan() {
     e.preventDefault()
     if (!boy.dob || !girl.dob) return toast.error('Please enter both dates of birth')
     setBusy(true)
-    try { setR(await appAPI.post('/user/kundli/match', { boy, girl })); rememberPerson(boy); rememberPerson(girl); askAppRating('milan') } catch (err) { toast.error(apiError(err)) } finally { setBusy(false) }
+    try { setR(await appAPI.post('/user/kundli/match', { boy, girl })); rememberPerson({ ...boy, gender: 'male' }); rememberPerson({ ...girl, gender: 'female' }); askAppRating('milan') } catch (err) { toast.error(apiError(err)) } finally { setBusy(false) }
   }
 
   if (r) {
@@ -65,9 +65,9 @@ export default function KundliMilan() {
       <form onSubmit={submit} className="mx-4 mt-2 space-y-5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-amber-200/70">
         <SavedCouples onOpen={(id) => setParams({ saved: id }, { replace: true })} />
         <div className="flex items-center justify-between"><span className="text-[12px] text-slate-500">Enter the birth details of both partners</span><PriceBadge tool={tool} /></div>
-        <BirthFields label="Male" value={boy} onChange={setBoy} />
+        <BirthFields label="Male" gender="male" value={boy} onChange={setBoy} />
         <div className="h-px bg-amber-100" />
-        <BirthFields label="Female" value={girl} onChange={setGirl} />
+        <BirthFields label="Female" gender="female" value={girl} onChange={setGirl} />
         <motion.button whileTap={{ scale: 0.97 }} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 py-3 text-[14px] font-bold text-indigo-950 shadow-md disabled:opacity-60">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Heart className="h-4 w-4" />}{busy ? 'Matching…' : tool?.charge > 0 ? `Check compatibility · ₹${tool.charge}` : 'Check compatibility'}
         </motion.button>
