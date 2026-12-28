@@ -9,6 +9,9 @@ const UiLanguage = mongoose.model('UiLanguage', new mongoose.Schema({
   lang: { type: String, required: true },
 }, { timestamps: true }));
 
+/** Ids of those of these people who chose English. */
+export const englishReaders = async (ids) => new Set(await UiLanguage.distinct('owner', { owner: { $in: ids.map(String) }, lang: 'en' }));
+
 export const getUiLanguage = asyncHandler(async (req, res) => {
   const row = await UiLanguage.findOne({ owner: req.user.sub }).lean();
   sendResponse(res, 200, 'OK', { lang: row?.lang || '' });

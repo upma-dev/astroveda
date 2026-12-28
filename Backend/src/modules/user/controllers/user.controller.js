@@ -23,7 +23,8 @@ import { extendSession, finishSession } from '../../astrology/services/session.s
 import { getPricing, ratePerMinute, discountedRate, quoteService } from '../../../core/pricing/pricing.service.js';
 import mongoose from 'mongoose';
 import { SubscriptionPlan, Subscription } from '../../astrology/admin/models/subscription.model.js';
-import { sweepMessages } from '../../../core/notifications/daily.service.js';
+import { sweepMessages, reportFor } from '../../../core/notifications/daily.service.js';
+import { englishOf } from '../../../core/notifications/horoscope.service.js';
 // DELIVERY BOY (OFF): import { zoneFor } from '../../delivery/delivery.service.js';
 import { activePlans, mySubscriptions, snapshotOf, periodFor } from '../../astrology/services/subscription.service.js';
 import { perksFor, holdersOf, markPremium } from '../../../core/services/entitlements.service.js';
@@ -171,7 +172,7 @@ export const home = asyncHandler(async (req, res) => {
     AstroReport.find({ active: true }).sort({ purchases: -1 }).limit(6).lean(),
     Setting.findOne({ key: 'astrology.home' }).lean(),
   ]);
-  const pick = (period) => myHoroscopes.find((h) => h.period === period)?.content || '';
+  const pick = (period) => englishOf(myHoroscopes.find((h) => h.period === period));
   const myHoroscope = sign ? { sign, daily: pick('daily'), weekly: pick('weekly'), monthly: pick('monthly') } : null;
   await addOffer(topAstrologers);
   sendResponse(res, 200, 'OK', { services, banners, categories, topAstrologers, shopCategories, myHoroscope, needsDob: !sign, featuredProducts: featuredProducts.map(publicSeller), reports, homeConfig: publicHomeConfig(homeSetting?.value), walletBalance: me?.walletBalance ?? 0, plans, activePlanIds, freeChat, ai: { enabled: ai.enabled, dailyFree: ai.dailyFree, freeMinutes: ai.freeMinutes } });
@@ -299,6 +300,15 @@ export const subscriptionPlans = asyncHandler(async (req, res) => {
   const [plans, mine, customer] = await Promise.all([activePlans('user'), mySubscriptions({ customer: req.user.sub }), Customer.findById(req.user.sub).select('walletBalance').lean()]);
   const now = new Date();
   sendResponse(res, 200, 'OK', { plans, mine, current: mine.filter((s) => s.status === 'active' && s.startsAt <= now), balance: customer?.walletBalance ?? 0 });
+});
+
+/** Today's report for people whose plan has the Daily Horoscope or Smart Life perk. `report` is null until the date of birth is known. */
+export const dailyHoroscope = asyncHandler(async (req, res) => {
+  const perks = await perksFor('user', req.user.sub);
+  const smart = Boolean(perks.smart_life); // includes everything of Daily Horoscope
+  const active = smart || Boolean(perks.daily_horoscope);
+  const me = active && (await Customer.findById(req.user.sub).select('dob birthTime').lean());
+  sendResponse(res, 200, 'OK', { active, report: active ? await reportFor(me, new Date(), smart) : null });
 });
 
 export const buySubscription = asyncHandler(async (req, res) => {

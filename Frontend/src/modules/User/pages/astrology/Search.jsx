@@ -2,6 +2,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowUpLeft, Search, X } from 'lucide-react'
 import useApi from '@/shared/hooks/useApi'
 import useAppConfig from '@/modules/auth/useAppConfig'
+import TopicName from '@user/components/TopicName'
+import { t as inHindi } from '@/i18n/astroTerms'
 import { TOPICS, withConfig, alphabetical } from '@user/components/yearlyTopics'
 
 const A = '/user/astrology'
@@ -61,7 +63,7 @@ export default function FeatureSearch() {
   const topics = alphabetical(withConfig(TOPICS, topicCfg || {})).map((t) => {
     const name = t.label.toLowerCase()
     const hindi = Object.entries(HINDI).filter(([k]) => name.includes(k)).map(([, v]) => v).join(' ')
-    return { label: t.label, to: t.to || `${A}/yearly/${t.key}`, words: `${t.group} ${t.key} ${hindi}` }
+    return { label: t.label, to: t.to || `${A}/yearly/${t.key}`, words: `${t.group} ${t.key} ${hindi} ${inHindi(t.label)}` }
   })
   const services = (home?.services || []).map((s) => ({ label: s.name, to: `${A}/astrologers?service=${encodeURIComponent(s.name)}`, words: `${s.category || ''} ${s.tagline || ''}` }))
 
@@ -91,7 +93,7 @@ export default function FeatureSearch() {
           <li key={`${item.label}-${item.to}`}>
             <Link to={item.to} className="flex items-center gap-3 px-4 py-3.5">
               <Search className="h-4 w-4 shrink-0 text-slate-400" />
-              <span className="min-w-0 flex-1 text-[14px] text-slate-800">{item.label}</span>
+              <span className="min-w-0 flex-1 text-[14px] text-slate-800"><TopicName name={item.label} /></span>
               <ArrowUpLeft className="h-4 w-4 shrink-0 text-slate-300" />
             </Link>
           </li>

@@ -100,7 +100,7 @@ function daily(v) {
   const tara = (todayNak - nak + 27) % 9;
   const p = predictionFor(k.moonSign.sign, now);
   return page(`Daily Report · ${fmt(now, { weekday: 'long', day: 'numeric', month: 'long' })}`, v, [
-    { heading: `Today for ${k.moonSign.sign} (your Moon sign)`, text: p.text },
+    { heading: `Today for ${k.moonSign.sign} (your Moon sign)`, text: p.textEn },
     { heading: 'Moon today', rows: [
       row('Moon is in', `${todayMoon}, house ${house} from your Moon sign`),
       CHANDRA_GOOD.includes(house) ? good('Chandra Bala', 'The Moon is well placed for you today.', 'Good') : care('Chandra Bala', 'The Moon is not at its best for you today. Keep plans simple.', 'Average'),

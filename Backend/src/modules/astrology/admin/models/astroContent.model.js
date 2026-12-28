@@ -28,6 +28,7 @@ export const Horoscope = mongoose.model(
       sign: { type: String, required: true },
       period: { type: String, enum: ['daily', 'weekly', 'monthly'], default: 'daily' },
       content: { type: String, required: true },
+      contentEn: { type: String, default: '' }, // the same in English, filled in by horoscope.service; this is what the app shows
       publishDate: { type: String, default: () => new Date().toISOString().slice(0, 10) },
     },
     { timestamps: true }

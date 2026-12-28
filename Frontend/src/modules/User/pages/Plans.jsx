@@ -8,6 +8,8 @@ import { appAPI, apiError } from '@/services/api'
 import { Badge, Button, Modal } from '@/shared/components/ui'
 import { formatDate, formatINR, planDuration } from '@/shared/utils/format'
 import { Spinner, ErrorNote, Empty } from '@user/components/common'
+import PlanText from '@user/components/PlanText'
+import DailyReport from '@user/components/DailyReport'
 import { askAppRating } from '@user/components/AppRating'
 
 export default function Plans() {
@@ -26,6 +28,7 @@ export default function Plans() {
       toast.success(`${choice.name} is now active`)
       setChoice(null)
       await reload()
+      window.scrollTo({ top: 0, behavior: 'smooth' }) // what the plan gives is shown at the top
     } catch (e) {
       toast.error(apiError(e))
     } finally {
@@ -49,20 +52,22 @@ export default function Plans() {
         </div>
       ))}
 
+      {data.current.length > 0 && <DailyReport key={data.current.map((s) => s._id).join()} />}
+
       {data.plans.length === 0 && <Empty>No plans are available yet. Please check back soon.</Empty>}
 
       {data.plans.map((p, i) => (
         <motion.div key={p._id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className={`relative rounded-2xl bg-white p-4 shadow-sm ring-1 ${p.popular ? 'ring-2 ring-amber-400' : 'ring-slate-200'}`}>
           {p.popular && <span className="absolute -top-2.5 left-4 rounded-full bg-amber-400 px-3 py-0.5 text-[11px] font-bold text-indigo-950">Popular</span>}
           <p className="font-[Outfit] text-lg font-semibold text-indigo-950">{p.name}</p>
-          {p.tagline && <p className="text-xs text-slate-500">{p.tagline}</p>}
+          {p.tagline && <p className="text-xs text-slate-500"><PlanText text={p.tagline} /></p>}
           {p.description && <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">{p.description}</p>}
           <p className="mt-2 font-[Outfit] text-3xl font-bold text-indigo-900">{formatINR(p.price)}<span className="ml-1 text-sm font-medium text-slate-500">/ {planDuration(p)}</span></p>
           <ul className="mt-3 space-y-2">
             {p.features.map((f) => (
               <li key={f._id} className="flex items-start gap-2 text-sm text-slate-700">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                <span>{f.name}{f.description && <span className="block text-xs text-slate-500">{f.description}</span>}</span>
+                <span><PlanText text={f.name} />{f.description && <span className="block text-xs text-slate-500">{f.description}</span>}</span>
               </li>
             ))}
           </ul>

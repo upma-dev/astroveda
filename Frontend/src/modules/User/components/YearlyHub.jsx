@@ -3,10 +3,16 @@ import { Link } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { cn } from '@/shared/utils/cn'
 import { Section } from '@user/components/common'
+import TopicName from '@user/components/TopicName'
+import { currentLanguage } from '@/i18n/translate'
+import { t as inHindi } from '@/i18n/astroTerms'
 import useApi from '@/shared/hooks/useApi'
 import { TOPICS, GROUPS, defaultYear, withConfig, alphabetical } from '@user/components/yearlyTopics'
 
 const FIRST = 12
+
+// the filter names in Hindi; "All" and "More" are ordinary words elsewhere, so they are kept here and not in astroTerms
+const GROUP_HI = { All: 'सभी', Reports: 'रिपोर्ट', More: 'और' }
 
 /** Home section with every yearly page, narrowed by the chips or the search box. */
 export default function YearlyHub() {
@@ -17,7 +23,7 @@ export default function YearlyHub() {
   const { data: cfg } = useApi('/user/topic-config')
   const topics = alphabetical(withConfig(TOPICS, cfg || {}))
   const word = q.trim().toLowerCase()
-  const found = topics.filter((t) => (word ? `${t.label} ${t.group}`.toLowerCase().includes(word) : group === 'All' || t.group === group))
+  const found = topics.filter((t) => (word ? `${t.label} ${t.group} ${inHindi(t.label)} ${inHindi(t.group)}`.toLowerCase().includes(word) : group === 'All' || t.group === group))
   const short = group === 'All' && !word && !all
 
   return (
@@ -28,7 +34,7 @@ export default function YearlyHub() {
       </label>
       <div className="no-scrollbar -mx-4 mt-1 flex gap-2 overflow-x-auto px-4 py-1">
         {GROUPS.map((g) => (
-          <button key={g} aria-pressed={group === g && !word} onClick={() => { setGroup(g); setQ('') }} className={cn('shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold ring-1', group === g && !word ? 'bg-amber-400 text-indigo-950 ring-amber-400' : 'bg-white text-slate-600 ring-amber-200')}>{g}</button>
+          <button key={g} aria-pressed={group === g && !word} onClick={() => { setGroup(g); setQ('') }} className={cn('shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold ring-1', group === g && !word ? 'bg-amber-400 text-indigo-950 ring-amber-400' : 'bg-white text-slate-600 ring-amber-200')}>{currentLanguage() === 'hi' && GROUP_HI[g] ? <span translate="no">{GROUP_HI[g]}</span> : <TopicName name={g} />}</button>
         ))}
       </div>
       <div className="mt-3 grid grid-cols-4 gap-1.5">
@@ -37,7 +43,7 @@ export default function YearlyHub() {
             {imageUrl
               ? <img src={imageUrl} alt="" loading="lazy" className="h-11 w-11 rounded-xl object-cover shadow-sm ring-1 ring-amber-200" />
               : <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-100 to-amber-200 text-amber-700"><Icon className="h-5 w-5" /></span>}
-            <span className="text-center text-[10px] font-semibold leading-tight text-indigo-950">{label}</span>
+            <span className="text-center text-[10px] font-semibold leading-tight text-indigo-950"><TopicName name={label} /></span>
           </Link>
         ))}
       </div>

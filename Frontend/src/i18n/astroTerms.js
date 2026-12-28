@@ -40,6 +40,16 @@ const HI = {
   'Needs birth time and place': 'जन्म समय और स्थान चाहिए',
   // tabs of the Kundli screen
   Traditional: 'पारम्परिक', Navamsa: 'नवमांश', Chandra: 'चन्द्र', Chalit: 'चलित', 'Chalit Table': 'चलित तालिका', Planets: 'ग्रह स्थिति', 'All Positions': 'ग्रह स्थिति सब',
+  // names of the panchang, report, rashifal, gochar, muhurat and grahan pages (yearlyTopics.js)
+  'Daily Panchang': 'दैनिक पंचांग', 'Monthly Panchang': 'मासिक पंचांग', 'Hindu Calendar': 'हिन्दू कैलेंडर', 'Annual Vrat': 'वार्षिक व्रत', Vrat: 'व्रत', Tyohar: 'त्योहार',
+  'Do Ghati Muhurat': 'दो घटी मुहूर्त', 'Shubh Muhurat': 'शुभ मुहूर्त', 'Lagna Table': 'लग्न तालिका', 'Other Calendars': 'अन्य कैलेंडर',
+  'Life Report': 'जीवन रिपोर्ट', 'Monthly Report': 'मासिक रिपोर्ट', 'Daily Report': 'दैनिक रिपोर्ट', 'Annual Report': 'वार्षिक रिपोर्ट', 'Sade Sati': 'साढ़े साती', 'Lagna Prediction': 'लग्न फलादेश',
+  'Mangal Dosh': 'मंगल दोष', 'Kaalsarp Dosh': 'कालसर्प दोष', 'Pitra Dosh': 'पितृ दोष', 'Moon Sign': 'चंद्र राशि', 'Dasha Report': 'दशा रिपोर्ट', 'Graha Vichar': 'ग्रह विचार', 'Gemstone Report': 'रत्न रिपोर्ट', 'Name Letters': 'नामाक्षर',
+  'Lal Kitab Rin': 'लाल किताब ऋण', 'Lal Kitab Teva': 'लाल किताब टेवा', 'Lal Kitab Upay': 'लाल किताब उपाय', 'Lal Kitab upay': 'लाल किताब उपाय', 'Lal Kitab': 'लाल किताब',
+  Rashifal: 'राशिफल', 'Love Rashifal': 'प्रेम राशिफल', 'Career Rashifal': 'करियर राशिफल', 'Education Rashifal': 'शिक्षा राशिफल', 'Finance Rashifal': 'आर्थिक राशिफल', 'Weekly Love': 'साप्ताहिक प्रेम राशिफल', 'Chinese Rashifal': 'चीनी राशिफल',
+  Gochar: 'गोचर', 'Guru Gochar': 'गुरु गोचर', 'Jupiter Gochar': 'गुरु गोचर', 'Shani Gochar': 'शनि गोचर', Vakri: 'वक्री', 'Vakri Planets': 'वक्री ग्रह', 'Mercury Vakri': 'बुध वक्री',
+  Vivah: 'विवाह', Mundan: 'मुंडन', 'Griha Pravesh': 'गृह प्रवेश', Namkaran: 'नामकरण', Annaprashan: 'अन्नप्राशन', Karnavedh: 'कर्णवेध', Vidyarambh: 'विद्यारंभ',
+  Grahan: 'ग्रहण', 'Chandra Grahan': 'चंद्र ग्रहण', 'Surya Grahan': 'सूर्य ग्रहण', Numerology: 'अंक ज्योतिष', Varshphal: 'वर्षफल', 'KP System': 'केपी पद्धति', Porutham: 'पोरुथम', Kundli: 'कुंडली', 'Kundli Milan': 'कुंडली मिलान',
 }
 
 const KEYS = Object.keys(HI).sort((a, b) => b.length - a.length)

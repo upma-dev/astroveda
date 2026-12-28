@@ -175,24 +175,34 @@ export const completeText = async ({ system, prompt, maxTokens = 2048 }) => {
   return '';
 };
 
-/** Streams the answer as server-sent events: {t: "text piece"} ... then {done:true}. Returns the answer text (or false when nothing was sent). */
-export const streamAnswer = async (res, { system, messages }) => {
+// a hello at the very start, with up to three words of name after it: "Namaste Ankit ji!", "नमस्ते अंकित जी,"
+const GREETING = /^[\s*_#]*(?:नमस्ते|नमस्कार|प्रणाम|namaste|namaskar|pranam|hello|hi|dear)(?![A-Za-z\u0900-\u097F])(?: +[^\s!।.,:🙏]+){0,3} *[!।.,:🙏\n][\s*_!🙏🌟✨😊]*/iu;
+/** The text without its opening greeting (unchanged when there is nothing else in it). */
+export const withoutGreeting = (text) => { const rest = text.replace(GREETING, ''); return rest && rest !== text ? rest[0].toUpperCase() + rest.slice(1) : text; };
+
+/** Streams the answer as server-sent events: {t: "text piece"} ... then {done:true}. Returns the answer text (or false when nothing was sent). `greet: false` drops a greeting the AI opens with. */
+export const streamAnswer = async (res, { system, messages, greet = true }) => {
   const chain = providers();
   res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
   const ctrl = new AbortController();
   res.on('close', () => ctrl.abort());
   let sent = false;
   let text = '';
-  const send = (t) => { sent = true; text += t; res.write(`data: ${JSON.stringify({ t })}\n\n`); };
+  const write = (t) => { sent = true; text += t; res.write(`data: ${JSON.stringify({ t })}\n\n`); };
+  let held = greet ? null : ''; // the first letters wait here until it is clear whether they are a greeting
+  const release = () => { const t = held; held = null; if (t) write(withoutGreeting(t)); };
+  const send = (t) => { if (held === null) return write(t); held += t; if (held.length >= 80) release(); };
 
   let lastError = null;
   for (const p of chain) {
     try {
       await p.run({ system, messages, send, signal: ctrl.signal, maxTokens: 700 });
+      if (held !== null) release();
       if (sent) { res.write(`data: ${JSON.stringify({ done: true })}\n\n`); res.end(); return text || true; }
       lastError = new Error(`${p.label} returned nothing`); // empty answer: let the next AI try
     } catch (e) {
       if (ctrl.signal.aborted) { res.end(); return sent ? text || true : false; }
+      if (held) held = ''; // nothing of it was shown: the next AI starts afresh
       lastError = e;
       console.error(`assistant: ${p.label} failed:`, e?.status, e?.message);
       if (sent) break; // it already started answering; do not mix two answers

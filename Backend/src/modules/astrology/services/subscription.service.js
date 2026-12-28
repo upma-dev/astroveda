@@ -58,6 +58,22 @@ export const mySubscriptions = async (filter) => {
   return mine;
 };
 
+// the ready-made "Daily Horoscope" plan: the first feature makes the app send and show all five parts
+const DAILY_PARTS = ['रोज का राशिफल', 'शुभ रंग और शुभ अंक', 'शुभ समय', 'क्या करें और क्या न करें', 'दिन का विशेष संदेश'];
+
+// "Smart Life": everything of Daily Horoscope and these; again the first feature switches the parts on in the app
+const SMART_PARTS = ['आज का Love Meter ❤️', 'आज का Career Meter 💼', 'आज का Money Meter 💰', 'आज का Health & Energy Meter', 'आज का Lucky Direction', 'आज का Lucky Mantra', 'व्यक्ति की राशि के अनुसार Daily Motivation'];
+
+/** Made once, switched off: the admin checks the price and validity, then puts it on sale. */
+const addPlan = async (order, { key, parts, name, tagline = '', price, include = [] }) => {
+  if (await SubscriptionFeature.exists({ key })) return order;
+  const features = await SubscriptionFeature.find({ audience: 'user', name: { $in: include } }).select('_id').lean();
+  for (const [i, part] of parts.entries()) features.push(await SubscriptionFeature.create({ audience: 'user', key: i ? '' : key, name: part, price: 0, sortOrder: ++order }));
+  const last = await SubscriptionPlan.findOne().sort({ sortOrder: -1 }).select('sortOrder').lean();
+  await SubscriptionPlan.create({ audience: 'user', name, tagline, price, durationValue: 1, durationUnit: 'month', durationDays: 30, features: features.map((f) => f._id), sortOrder: (last?.sortOrder ?? 0) + 1, active: false });
+  return order;
+};
+
 /**
  * Run once at start-up: records made before there were user plans belong to astrologers, and every perk the app
  * enforces gets a ready-made feature so the admin only has to switch it on in a plan.
@@ -79,6 +95,8 @@ export const prepareSubscriptions = async () => {
     await SubscriptionFeature.deleteMany({ _id: { $in: old } });
   }
   let order = (await SubscriptionFeature.findOne().sort({ sortOrder: -1 }).select('sortOrder').lean())?.sortOrder ?? 0;
+  order = await addPlan(order, { key: 'daily_horoscope', parts: DAILY_PARTS, name: 'Daily Horoscope', price: 21 });
+  order = await addPlan(order, { key: 'smart_life', parts: SMART_PARTS, name: 'Smart Life Plan', tagline: '₹21 की सभी सुविधाएँ, साथ में 7 और', price: 51, include: DAILY_PARTS });
   for (const p of PERKS) {
     if (await SubscriptionFeature.exists({ key: p.key })) continue;
     await SubscriptionFeature.create({ audience: p.audience, key: p.key, value: p.value ?? 0, name: p.name, description: p.description, price: 0, sortOrder: ++order });

@@ -54,7 +54,8 @@ export const pushNotifications = async (notifications) => {
       const ring = call || (n.type === 'booking' && n.recipientRole === 'VENDOR' && n.title === 'New consultation request');
       const messages = devices.map((d) => ({
         token: d.token,
-        data: { title: String(n.title).slice(0, 120), body: String(n.body || '').slice(0, 500), link: n.link ? n.link.replace(/^\/vendor(?=\/|$)/, d.base || '/vendor') : d.base || `/${n.recipientRole.toLowerCase()}`, image: n.imageUrl?.startsWith('https://') ? n.imageUrl : '', tag: String(n._id), urgent: ring || n.type === 'new_order' || (n.type === 'booking' && n.recipientRole === 'VENDOR') ? '1' : '', ring: ring ? '1' : '', stopRing: n.type === 'call' ? '1' : '', area: d.base || `/${n.recipientRole.toLowerCase()}` },
+        data: { title: String(n.title).slice(0, 120), body: String(n.body || '').slice(0, 500), link: n.link ? n.link.replace(/^\/vendor(?=\/|$)/, d.base || '/vendor') : d.base || `/${n.recipientRole.toLowerCase()}`, image: n.imageUrl?.startsWith('https://') ? n.imageUrl : '', tag: String(n._id), urgent: ring || n.type === 'new_order' || (n.type === 'booking' && n.recipientRole === 'VENDOR') ? '1' : '', ring: ring ? '1' : '', stopRing: n.type === 'call' ? '1' : '', area: d.base || `/${n.recipientRole.toLowerCase()}`, message: String(n.body || '').slice(0, 500), channelId: ring ? 'calls' : 'default' }, // message, channelId: read by the Android apps
+        android: { priority: 'high', ttl: call ? 45000 : 86400000 },
         webpush: { headers: { Urgency: 'high', TTL: call ? '45' : '86400' } }, // a call that arrives late must not ring
       }));
       const res = await fcm.sendEach(messages);

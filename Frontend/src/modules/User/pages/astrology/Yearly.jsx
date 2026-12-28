@@ -8,6 +8,7 @@ import { ZODIAC, Spinner, ErrorNote } from '@user/components/common'
 import SignName from '@user/components/SignName'
 import PlaceInput from '@user/components/PlaceInput'
 import SavedPeople, { rememberPerson } from '@user/components/SavedPeople'
+import TopicName from '@user/components/TopicName'
 import PageSections from '@user/components/PageSections'
 import { askAppRating, RateAppButton } from '@user/components/AppRating'
 import { t } from '@/i18n/astroTerms'
@@ -46,7 +47,7 @@ function Page({ topic }) {
 
   return (
     <div className="pb-6">
-      <PageHead title={label} subtitle={t(data?.title)} />
+      <PageHead title={<TopicName name={label} />} subtitle={data?.title && <TopicName name={data.title} />} />
       <div className="space-y-3 px-4">
         {key !== 'kp' && !NO_YEAR.includes(input) && (
           <div className="flex rounded-xl bg-amber-100/60 p-1">

@@ -9,6 +9,9 @@ import { formatINR, planDuration } from '@/shared/utils/format'
 import { cn } from '@/shared/utils/cn'
 import AutoScrollRow from '@/shared/components/AutoScrollRow'
 import Posters from '@user/components/Posters'
+import TopicName from '@user/components/TopicName'
+import PlanText from '@user/components/PlanText'
+import DailyReport from '@user/components/DailyReport'
 import FreeChatPopup from '@user/components/FreeChatPopup'
 import AiSearchBar from '@user/components/AiSearchBar'
 import KundliIcon from '@user/components/KundliIcon'
@@ -33,7 +36,7 @@ function MyHoroscope({ horoscope, needsDob }) {
       </Link>
     )
   }
-  if (!horoscope) return null
+  if (!horoscope) return <p className="px-4 text-[13px] text-slate-500">Your horoscope is not available right now.</p>
   const Z = ZODIAC[horoscope.sign]
   const text = horoscope[period]
 
@@ -136,7 +139,7 @@ const TOOLS = [
 /** The admin's picture for a shortcut (Admin > App customization > Poster & home sections); the icon is the fallback. */
 const Pic = ({ src, className }) => <img src={src} alt="" loading="lazy" className={cn('object-cover', className)} />
 
-function QuickActions({ categories, services, ai, tools, cfg, onDaily }) {
+function QuickActions({ categories, services, ai, tools, cfg, onDaily, dailyOpen, daily }) {
   const navigate = useNavigate()
   const shortcuts = cfg.showTools !== false ? TOOLS : []
   return (
@@ -155,12 +158,12 @@ function QuickActions({ categories, services, ai, tools, cfg, onDaily }) {
             {img
               ? <Pic src={img} className="h-12 w-12 rounded-xl shadow-sm ring-1 ring-amber-200" />
               : <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-amber-100 to-amber-200 text-amber-700"><Icon className="h-6 w-6" /></span>}
-            <span className="text-center text-[10px] font-semibold leading-tight text-indigo-950">{label}</span>
+            <span className="text-center text-[10px] font-semibold leading-tight text-indigo-950"><TopicName name={label} /></span>
           </motion.button>
           )
         })}
         {onDaily && (
-          <motion.button whileTap={{ scale: 0.94 }} onClick={onDaily} className="flex flex-col items-center gap-1.5 rounded-2xl bg-white px-0.5 pb-2 pt-3 shadow-[0_6px_18px_-12px_rgba(120,80,20,.5)] ring-1 ring-amber-200/80">
+          <motion.button whileTap={{ scale: 0.94 }} onClick={onDaily} aria-expanded={cfg.dailyLink ? undefined : dailyOpen} className="flex flex-col items-center gap-1.5 rounded-2xl bg-white px-0.5 pb-2 pt-3 shadow-[0_6px_18px_-12px_rgba(120,80,20,.5)] ring-1 ring-amber-200/80">
             {cfg.dailyImage
               ? <Pic src={cfg.dailyImage} className="h-12 w-12 rounded-xl shadow-sm ring-1 ring-amber-200" />
               : <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-amber-100 to-amber-200 text-amber-700"><Star className="h-6 w-6" /></span>}
@@ -168,6 +171,14 @@ function QuickActions({ categories, services, ai, tools, cfg, onDaily }) {
           </motion.button>
         )}
       </div>}
+      {/* the Daily Horoscope opens right under its tile, where the person is looking */}
+      <AnimatePresence initial={false}>
+        {dailyOpen && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="-mx-4 overflow-hidden">
+            <div className="py-3">{daily}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {cfg.showAi !== false && ai?.enabled && <AiSearchBar questions={cfg.aiQuestions} image={cfg.tile_ai} />}
       {/* Category -> its services -> astrologers with their price. Made in Admin > Categories and Services */}
       {cfg.showServices !== false && <ServiceBrowser categories={categories} services={services} title={cfg.servicesTitle} />}
@@ -195,12 +206,12 @@ function PlansStrip({ plans, activeIds, title }) {
                   {mine && <span className="rounded-full bg-emerald-400 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-950">Active</span>}
                 </div>
                 <p className="mt-3 font-[Cormorant_Garamond] text-[24px] font-bold leading-none">{p.name}</p>
-                {p.tagline && <p className="mt-1 text-[11.5px] font-medium text-amber-200">{p.tagline}</p>}
+                {p.tagline && <p className="mt-1 text-[11.5px] font-medium text-amber-200"><PlanText text={p.tagline} /></p>}
                 <p className="mt-2 font-[Outfit] text-[26px] font-bold leading-none text-amber-300">{formatINR(p.price)}<span className="ml-1 text-[12px] font-medium text-white/70">/ {planDuration(p)}</span></p>
                 {p.description && <p className="mt-2 line-clamp-3 text-[12px] leading-snug text-white/80">{p.description}</p>}
                 <ul className="mt-2.5 space-y-1">
-                  {p.features.slice(0, 3).map((f) => <li key={f._id} className="flex items-start gap-1.5 text-[11.5px] text-white/90"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" /><span className="line-clamp-1">{f.name}</span></li>)}
-                  {p.features.length > 3 && <li className="pl-5 text-[11px] text-white/60">+{p.features.length - 3} more benefits</li>}
+                  {p.features.slice(0, 5).map((f) => <li key={f._id} className="flex items-start gap-1.5 text-[11.5px] text-white/90"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" /><span className="line-clamp-1"><PlanText text={f.name} /></span></li>)}
+                  {p.features.length > 5 && <li className="pl-5 text-[11px] text-white/60">+{p.features.length - 5} more benefits</li>}
                 </ul>
                 <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 px-4 py-1.5 text-[12px] font-bold text-indigo-950">{mine ? 'Renew' : 'Get this plan'}<ChevronRight className="h-3.5 w-3.5" /></span>
               </div>
@@ -356,18 +367,11 @@ export default function Home() {
   return (
     <div className="pb-6 pt-1">
       <FreeChatPopup cfg={cfg} />
-      <QuickActions categories={data.categories || []} services={services} ai={ai} tools={tools} cfg={cfg} onDaily={cfg.showDaily !== false ? readDaily : null} />
+      <QuickActions categories={data.categories || []} services={services} ai={ai} tools={tools} cfg={cfg} onDaily={cfg.showDaily !== false ? readDaily : null} dailyOpen={showHoro && !cfg.dailyLink} daily={<MyHoroscope horoscope={myHoroscope} needsDob={needsDob} />} />
 
       <AiSpecials tools={tools} cfg={cfg} />
 
-      {/* Opens under the shortcuts when the Daily Horoscope tile is tapped (unless the admin set a link for it) */}
-      <AnimatePresence initial={false}>
-        {showHoro && !cfg.dailyLink && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-            <div className="py-3"><MyHoroscope horoscope={myHoroscope} needsDob={needsDob} /></div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {activePlanIds.length > 0 && <DailyReport className="mx-4 mt-3" />}
 
       {/* Hero slider: managed in Admin > Banners */}
       {cfg.showSlider !== false && <Posters banners={banners.filter((b) => ['astrology', 'home'].includes(b.placement))} />}

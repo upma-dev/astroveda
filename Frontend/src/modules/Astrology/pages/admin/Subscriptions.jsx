@@ -4,6 +4,7 @@ import { adminAPI, apiError } from '@/services/api'
 import TabbedPage from '@/shared/components/TabbedPage'
 import ResourcePage from '@/shared/components/ResourcePage'
 import DesignedMessage, { MESSAGE_THEMES } from '@/shared/components/DesignedMessage'
+import OfferBroadcast from './OfferBroadcast'
 import { Badge, Button } from '@/shared/components/ui'
 import { formatDate, formatINR, planDuration, planEndDate } from '@/shared/utils/format'
 
@@ -12,7 +13,7 @@ const WHO = { user: 'Users', astrologer: 'Astrologers' }
 
 // The perks the app enforces by itself (the server holds the same list and checks the numbers).
 const APP_PERKS = {
-  user: [['consultation_discount', 'Discount on consultations (%)'], ['free_shipping', 'Free delivery on shop orders'], ['no_platform_fee', 'No platform fee'], ['member_badge', 'Premium member tag']],
+  user: [['consultation_discount', 'Discount on consultations (%)'], ['free_shipping', 'Free delivery on shop orders'], ['no_platform_fee', 'No platform fee'], ['member_badge', 'Premium member tag'], ['daily_horoscope', 'Daily Horoscope: all 5 parts, every morning'], ['smart_life', 'Smart Life: Daily Horoscope and 7 more parts']],
   astrologer: [['featured_home', 'Featured on the home screen'], ['priority_listing', 'Priority in astrologer list'], ['premium_badge', 'Premium badge on profile'], ['reduced_commission', 'Lower platform commission (%)'], ['client_broadcast', 'Broadcast to own clients (messages a day)']],
 }
 const PERK_LABEL = Object.fromEntries(Object.values(APP_PERKS).flat())
@@ -189,6 +190,7 @@ const plansConfig = (audience) => ({
     { key: 'active', label: 'Active', type: 'toggle' },
   ],
   actions: [
+    ...(audience === 'user' ? [{ label: 'Special offer to all users', when: (r) => r.active, render: (r, close) => <OfferBroadcast plan={r} onClose={close} /> }] : []),
     {
       label: 'Send message',
       request: { url: () => `${BASE}/push-notifications/send`, body: (r) => ({ audience: 'plan_subscribers', plan: r._id }) },

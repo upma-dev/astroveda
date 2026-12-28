@@ -4,6 +4,7 @@
  */
 import * as Astronomy from 'astronomy-engine';
 import { SIGNS, ayanamsa, predictionFor } from './jyotish.js';
+import { WORK_EN, LOVE_EN, MONTH_EN, GURU_EN } from './rashifalEnglish.js';
 
 const houseOf = (body, sign, date) => {
   const lon = Astronomy.Ecliptic(Astronomy.GeoVector(body, date, true)).elon;
@@ -57,12 +58,14 @@ export const periodDates = (now = new Date()) => {
   return { daily: today, weekly: iso(noon.getTime() - ((noon.getUTCDay() + 6) % 7) * DAY), monthly: `${today.slice(0, 7)}-01` };
 };
 
-export const horoscopeText = (sign, period, date) => {
-  if (period === 'daily') return predictionFor(sign, noonOf(date)).text;
+/** The calculated text of a period, in Hinglish or (`english`) in English. */
+export const horoscopeText = (sign, period, date, english = false) => {
+  const [work, love, month, guru] = english ? [WORK_EN, LOVE_EN, MONTH_EN, GURU_EN] : [WORK, LOVE, MONTH, GURU];
+  if (period === 'daily') return predictionFor(sign, noonOf(date))[english ? 'textEn' : 'text'];
   if (period === 'weekly') {
     const mid = new Date(noonOf(date).getTime() + 3 * DAY);
-    return `${WORK[houseOf(Astronomy.Body.Mercury, sign, mid)]} ${LOVE[houseOf(Astronomy.Body.Venus, sign, mid)]}`;
+    return `${work[houseOf(Astronomy.Body.Mercury, sign, mid)]} ${love[houseOf(Astronomy.Body.Venus, sign, mid)]}`;
   }
   const mid = new Date(noonOf(date).getTime() + 14 * DAY);
-  return `${MONTH[houseOf(Astronomy.Body.Sun, sign, mid)]} ${GURU[houseOf(Astronomy.Body.Jupiter, sign, mid)]}`;
+  return `${month[houseOf(Astronomy.Body.Sun, sign, mid)]} ${guru[houseOf(Astronomy.Body.Jupiter, sign, mid)]}`;
 };

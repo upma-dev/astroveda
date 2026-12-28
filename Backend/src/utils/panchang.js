@@ -230,6 +230,23 @@ export function choghadiyaPage(dateStr, place = DELHI) {
   };
 }
 
+/** The day's Abhijit Muhurta (not on Wednesdays) and up to two good Choghadiyas that stay clear of Rahu Kaal, and Rahu Kaal itself. */
+export function goodTimes(dateStr, place = DELHI) {
+  const t = sunTimes(dateStr, place);
+  if (!t) return { good: [], avoid: '' };
+  const rahu = part(t.rise, t.set, RAHU[t.weekday]);
+  const mid = (t.rise.getTime() + t.set.getTime()) / 2;
+  const good = t.weekday === 3 ? [] : [{ name: 'Abhijit Muhurta', time: span([new Date(mid - 24 * MIN), new Date(mid + 24 * MIN)]) }];
+  // Choghadiya and Rahu Kaal both divide the day into the same eight parts
+  for (let i = 0, n = 0; i < 8 && n < 2; i++) {
+    const name = CHOGHADIYA[(CHOG_DAY[t.weekday] + i) % 7];
+    if (CHOG_NOTE[name][1] !== 'good' || i + 1 === RAHU[t.weekday]) continue;
+    good.push({ name: `${name} Choghadiya`, time: span(part(t.rise, t.set, i + 1)) });
+    n += 1;
+  }
+  return { good, avoid: span(rahu) };
+}
+
 // ---------- Hora ----------
 export function horaPage(dateStr, place = DELHI) {
   const t = sunTimes(dateStr, place);

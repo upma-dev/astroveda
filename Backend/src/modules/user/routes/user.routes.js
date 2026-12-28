@@ -79,6 +79,7 @@ router.get('/pricing', c.pricing);
 
 router.get('/subscription-plans', c.subscriptionPlans);
 router.post('/subscriptions', c.buySubscription);
+router.get('/daily-horoscope', c.dailyHoroscope);
 
 router.get('/wallet', c.wallet);
 router.post('/wallet/topup', c.topUp);

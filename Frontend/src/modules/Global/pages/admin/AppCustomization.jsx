@@ -44,7 +44,7 @@ const POPUP_FIELDS = [
   { name: 'popupTitle', label: 'Small line', placeholder: 'Consult with our AI Astrologers' },
   { name: 'popupHeading', label: 'Big heading', placeholder: 'Get Your Free Chat' },
   { name: 'popupButton', label: 'Button text', placeholder: 'Chat Free Now' },
-  { name: 'popupImage', label: 'Poster picture (empty = the AI astrologers on a sunrise design)', type: 'image', full: true },
+  { name: 'popupImage', label: 'Poster picture (empty = the ready-made astrologer photo)', type: 'image', full: true },
 ]
 const TILE_FIELDS = [
   ['kundli', 'Kundli AI'], ['milan', 'Kundli Milan'], ['rashifal', 'Rashifal'], ['predictions', 'Predictions'], ['ai', 'AI Astrologer card'],

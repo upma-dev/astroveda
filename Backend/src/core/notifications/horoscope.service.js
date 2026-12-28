@@ -21,6 +21,35 @@ const aiDaily = async (day) => {
   try { return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); } catch { return {}; }
 };
 
+/** What the app shows of a stored horoscope: the English one; the text as written while there is no English yet. */
+export const englishOf = (h) => h?.contentEn || h?.content || '';
+
+let retryAt = 0;
+/** Gives every current horoscope without an English version one: ready-made for the calculated texts, by the AI for the rest. */
+const fillEnglish = async () => {
+  const rest = [];
+  for (const h of await Horoscope.find({ contentEn: { $in: ['', null] } }).lean()) {
+    if (h.content === horoscopeText(h.sign, h.period, h.publishDate)) await Horoscope.updateOne({ _id: h._id, content: h.content }, { $set: { contentEn: horoscopeText(h.sign, h.period, h.publishDate, true) } });
+    else rest.push(h);
+  }
+  if (!rest.length || Date.now() < retryAt) return;
+  for (let i = 0; i < rest.length; i += 12) {
+    const part = rest.slice(i, i + 12);
+    const text = await completeText({
+      system: 'You translate horoscopes written in Hinglish (Hindi in Latin letters) or Hindi into simple, natural English. Keep the meaning, emojis and line breaks; add nothing. Text that is already English stays as it is. Reply with only a JSON object with the same keys.',
+      prompt: JSON.stringify(Object.fromEntries(part.map((h, n) => [n, h.content]))),
+      maxTokens: 4000,
+    });
+    let done = {};
+    try { done = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); } catch { /* tried again later */ }
+    for (const [n, h] of part.entries()) {
+      // `content` in the filter: the admin may have rewritten it meanwhile
+      if (typeof done[n] === 'string' && done[n].trim()) await Horoscope.updateOne({ _id: h._id, content: h.content }, { $set: { contentEn: done[n].trim().slice(0, 4000) } });
+      else retryAt = Date.now() + 30 * 60_000; // do not ask a busy AI every five minutes
+    }
+  }
+};
+
 /**
  * Creates whatever is missing for today, this week and this month, and removes what is out of date. An entry that already
  * exists (made earlier or written by the admin) is never changed. The id comes from sign + period + date, so two servers
@@ -45,6 +74,7 @@ export const fillHoroscopes = async (now = new Date()) => {
     // yesterday's (last week's, last month's) goes once the new one is there
     await Horoscope.deleteMany({ period, publishDate: { $lt: publishDate } });
   }
+  await fillEnglish();
   return made;
 };
 

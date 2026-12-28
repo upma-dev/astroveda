@@ -6,7 +6,7 @@ import { Customer } from '../../astrology/admin/models/customer.model.js';
 import { buildKundli, matchKundli } from '../../../utils/kundli.js';
 import { resolvePlace } from '../places.js';
 import { findCity, CITY_LIST } from '../../../utils/cities.js';
-import { streamAnswer, cleanHistory, aiReady } from '../../assistant/assistant.controller.js';
+import { streamAnswer, cleanHistory, aiReady, withoutGreeting } from '../../assistant/assistant.controller.js';
 import { AiUsage } from '../aiUsage.model.js';
 import { AiMessage } from '../aiMessage.model.js';
 import mongoose from 'mongoose';
@@ -84,7 +84,7 @@ const matchContext = (body) => {
 };
 
 // Match the person's language AND script: Devanagari in -> Devanagari out; Roman Hindi (Hinglish) in -> Roman out.
-const LANGUAGE_RULE = `Reply in the same language and the same script as the person's latest message. If they write Hindi in Devanagari script (for example "मेरी शादी कब होगी"), answer in Hindi in Devanagari script, not in Roman letters. If they write Hindi in Roman letters (Hinglish), answer in Hinglish. If they write English, answer in English. Do not switch script on your own; default to clear, professional English when unsure.`;
+const LANGUAGE_RULE = `Reply in the same language and the same script as the person's latest message. If they write Hindi in Devanagari script (for example "मेरी शादी कब होगी"), answer in Hindi in Devanagari script, not in Roman letters. If they write Hindi in Roman letters (Hinglish), answer in Hinglish. If they write English, answer in English. Never mix two scripts inside one word (write "अंतर्दशा", not "अंतरdasha"), and in a Devanagari answer write the names of signs, planets and dashas in Devanagari only. Do not switch script on your own; default to clear, professional English when unsure.`;
 
 const systemForMatch = ({ label, data }) => `You are Samadhan AI, the astrologer inside the "Astro Samadhan" app. The person has just checked a Kundli Milan (marriage matching) in the app and wants you to analyse it.
 
@@ -149,7 +149,11 @@ export const aiConsult = asyncHandler(async (req, res) => {
 
   const kundli = !asked && profile.complete ? buildKundli({ dob: profile.dob, time: profile.time, place: (await resolvePlace(profile.place)) || cityOf(profile.place) }) : null;
   const guide = await guideOf(req.body?.guide);
-  const sent = await streamAnswer(res, { system: `${asked ? systemForMatch(asked) : systemFor(profile, kundli)}\n\nYour name is ${guide.name}.\nYour focus\n- ${guide.style}\n- You are an AI; if asked, say so plainly.`, messages });
+  // one Namaste for a whole conversation: only the first answer greets
+  const started = messages.some((m) => m.role === 'assistant') || Boolean(await AiMessage.exists({ customer: req.user.sub, profile: historyKey(profile.id, guide) }));
+  for (const m of messages) if (m.role === 'assistant') m.content = withoutGreeting(m.content); // older answers that greeted are not copied
+  const manners = started ? 'This conversation is already going on: do not greet (no Namaste, no hello) and do not open with the person\'s name. Start directly with the answer to the latest question.' : 'This is the first answer of the conversation: greet once, in a few words, then answer.';
+  const sent = await streamAnswer(res, { greet: !started, system: `${asked ? systemForMatch(asked) : systemFor(profile, kundli)}\n\nYour name is ${guide.name}.\nYour focus\n- ${guide.style}\n- You are an AI; if asked, say so plainly.\n- ${manners}`, messages });
   if (sent) {
     const last = messages[messages.length - 1]; // keep the conversation so the user can read it later
     const key = historyKey(profile.id, guide);

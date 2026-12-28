@@ -4,24 +4,26 @@ import { cn } from '@/shared/utils/cn'
 import { PageHead, field } from '@user/components/KundliBits'
 import useApi from '@/shared/hooks/useApi'
 import { DEFAULT_MOLES, HINDI_MOLES } from '@/shared/data/moles'
+import { findMoles } from '@/shared/data/moleSearch'
 import { moleDetail } from '@/shared/data/moleDetails'
 import { currentLanguage } from '@/i18n/translate'
 
 export default function MoleMeaning() {
   const [who, setWho] = useState('m')
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useState(-1) // -1 = the whole body
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(null) // the row whose popup is showing
-  const word = q.trim().toLowerCase()
   // the admin's own list when one is saved, else the built-in one
   const { data } = useApi('/user/specials')
   const own = data?.moles?.areas?.length ? data.moles : null
   // the built-in list has its own Hindi; it is kept away from the translator
   const hindi = !own && currentLanguage() === 'hi'
   const moles = own || (hindi ? HINDI_MOLES : DEFAULT_MOLES)
-  const area = moles.areas[tab] || moles.areas[0]
+  const area = moles.areas[tab]
+  const everywhere = moles.areas.flatMap((a) => a.spots)
   // a search looks everywhere, not only in the open tab
-  const rows = (word ? moles.areas.flatMap((a) => a.spots) : area.spots).filter((r) => r.place.toLowerCase().includes(word))
+  const found = findMoles(everywhere, q)
+  const rows = found || (area ? area.spots : everywhere)
 
   return (
     <div className="pb-6">
@@ -34,16 +36,17 @@ export default function MoleMeaning() {
         </div>
         <label className="relative block">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input type="search" className={cn(field, 'pl-9')} placeholder="Search a place, e.g. cheek" aria-label="Search by body part" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" className={cn(field, 'pl-9')} placeholder="Search any body part, e.g. cheek, gaal, naak" aria-label="Search by body part" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
-        {!word && (
+        {!found && (
           <div className="no-scrollbar flex gap-2 overflow-x-auto p-0.5" translate={hindi ? 'no' : undefined}>
+            <button type="button" aria-pressed={!area} onClick={() => setTab(-1)} className={cn('shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold ring-1', !area ? 'bg-indigo-950 text-white ring-indigo-950' : 'bg-white text-slate-700 ring-amber-200')}>{hindi ? 'पूरा शरीर' : 'Whole body'}</button>
             {moles.areas.map((a, i) => (
               <button key={i} type="button" aria-pressed={area === a} onClick={() => setTab(i)} className={cn('shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold ring-1', area === a ? 'bg-indigo-950 text-white ring-indigo-950' : 'bg-white text-slate-700 ring-amber-200')}>{a.name}</button>
             ))}
           </div>
         )}
-        <div key={hindi ? 'hi' : 'en'} className="space-y-2" translate={hindi ? 'no' : undefined}>
+        <div key={hindi ? 'list-hi' : 'list-en'} className="space-y-2" translate={hindi ? 'no' : undefined}>
           {rows.map((r, i) => (
             <button key={`${r.place}-${i}`} type="button" onClick={() => setOpen(r)} className="flex w-full items-center gap-2 rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-amber-200">
               <span className="min-w-0 flex-1">
@@ -53,9 +56,9 @@ export default function MoleMeaning() {
               <ChevronRight className="h-4 w-4 shrink-0 text-amber-500" />
             </button>
           ))}
-          {!rows.length && <p className="py-6 text-center text-[13px] text-slate-500">Nothing found.</p>}
+          {!rows.length && <p className="py-6 text-center text-[13px] text-slate-500">{hindi ? 'यह अंग नहीं मिला। दूसरा नाम लिखकर देखें, जैसे गाल, नाक या हाथ।' : 'No such body part found. Try another name, e.g. cheek, nose or hand.'}</p>}
         </div>
-        <p key={hindi ? 'hi' : 'en'} className="text-[11.5px] text-slate-500" translate={hindi ? 'no' : undefined}>{moles.note}</p>
+        <p key={hindi ? 'note-hi' : 'note-en'} className="text-[11.5px] text-slate-500" translate={hindi ? 'no' : undefined}>{moles.note}</p>
       </div>
       {open && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-5" onClick={() => setOpen(null)}>

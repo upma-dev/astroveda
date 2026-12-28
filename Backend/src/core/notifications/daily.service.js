@@ -11,6 +11,9 @@ import { Horoscope } from '../../modules/astrology/admin/models/astroContent.mod
 import { liveSubscriptionFilter } from '../services/entitlements.service.js';
 import { deliver, THEMES } from './broadcast.service.js';
 import { moonSign, predictionFor } from '../../utils/jyotish.js';
+import { dailyReport, dailyReportText } from '../../utils/dailyReport.js';
+import { englishReaders } from '../settings/uiLanguage.js';
+import { smartLife, smartLifeText } from '../../utils/smartLife.js';
 import { RASHI, SHAYARI, QUOTES } from './daily.content.js';
 
 const SWEEP_MS = 5 * 60_000;
@@ -124,11 +127,56 @@ export const sendDue = async (now = new Date(), { messageId, force = false } = {
   return sent;
 };
 
+// ---------- the "Daily Horoscope" and "Smart Life" perks ----------
+const REPORT_LOG = new mongoose.Types.ObjectId('6461696c795f686f726f0001'); // one send per person per day
+const REPORT_HOUR = 7; // India time
+
+/** Today's five-part horoscope of one customer, with the Smart Life parts when `smart`; null without a date of birth.
+ * In English for the app (its page translator does the other languages); notifications ask for the person's own. */
+export const reportFor = async (customer, now = new Date(), smart = false, english = true) => {
+  const sign = moonSign(customer?.dob, customer?.birthTime);
+  if (!sign) return null;
+  const { day } = indiaNow(now);
+  const own = await Horoscope.findOne({ sign, period: 'daily', publishDate: day }).select('content contentEn').lean();
+  return { ...dailyReport({ sign, day, written: english ? own?.contentEn : own?.content, english }), smart: smart ? smartLife({ sign, day, english }) : null };
+};
+
+/** Every morning to everyone whose plan has one of the perks; on the day it was bought, at once. Smart Life holders get one message with everything. */
+export const sendDailyReports = async (now = new Date()) => {
+  const today = indiaNow(now);
+  const subs = await Subscription.find({ ...liveSubscriptionFilter(), audience: 'user', 'features.key': { $in: ['daily_horoscope', 'smart_life'] } }).select('customer startsAt features.key').lean();
+  const due = subs.filter((s) => today.hour >= REPORT_HOUR || indiaNow(new Date(s.startsAt)).day === today.day).map((s) => s.customer);
+  if (!due.length) return 0;
+  const smart = new Set(subs.filter((s) => s.features.some((f) => f.key === 'smart_life')).map((s) => String(s.customer)));
+  // logged apart (slot 1), so someone who moves up to Smart Life during the day gets the fuller message that same day
+  const [gotDaily, gotSmart] = await Promise.all([0, 1].map(async (slot) => new Set((await MessageLog.distinct('recipient', { message: REPORT_LOG, day: today.day, slot })).map(String))));
+  const inEnglish = await englishReaders(due);
+  let sent = 0;
+  for (const c of await Customer.find({ _id: { $in: due }, status: 'active' }).select('name dob birthTime').lean()) {
+    const full = smart.has(String(c._id));
+    if (gotSmart.has(String(c._id)) || (!full && gotDaily.has(String(c._id)))) continue;
+    const english = inEnglish.has(String(c._id));
+    const report = await reportFor(c, now, full, english);
+    if (!report) continue; // sent once the date of birth is filled in
+    let claim;
+    try { claim = await MessageLog.create({ recipient: c._id, message: REPORT_LOG, day: today.day, slot: full ? 1 : 0 }); } catch (e) { if (e.code === 11000) continue; throw e; }
+    try {
+      const { emoji, hindi } = RASHI[report.sign];
+      sent += await deliver([{ role: 'USER', id: c._id }], { title: english ? `${emoji} ${report.sign}: your day today` : `${emoji} ${String(c.name || '').trim().split(' ')[0]} ji, ${hindi} rashi ka aaj ka din`.replace(/ {2}ji,/, ''), body: [dailyReportText(report, english), ...(report.smart ? [smartLifeText(report.smart, english)] : [])].join('\n\n'), type: 'daily', link: '/user/plans', theme: 'cosmic', emoji });
+    } catch (e) {
+      await MessageLog.deleteOne({ _id: claim._id }); // try again on the next round
+      console.error('daily horoscope failed:', e.message);
+    }
+  }
+  return sent;
+};
+
 let running = false;
 export const sweepMessages = async () => {
   if (running) return;
   running = true;
   try {
+    await sendDailyReports();
     await sendDue();
   } catch (e) {
     console.error('message sweep failed:', e.message);

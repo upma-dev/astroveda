@@ -163,6 +163,9 @@ services.remove = asyncHandler(async (req, res, next) => {
   if (s && !(await AstroService.exists({ name: s.name }))) await Astrologer.updateMany({ servicesOffered: s.name }, { $pull: { servicesOffered: s.name, servicePrices: { name: s.name } } });
 });
 export const horoscopes = makeCrud(Horoscope, { search: ['sign', 'content'], filters: ['period', 'sign'], sort: { publishDate: -1, sign: 1 } });
+// a rewritten text needs a new English version (made within minutes by horoscope.service)
+const updateHoroscope = horoscopes.update;
+horoscopes.update = asyncHandler((req, res, next) => { if (req.body?.content !== undefined) req.body = { ...req.body, contentEn: '' }; return updateHoroscope(req, res, next); });
 export const aiGuides = makeCrud(AiGuide, { search: ['name', 'topic'], sort: { sortOrder: 1, createdAt: 1 } });
 const listGuides = aiGuides.list;
 aiGuides.list = asyncHandler(async (req, res, next) => { await seedGuides(); await listGuides(req, res, next); });

@@ -3,6 +3,7 @@ import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { ApiError } from '../../../utils/ApiError.js';
 import { sendResponse } from '../../../utils/response.js';
 import { SIGNS, predictionFor } from '../../../utils/jyotish.js';
+import { englishOf } from '../../../core/notifications/horoscope.service.js';
 import { buildKundli, matchKundli, plainReading } from '../../../utils/kundli.js';
 import { detailedKundli } from '../../../utils/kundliTables.js';
 import { CITY_LIST } from '../../../utils/cities.js';
@@ -180,8 +181,9 @@ export const rashifal = asyncHandler(async (req, res) => {
   const sign = SIGNS.find((s) => s.toLowerCase() === String(req.params.sign).toLowerCase());
   if (!sign) throw new ApiError(404, 'Sign not found');
   const rows = await Horoscope.find({ sign }).sort({ publishDate: -1 }).lean();
-  const pick = (period) => rows.find((h) => h.period === period)?.content || '';
-  sendResponse(res, 200, 'OK', { sign, daily: pick('daily'), weekly: pick('weekly'), monthly: pick('monthly'), today: predictionFor(sign) });
+  const pick = (period) => englishOf(rows.find((h) => h.period === period));
+  const today = predictionFor(sign);
+  sendResponse(res, 200, 'OK', { sign, daily: pick('daily'), weekly: pick('weekly'), monthly: pick('monthly'), today: { ...today, text: today.textEn } });
 });
 
 // ---------- a link to show a report to someone else ----------

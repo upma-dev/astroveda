@@ -8,6 +8,8 @@ import { formatINR } from '@/shared/utils/format'
 
 // remembered until the app is closed (a refresh or moving between screens does not bring the card back)
 const SEEN = 'as_free_chat_popup'
+// shown until the admin sets a poster picture of their own
+const POSTER = '/ai/free-chat-astrologer.jpg'
 const PERKS = ['Answers from your own birth chart', 'Instant reply, any time', 'No payment needed']
 
 /** The poster shown once each time the app is opened. With free chat left it offers it; when it is over, to continue. */
@@ -28,8 +30,6 @@ export default function FreeChatPopup({ cfg }) {
   if (!ready) return null
   const close = () => { sessionStorage.setItem(SEEN, '1'); setOpen(false) }
   if (!(data.left > 0) || data.secondsLeft === 0) return <Over close={close} go={(to) => { close(); navigate(to) }} />
-  const [first, second, third] = data.guides || []
-  const face = (g, className) => g?.imageUrl && <img src={g.imageUrl} alt="" className={`rounded-full bg-white object-cover shadow-lg ring-4 ring-white ${className}`} />
 
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Free chat">
@@ -39,14 +39,9 @@ export default function FreeChatPopup({ cfg }) {
         {cfg.popupImage ? (
           <img src={cfg.popupImage} alt="" className="aspect-[4/3] w-full object-cover" />
         ) : (
-          <div className="relative flex h-52 items-center justify-center overflow-hidden bg-gradient-to-b from-amber-300 via-orange-400 to-rose-500">
-            <motion.span aria-hidden animate={{ rotate: 360 }} transition={{ duration: 40, repeat: Infinity, ease: 'linear' }} className="absolute -inset-24" style={{ background: 'repeating-conic-gradient(rgba(255,255,255,.28) 0deg 7deg, transparent 7deg 18deg)' }} />
-            <div className="relative flex items-center">
-              {face(second, 'h-20 w-20 -mr-4')}
-              {face(first, 'relative z-[1] h-32 w-32')}
-              {face(third, 'h-20 w-20 -ml-4')}
-            </div>
-            <span className="absolute bottom-3 rounded-full bg-emerald-500 px-4 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white shadow">100% Free</span>
+          <div className="relative">
+            <img src={POSTER} alt="" className="aspect-[8/7] w-full object-cover" />
+            <span aria-hidden className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white to-transparent" />
           </div>
         )}
 

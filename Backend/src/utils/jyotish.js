@@ -3,6 +3,7 @@
  * No outside API is called and no birth details leave the server. Birth times are read as India time.
  */
 import * as Astronomy from 'astronomy-engine';
+import { GOCHAR_EN, DAYS_EN } from './rashifalEnglish.js';
 
 export const SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
 
@@ -47,13 +48,16 @@ const DAYS = [
 
 const istDay = (now) => new Date(now.getTime() + 5.5 * 3_600_000);
 
-/** Today's prediction for one rashi, from where the Moon is at noon (India) today. */
+/** Today's prediction for one rashi (`text` in Hinglish, `textEn` in English), from where the Moon is at noon (India) today. */
 export const predictionFor = (sign, now = new Date()) => {
   const d = istDay(now);
   const noon = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 6, 30));
   const moon = moonSignAt(noon);
   const house = (SIGNS.indexOf(moon) - SIGNS.indexOf(sign) + 12) % 12;
   const [colour, remedy] = DAYS[d.getUTCDay()];
-  const text = `${GOCHAR[house][Math.floor(noon.getTime() / 86_400_000) % 2]}\n\n🍀 Shubh rang: ${colour}\n🪔 Upay: ${remedy}`;
-  return { sign, moon, house: house + 1, text };
+  const [colourEn, remedyEn] = DAYS_EN[d.getUTCDay()];
+  const turn = Math.floor(noon.getTime() / 86_400_000) % 2;
+  const textEn = `${GOCHAR_EN[house][turn]}\n\n🍀 Lucky colour: ${colourEn}\n🪔 Remedy: ${remedyEn}`;
+  const text = `${GOCHAR[house][turn]}\n\n🍀 Shubh rang: ${colour}\n🪔 Upay: ${remedy}`;
+  return { sign, moon, house: house + 1, colour, remedy, text, colourEn, remedyEn, textEn };
 };

@@ -10,6 +10,8 @@ export const PERKS = [
   { key: 'free_shipping', audience: 'user', name: 'Free delivery on shop orders', description: 'No delivery charge on any order' },
   { key: 'no_platform_fee', audience: 'user', name: 'No platform fee', description: 'The platform fee is removed from shop orders' },
   { key: 'member_badge', audience: 'user', name: 'Premium member tag', description: 'Astrologers see that you are a premium member' },
+  { key: 'daily_horoscope', audience: 'user', name: 'Daily Horoscope', description: 'The full daily horoscope in the app and as a message every morning' },
+  { key: 'smart_life', audience: 'user', name: 'Smart Life', description: 'Everything in Daily Horoscope, with the four meters, lucky direction, mantra and motivation' },
   { key: 'featured_home', audience: 'astrologer', name: 'Featured on the home screen', description: 'Shown first among the experts on the user home screen' },
   { key: 'priority_listing', audience: 'astrologer', name: 'Priority in astrologer list', description: 'Listed above other astrologers in the recommended order' },
   { key: 'premium_badge', audience: 'astrologer', name: 'Premium badge on profile', description: 'A Premium tag on your card and profile' },
