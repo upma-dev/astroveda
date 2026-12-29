@@ -47,6 +47,74 @@ export const playNotification = () => {
   navigator.vibrate?.(120)
 }
 
+// one soft note into `out`: `attack` is how slowly it swells
+const note = (out, freq, at, dur, vol, attack = 0.01, type = 'sine') => {
+  const t0 = ctx.currentTime + at
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  osc.type = type
+  osc.frequency.value = freq
+  gain.gain.setValueAtTime(0.0001, t0)
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + attack)
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
+  osc.connect(gain).connect(out)
+  osc.start(t0)
+  osc.stop(t0 + dur + 0.05)
+}
+const hindiVoice = () => window.speechSynthesis?.getVoices().find((v) => /^hi\b|^hi[-_]/i.test(v.lang))
+
+/** The rings the admin can choose for the daily and auto messages (the server has the same list in dailyMessage.config.js). */
+export const RINGS = [['bhakti', '🙏 Bhakti: temple bells, tanpura and flute'], ['bell', '🔔 Temple bells'], ['flute', '🎶 Flute'], ['chime', '✨ The usual ding'], ['custom', '🎵 My own recording'], ['none', '🔇 No sound']]
+
+// a bell is a few tones that do not quite fit together, the high ones dying first
+const bells = (out, times) => { for (const at of times) [[1, 0.2, 2.8], [2.01, 0.12, 2], [2.76, 0.08, 1.4], [5.4, 0.04, 0.7]].forEach(([k, vol, dur]) => note(out, 622 * k, at, dur, vol)) }
+const tanpura = (out) => { for (let at = 0.4; at < 8.5; at += 2) [196, 261.6, 261.6, 130.8].forEach((f, i) => note(out, f, at + i * 0.5, 2.2, 0.07, 0.03, 'triangle')) }
+const flute = (out, from) => [[523.3, 0, 1.1], [587.3, 1.1, 0.4], [659.3, 1.5, 0.5], [698.5, 2, 0.4], [659.3, 2.4, 0.4], [587.3, 2.8, 0.8], [523.3, 3.6, 1.1], [659.3, 4.7, 0.4], [587.3, 5.1, 0.4], [523.3, 5.5, 1.5]].forEach(([f, at, dur]) => { note(out, f, from + at, dur + 0.15, 0.12, 0.09); note(out, f * 2, from + at, dur, 0.025, 0.09) })
+
+/**
+ * Plays the ring of a message once: a name from RINGS or the address of a recording. `words` are spoken over it by the phone's
+ * own Hindi voice, where it has one. Waits for the first tap when the browser keeps sound off. Returns a stop function.
+ */
+export const playRing = (ring, words = '') => {
+  if (!ring || ring === 'none') return () => {}
+  if (ring === 'chime') { playNotification(); return () => {} }
+  let out = null
+  let audio = null
+  let timer = null
+  let stopped = false
+  const stop = () => {
+    stopped = true
+    clearTimeout(timer)
+    audio?.pause()
+    out?.disconnect()
+    if (words) window.speechSynthesis?.cancel()
+  }
+  hindiVoice() // the list of voices is only loaded once somebody asks for it
+  unlockAudio().then((ok) => {
+    if (!ok || stopped) return
+    if (/^(\/|https?:)/.test(ring)) {
+      audio = new Audio(ring)
+      audio.play().catch(() => { if (!stopped) playNotification() }) // the recording is gone or cannot be played
+      timer = setTimeout(stop, 30_000)
+      return
+    }
+    out = ctx.createGain()
+    out.connect(ctx.destination)
+    if (ring === 'bell') bells(out, [0, 1.1, 2.2])
+    else if (ring === 'flute') flute(out, 0)
+    else { bells(out, [0, 1.1, 8.6]); tanpura(out); flute(out, 2) }
+    if (words) timer = setTimeout(() => {
+      const voice = hindiVoice()
+      if (!voice) return
+      const say = new SpeechSynthesisUtterance(words)
+      Object.assign(say, { voice, lang: voice.lang, rate: 0.7, pitch: 0.9 })
+      window.speechSynthesis.speak(say)
+    }, 2200)
+  })
+  navigator.vibrate?.(120)
+  return stop
+}
+
 /** Soft "pop" for a chat message that arrives while the chat is open (louder tone for the sender's own: 'sent'). */
 export const playMessage = (kind = 'in') => {
   unlockAudio().then((ok) => {

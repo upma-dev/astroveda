@@ -67,7 +67,7 @@ function ProductCard({ p, className }) {
 /** Round category pictures that drift sideways on their own. */
 function CategoryStrip({ cats, active, onPick }) {
   return (
-    <AutoScrollRow className="-mx-4 gap-3 px-4 pb-1" items={cats} render={(c, i, copy) => {
+    <AutoScrollRow className="-mx-4 gap-3 px-4 pb-1 pt-2" items={cats} render={(c, i, copy) => {
       const on = active === c._id
       return (
         <motion.button whileTap={{ scale: 0.92 }} onClick={() => onPick(c._id)} tabIndex={copy ? -1 : 0} className="flex w-[66px] shrink-0 flex-col items-center gap-1.5 text-center">

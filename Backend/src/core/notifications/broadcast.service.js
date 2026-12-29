@@ -37,10 +37,36 @@ export const AUDIENCE_RESOLVERS = {
   my_clients: async ({ astrologer }) => users({ _id: { $in: await Booking.distinct('customer', { astrologer, status: { $in: ['accepted', 'completed'] } }) } }),
 };
 
-/** Puts one message in every recipient's notification feed and pushes it live to open apps. Returns how many got it. */
+/** "Mr Ankit" / "Ms Priya" from the profile, "Ankit ji" when the gender is not known, '' without a name. */
+export const politeName = ({ name, gender } = {}) => {
+  const full = String(name || '').trim().replace(/^(mr|mrs|ms|miss|shri|smt)(\.\s*|\s+)/i, '');
+  if (!full || full === 'New User') return '';
+  const word = full.split(/\s+/)[0];
+  const first = word[0].toUpperCase() + word.slice(1);
+  return gender === 'male' ? `Mr ${first}` : gender === 'female' ? `Ms ${first}` : `${first} ji`;
+};
+
+/** Makes sure a message has the person's name: "Namaste {name}," goes on top when neither the title nor the text has {name}. */
+export const withName = ({ title, body }, greet) => ({ title, body: greet && !`${title}${body}`.includes('{name}') ? `Namaste {name},\n${body}` : body });
+
+/** Every one of these people by id, with the name to use: partners by their full name, as they present themselves. */
+const namesOf = async (recipients) => {
+  const ids = (role) => recipients.filter((r) => r.role === role).map((r) => r.id);
+  const [customers, partners] = await Promise.all([
+    Customer.find({ _id: { $in: ids('USER') } }).select('name gender').lean(),
+    Astrologer.find({ _id: { $in: ids('VENDOR') } }).select('name').lean(),
+  ]);
+  return new Map([...customers.map((c) => [String(c._id), politeName(c)]), ...partners.map((a) => [String(a._id), String(a.name || '').trim()])]);
+};
+
+/** Puts one message in every recipient's notification feed and pushes it live to open apps. {name} becomes each person's own. Returns how many got it. */
 export const deliver = async (recipients, message) => {
+  const named = `${message.title}${message.body}`.includes('{name}');
   for (let i = 0; i < recipients.length; i += 500) {
-    const docs = await Notification.insertMany(recipients.slice(i, i + 500).map((r) => ({ recipientRole: r.role, recipientId: r.id, type: 'broadcast', ...message })));
+    const part = recipients.slice(i, i + 500);
+    const names = named ? await namesOf(part) : null;
+    const forOne = (r) => { const fill = (s) => String(s || '').replaceAll('{name}', () => names.get(String(r.id)) || 'ji'); return names ? { title: fill(message.title), body: fill(message.body) } : {}; };
+    const docs = await Notification.insertMany(part.map((r) => ({ recipientRole: r.role, recipientId: r.id, type: 'broadcast', ...message, ...forOne(r) })));
     for (const d of docs) emitTo(d.recipientRole, d.recipientId, 'notification', d.toObject());
     pushNotifications(docs.map((d) => d.toObject()));
   }

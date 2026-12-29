@@ -10,7 +10,7 @@ import astrologyAdminRoutes from '../modules/astrology/admin/routes/astrology.ad
 import ecommerceAdminRoutes from '../modules/ecommerce/admin/routes/ecommerce.admin.routes.js';
 import userRoutes from '../modules/user/routes/user.routes.js';
 import vendorRoutes from '../modules/vendor/routes/vendor.routes.js';
-import { uploadImage } from '../modules/uploads/upload.controller.js';
+import { uploadImage, uploadAudio } from '../modules/uploads/upload.controller.js';
 import { viewPrivate } from '../core/secure/privateFiles.js';
 import { appConfig, partnerOptions } from '../core/settings/appConfig.controller.js';
 import { getSignupConfig, putSignupConfig } from '../core/settings/signupConfig.js';
@@ -59,6 +59,7 @@ router.use('/v1/admin/system', as('ADMIN'), systemRoutes);
 router.get('/v1/admin/pricing', as('ADMIN'), adminGetPricing);
 router.put('/v1/admin/pricing', as('ADMIN'), adminPutPricing);
 router.post('/v1/admin/uploads', as('ADMIN'), uploadImage);
+router.post('/v1/admin/uploads/audio', as('ADMIN'), uploadAudio);
 router.get('/v1/admin/private/:name', as('ADMIN'), viewPrivate());
 router.put('/v1/admin/signup-config', as('ADMIN'), putSignupConfig);
 router.get('/v1/admin/legal', as('ADMIN'), adminLegal);

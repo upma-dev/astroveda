@@ -13,6 +13,7 @@ import PageSections from '@user/components/PageSections'
 import { askAppRating, RateAppButton } from '@user/components/AppRating'
 import { t } from '@/i18n/astroTerms'
 import useApi from '@/shared/hooks/useApi'
+import DateSelect from '@/shared/components/DateSelect'
 import { TOPICS, defaultYear, withConfig } from '@user/components/yearlyTopics'
 
 const button = 'w-full rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 py-3 text-[14px] font-bold text-indigo-950 shadow-md disabled:opacity-60'
@@ -87,7 +88,7 @@ function Page({ topic }) {
           <form onSubmit={(e) => { e.preventDefault(); load(p) }} className="space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-amber-200/70">
             {input === 'birth' || input === 'report'
               ? <BirthFields value={p} onChange={setP} withPlace />
-              : <><SavedPeople onPick={(x) => setP({ ...p, name: x.name, dob: x.dob })} /><label className="block text-[11px] text-slate-500">Date of birth<input type="date" required min="1900-01-01" max={new Date().toISOString().slice(0, 10)} className={cn(field, 'mt-1 min-w-0 appearance-none')} value={p.dob} onChange={(e) => setP({ ...p, dob: e.target.value })} /></label></>}
+              : <><SavedPeople onPick={(x) => setP({ ...p, name: x.name, dob: x.dob })} /><div className="text-[11px] text-slate-500"><p className="mb-1">Date of birth</p><DateSelect required className={field} value={p.dob} onChange={(dob) => setP({ ...p, dob })} /></div></>}
             <button disabled={loading} className={button}>{loading ? 'Please wait…' : input === 'report' ? 'Show my report' : 'Show result'}</button>
           </form>
         )}

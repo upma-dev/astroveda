@@ -5,6 +5,9 @@ import TabbedPage from '@/shared/components/TabbedPage'
 import ResourcePage from '@/shared/components/ResourcePage'
 import DesignedMessage, { MESSAGE_THEMES } from '@/shared/components/DesignedMessage'
 import OfferBroadcast from './OfferBroadcast'
+import DailyMessage from './DailyMessage'
+import { greetField, withSampleName } from '@/shared/utils/messageName'
+import { RINGS } from '@/realtime/sounds'
 import { Badge, Button } from '@/shared/components/ui'
 import { formatDate, formatINR, planDuration, planEndDate } from '@/shared/utils/format'
 
@@ -73,7 +76,7 @@ const preview = (v) => {
   const rashi = rashiName(v.rashis?.[0] || 'Leo').split(' ')[1]
   const fill = (s) => String(s || '').replaceAll('{name}', 'Priya').replaceAll('{rashi}', rashi).replaceAll('{prediction}', () => v._prediction || '(aaj ka prediction yahan aayega)')
   const written = String(v.body || '').trim()
-  const own = written || v.kind === 'own' ? { title: fill(v.title), body: fill(written.split(/\n\s*\n/)[0]) } : {}
+  const own = written || v.kind === 'own' ? withSampleName({ title: fill(v.title), body: fill(written.split(/\n\s*\n/)[0]), greet: v.greet !== false && !`${v.title}${written.split(/\n\s*\n/)[0]}`.includes('{name}') }, 'Priya') : {}
   return { ...SAMPLE[v.kind || 'own'], ...own, ...(v.theme ? { theme: v.theme } : {}) }
 }
 const repeats = (v) => v.when !== 'start'
@@ -101,11 +104,14 @@ const messagesConfig = {
     { name: 'theme', label: 'Design', type: 'select', emptyLabel: 'Changes by itself', options: themeOptions },
     { name: 'predict', type: 'note', render: (v, set) => <PredictButtons values={v} set={set} /> },
     { name: 'body', label: 'Message', type: 'textarea', rows: 5, full: true, placeholder: 'Namaste {name}, {rashi} rashi walon ke liye aaj shubh din hai 🪔', help: 'Write your own text. For rashi, shayari and thought you may leave it empty and the app writes it. An empty line starts another message; they take turns' },
+    greetField,
     { name: 'rashis', label: 'Only for these rashi (none ticked = everyone)', type: 'multiselect', full: true, options: RASHIS.map(([value, label]) => ({ value, label: `${label} (${value})` })) },
     { name: 'when', label: 'When', type: 'select', required: true, defaultValue: 'repeat', full: true, options: [{ value: 'repeat', label: 'Again and again, on a schedule' }, { value: 'start', label: 'Only once, when the plan starts' }] },
     { name: 'everyDays', label: 'Every how many days', type: 'number', min: 1, defaultValue: 1, help: '1 = every day', showIf: repeats },
-    { name: 'hour', label: 'Time (India)', type: 'select', defaultValue: '8', options: hourOptions, showIf: repeats },
+    { name: 'hour', label: 'Time (India)', type: 'select', defaultValue: '7', options: hourOptions, showIf: repeats },
     { name: 'hour2', label: 'Second time the same day', type: 'select', nullable: true, emptyLabel: 'No: once a day', options: hourOptions, showIf: repeats },
+    { name: 'ring', label: 'Ring', type: 'select', emptyLabel: 'The usual ding', options: RINGS.filter(([value]) => value !== 'chime').map(([value, label]) => ({ value, label })), help: '"My own recording" is the one uploaded in the Daily message tab' },
+    { name: 'stay', label: 'On the screen', type: 'checkbox', checkboxLabel: 'Stays until the person closes it', defaultValue: false },
     { name: 'plans', label: 'Send to the subscribers of these plans', type: 'multiselect', toggles: true, full: true, emptyLabel: 'Create a plan first.', optionsFrom: { endpoint: `${BASE}/subscription-plans`, cacheKey: 'message', label: (p) => `${p.name} (${p.audience === 'user' ? 'users' : 'astrologers'})` } },
     { name: 'active', label: 'Active', type: 'checkbox', checkboxLabel: 'Switched on', defaultValue: true },
     { name: 'preview', type: 'note', render: (v, set) => (
@@ -197,6 +203,7 @@ const plansConfig = (audience) => ({
       fields: [
         { name: 'title', label: 'Title', required: true },
         { name: 'body', label: 'Message to everyone on this plan', type: 'textarea', rows: 4, required: true },
+        greetField,
         { name: 'theme', label: 'Design', type: 'select', emptyLabel: 'Simple notification', options: themeOptions },
       ],
       success: 'Message sent',
@@ -255,6 +262,7 @@ const subscribersConfig = {
 const TABS = [
   { key: 'user-plans', label: 'User plans', config: plansConfig('user') },
   { key: 'plans', label: 'Astrologer plans', config: plansConfig('astrologer') },
+  { key: 'daily', label: 'Daily message', render: () => <DailyMessage /> },
   { key: 'messages', label: 'Auto messages', config: messagesConfig },
   { key: 'features', label: 'Features', render: () => <div className="space-y-10">{FEATURE_LISTS.map((c) => <ResourcePage key={c.itemName} config={c} />)}</div> },
   { key: 'subscribers', label: 'Subscribers', config: subscribersConfig },

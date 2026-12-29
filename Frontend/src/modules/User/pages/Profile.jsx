@@ -12,6 +12,7 @@ import { clearSession, updateProfile } from '@/core/auth/auth.store'
 import { Button, Modal, inputClass } from '@/shared/components/ui'
 import TimePicker12 from '@/shared/components/TimePicker12'
 import DateSelect from '@/shared/components/DateSelect'
+import { digitsOk } from '@/shared/components/DigitBox'
 import shrinkImage from '@/shared/utils/shrinkImage'
 import { cn } from '@/shared/utils/cn'
 import { Spinner, ErrorNote, Avatar } from '@user/components/common'
@@ -46,6 +47,7 @@ export default function Profile() {
   const setAddr = (i, k, v) => setForm((f) => ({ ...f, addresses: f.addresses.map((a, n) => (n === i ? { ...a, [k]: v } : a)) }))
 
   const save = async (patch = form) => {
+    if (!digitsOk()) return toast.error('Please check the date and time of birth') // a half-typed one would be saved as empty
     setBusy(true)
     try {
       const saved = await appAPI.patch('/user/me', patch)

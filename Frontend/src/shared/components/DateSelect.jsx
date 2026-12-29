@@ -1,43 +1,47 @@
-import { useEffect, useState } from 'react'
-import { cn } from '@/shared/utils/cn'
-import { inputClass } from './ui'
+import useDraft from '@/shared/hooks/useDraft'
+import { DigitBox, DigitRow } from './DigitBox'
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const THIS_YEAR = new Date().getFullYear()
-const YEARS = Array.from({ length: THIS_YEAR - 1899 }, (_, i) => String(THIS_YEAR - i))
-const pad = (n) => String(n).padStart(2, '0')
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const pad = (s) => (s ? s.padStart(2, '0') : '')
+const iso = (t) => `${t.y}-${pad(t.m)}-${pad(t.d)}`
+const today = () => { const n = new Date(); return iso({ y: String(n.getFullYear()), m: String(n.getMonth() + 1), d: String(n.getDate()) }) }
 
 const parse = (v) => {
   const m = /^((?:19|20)\d{2})-(\d{2})-(\d{2})$/.exec(v || '')
-  return m ? { y: m[1], m: String(Number(m[2])), d: String(Number(m[3])) } : { y: '', m: '', d: '' }
+  return m ? { y: m[1], m: m[2], d: m[3] } : { y: '', m: '', d: '' }
+}
+
+const problem = (t) => {
+  if (!t.d && !t.m && !t.y) return ''
+  if (t.d && !(t.d >= 1 && t.d <= 31)) return 'The day must be from 1 to 31'
+  if (t.m && !(t.m >= 1 && t.m <= 12)) return 'The month must be from 1 to 12'
+  if (!t.d || !t.m || !t.y) return 'Enter the day, month and year'
+  if (t.y.length < 4) return 'Enter all 4 digits of the year'
+  if (t.y < 1900) return 'The year must be 1900 or later'
+  if (t.d > new Date(Number(t.y), Number(t.m), 0).getDate()) return 'This month does not have that many days'
+  return iso(t) > today() ? 'This date is still to come' : ''
 }
 
 /**
- * Date of birth as Day / Month / Year lists. A typed date box hands over nothing (or a year like 0001) when the year
- * is left half typed, without saying so. The value is "YYYY-MM-DD", or '' until all three are chosen.
+ * Date of birth typed as DD MM YYYY on the number keypad (scrolling a list back to the year takes too long on a phone).
+ * The value is "YYYY-MM-DD", or '' until the date is complete and real.
  */
-export default function DateSelect({ value, onChange, 'aria-label': ariaLabel = 'Date of birth' }) {
-  const [t, setT] = useState(() => parse(value))
-  useEffect(() => { if (value) setT(parse(value)) }, [value])
-
-  const update = (patch) => {
-    const n = { ...t, ...patch }
-    // 31 February and the like become the last day of that month
-    if (n.d && n.m) n.d = String(Math.min(Number(n.d), new Date(Number(n.y || 2000), Number(n.m), 0).getDate()))
+export default function DateSelect({ value, onChange, required, className, 'aria-label': label = 'Date of birth' }) {
+  const [t, setT, report] = useDraft(value, parse, onChange)
+  const set = (k) => (v) => {
+    const n = { ...t, [k]: v }
     setT(n)
-    onChange(n.y && n.m && n.d ? `${n.y}-${pad(n.m)}-${pad(n.d)}` : '')
+    report(n.d && !problem(n) ? iso(n) : '')
   }
-  const sel = cn(inputClass, 'min-w-0 px-2 py-2.5 text-center text-[13px] [text-align-last:center]')
-  const partly = (t.d || t.m || t.y) && !(t.d && t.m && t.y)
+  const tidy = (k) => () => setT((cur) => ({ ...cur, [k]: pad(cur[k]) }))
+  const error = problem(t)
+  const hint = t.d && !error ? `${Number(t.d)} ${MONTHS[t.m - 1]} ${t.y}` : ''
 
   return (
-    <div role="group" aria-label={ariaLabel}>
-      <div className="grid grid-cols-3 gap-1.5">
-        <select aria-label="Day" className={sel} value={t.d} onChange={(e) => update({ d: e.target.value })}><option value="">Day</option>{Array.from({ length: 31 }, (_, i) => String(i + 1)).map((d) => <option key={d} value={d}>{d}</option>)}</select>
-        <select aria-label="Month" className={sel} value={t.m} onChange={(e) => update({ m: e.target.value })}><option value="">Month</option>{MONTHS.map((name, i) => <option key={name} value={String(i + 1)}>{name}</option>)}</select>
-        <select aria-label="Year" className={sel} value={t.y} onChange={(e) => update({ y: e.target.value })}><option value="">Year</option>{YEARS.map((y) => <option key={y} value={y}>{y}</option>)}</select>
-      </div>
-      {partly && <p className="mt-1 text-xs font-medium text-rose-600">Choose the day, month and year</p>}
-    </div>
+    <DigitRow label={label} error={error} done={t.d.length === 2 && t.m.length === 2 && t.y.length === 4} hint={hint}>
+      <DigitBox aria-label="Day" placeholder="DD" max={31} required={required} error={error} className={className} value={t.d} onChange={set('d')} onBlur={tidy('d')} />
+      <DigitBox aria-label="Month" placeholder="MM" max={12} required={required} className={className} value={t.m} onChange={set('m')} onBlur={tidy('m')} />
+      <DigitBox aria-label="Year" placeholder="YYYY" max={9999} required={required} className={className} value={t.y} onChange={set('y')} />
+    </DigitRow>
   )
 }

@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import useApi from '@/shared/hooks/useApi'
+import DateSelect from '@/shared/components/DateSelect'
+import { TimeBoxes } from '@/shared/components/TimePicker12'
 import { cn } from '@/shared/utils/cn'
 
 export const field = 'w-full rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 text-[14px] text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-300/60'
@@ -28,29 +30,6 @@ export function PriceBadge({ tool }) {
   return <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">₹{tool.charge}</span>
 }
 
-const pad = (n) => String(n).padStart(2, '0')
-/** Time of birth with hour, minute and AM / PM. `value` and the result are "HH:MM" (24 hour) or ''. */
-export function TimeField({ value, onChange, disabled }) {
-  const [h24, m] = value ? value.split(':').map(Number) : [null, null]
-  const ap = h24 == null ? 'AM' : h24 >= 12 ? 'PM' : 'AM'
-  const h12 = h24 == null ? '' : h24 % 12 || 12
-  const emit = (h, min, a) => onChange(h === '' ? '' : `${pad((Number(h) % 12) + (a === 'PM' ? 12 : 0))}:${pad(min)}`)
-  const sel = cn(field, 'min-w-0 appearance-none px-2 text-center disabled:bg-slate-50 disabled:text-slate-400')
-  return (
-    <div className="mt-1 grid grid-cols-3 gap-2">
-      <select aria-label="Hour" disabled={disabled} className={sel} value={h12} onChange={(e) => emit(e.target.value, m ?? 0, ap)}>
-        <option value="">HH</option>{Array.from({ length: 12 }, (_, i) => i + 1).map((h) => <option key={h} value={h}>{pad(h)}</option>)}
-      </select>
-      <select aria-label="Minute" className={sel} value={m ?? ''} disabled={disabled || h24 == null} onChange={(e) => emit(h12, e.target.value, ap)}>
-        <option value="" disabled>MM</option>{Array.from({ length: 60 }, (_, i) => i).map((x) => <option key={x} value={x}>{pad(x)}</option>)}
-      </select>
-      <select aria-label="AM or PM" className={sel} value={ap} disabled={disabled || h24 == null} onChange={(e) => emit(h12, m ?? 0, e.target.value)}>
-        <option>AM</option><option>PM</option>
-      </select>
-    </div>
-  )
-}
-
 const Unknown = ({ checked, onChange, children }) => (
   <label className="mt-2 flex cursor-pointer items-center gap-2 text-[12px] font-medium text-slate-600">
     <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 rounded border-amber-300 accent-amber-500" />{children}
@@ -65,17 +44,16 @@ export function BirthFields({ value, onChange, withPlace = false, label, saved =
   // a saved person fills every box, so the "I don't know" ticks follow what they have
   const fill = (p) => { setNoTime(!p.time); setNoPlace(withPlace && !p.place); onChange({ ...value, name: p.name, dob: p.dob, time: p.time, place: withPlace ? p.place : value.place, ...(fillGender && { gender: p.gender }) }) }
   const set = (k) => (e) => onChange({ ...value, [k]: e.target.value })
-  const today = new Date().toISOString().slice(0, 10)
   return (
     <div className="space-y-3">
       {label && <p className="text-[14px] font-semibold text-indigo-950">{label}</p>}
       {saved && <SavedPeople onPick={fill} gender={gender} />}
       <input className={field} placeholder="Full name" value={value.name} onChange={set('name')} maxLength={60} />
-      <label className="block text-[11px] text-slate-500">Date of birth
-        <input type="date" required max={today} className={cn(field, 'mt-1 min-w-0 appearance-none')} value={value.dob} onChange={set('dob')} />
-      </label>
-      <div className="text-[11px] text-slate-500">Time of birth
-        <TimeField value={noTime ? '' : value.time} disabled={noTime} onChange={(time) => onChange({ ...value, time })} />
+      <div className="text-[11px] text-slate-500"><p className="mb-1">Date of birth</p>
+        <DateSelect required className={field} value={value.dob} onChange={(dob) => onChange({ ...value, dob })} />
+      </div>
+      <div className="text-[11px] text-slate-500"><p className="mb-1">Time of birth</p>
+        <TimeBoxes className={field} value={noTime ? '' : value.time} disabled={noTime} onChange={(time) => onChange({ ...value, time })} />
         <Unknown checked={noTime} onChange={(v) => { setNoTime(v); if (v) onChange({ ...value, time: '' }) }}>I don't know the time of birth</Unknown>
       </div>
       {withPlace && (

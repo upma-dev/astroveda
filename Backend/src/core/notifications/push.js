@@ -52,11 +52,12 @@ export const pushNotifications = async (notifications) => {
       // a call or a new booking request rings again and again on the phone; a call that is over stops that ring
       const call = n.type === 'incoming_call';
       const ring = call || (n.type === 'booking' && n.recipientRole === 'VENDOR' && n.title === 'New consultation request');
+      const ttl = call ? 45 : n.stay ? 4 * 3600 : 86400; // seconds; a call or a daily message that arrives late is no use
       const messages = devices.map((d) => ({
         token: d.token,
-        data: { title: String(n.title).slice(0, 120), body: String(n.body || '').slice(0, 500), link: n.link ? n.link.replace(/^\/vendor(?=\/|$)/, d.base || '/vendor') : d.base || `/${n.recipientRole.toLowerCase()}`, image: n.imageUrl?.startsWith('https://') ? n.imageUrl : '', tag: String(n._id), urgent: ring || n.type === 'new_order' || (n.type === 'booking' && n.recipientRole === 'VENDOR') ? '1' : '', ring: ring ? '1' : '', stopRing: n.type === 'call' ? '1' : '', area: d.base || `/${n.recipientRole.toLowerCase()}`, message: String(n.body || '').slice(0, 500), channelId: ring ? 'calls' : 'default' }, // message, channelId: read by the Android apps
-        android: { priority: 'high', ttl: call ? 45000 : 86400000 },
-        webpush: { headers: { Urgency: 'high', TTL: call ? '45' : '86400' } }, // a call that arrives late must not ring
+        data: { title: String(n.title).slice(0, 120), body: String(n.body || '').slice(0, 500), link: n.link ? n.link.replace(/^\/vendor(?=\/|$)/, d.base || '/vendor') : d.base || `/${n.recipientRole.toLowerCase()}`, image: n.imageUrl?.startsWith('https://') ? n.imageUrl : '', tag: String(n._id), urgent: ring || n.type === 'new_order' || (n.type === 'booking' && n.recipientRole === 'VENDOR') ? '1' : '', ring: ring ? '1' : '', stay: n.stay ? '1' : '', silent: n.tune === 'none' ? '1' : '', stopRing: n.type === 'call' ? '1' : '', area: d.base || `/${n.recipientRole.toLowerCase()}`, message: String(n.body || '').slice(0, 500), channelId: ring ? 'calls' : 'default' }, // message, channelId: read by the Android apps
+        android: { priority: 'high', ttl: ttl * 1000 },
+        webpush: { headers: { Urgency: 'high', TTL: String(ttl) } },
       }));
       const res = await fcm.sendEach(messages);
       const dead = res.responses.flatMap((r, i) => (!r.success && DEAD.includes(r.error?.code) ? [devices[i].token] : []));

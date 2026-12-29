@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Check, ChevronLeft } from 'lucide-react'
 import { cn } from '@/shared/utils/cn'
 import { Button } from './ui'
+import { digitsOk } from './DigitBox'
 
 /**
  * Registration questions split into sections. The header shows every section (done / current / next),
@@ -46,7 +47,7 @@ export default function Wizard({ steps, onDone, onSkip, onStepChange, saving, do
 
       <div className="mt-4 flex items-center gap-2">
         {i > 0 && <button type="button" onClick={() => setI(i - 1)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 text-slate-600" aria-label="Back"><ChevronLeft className="h-5 w-5" /></button>}
-        <Button type="button" variant="gold" loading={last && saving} disabled={!ok} onClick={() => (last ? onDone() : setI(i + 1))} className="h-11 flex-1 rounded-xl text-base">{last ? doneLabel : step.optional ? 'Next' : 'Save & next'}</Button>
+        <Button type="button" variant="gold" loading={last && saving} disabled={!ok} onClick={() => digitsOk() && (last ? onDone() : setI(i + 1))} className="h-11 flex-1 rounded-xl text-base">{last ? doneLabel : step.optional ? 'Next' : 'Save & next'}</Button>
       </div>
       {canSkip && <button type="button" onClick={onSkip} className="mt-3 w-full text-center text-xs font-medium text-slate-500 underline">{skipLabel || (i === 0 ? 'I will do this later' : 'Skip the rest and finish later')}</button>}
     </div>

@@ -80,7 +80,7 @@ export const fillHoroscopes = async (now = new Date()) => {
 
 // ---------- the morning notification (shows on the lock screen) ----------
 export const NOTIFY_KEY = 'astrology.horoscopeNotify';
-export const NOTIFY_DEFAULTS = { enabled: false, hour: 8, title: '{emoji} {rashi} rashi: aaj ka din', body: '{prediction}' };
+export const NOTIFY_DEFAULTS = { enabled: false, hour: 8, title: '🌞 {name}, aapka aaj ka din', body: '{prediction}' };
 const LOG_ID = new mongoose.Types.ObjectId('686f726f73636f7065000001'); // one send per person per day
 
 /** Once a day, after the hour the admin chose, each user with a date of birth gets the prediction of their own rashi. */

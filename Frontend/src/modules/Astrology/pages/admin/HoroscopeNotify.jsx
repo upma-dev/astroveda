@@ -5,7 +5,7 @@ import { Button, Card, Switch, inputClass } from '@/shared/components/ui'
 
 const KEY = 'astrology.horoscopeNotify'
 const DEFAULTS = { enabled: false, hour: 8, title: '', body: '' }
-const AUTO = { title: '{emoji} {rashi} rashi: aaj ka din', body: '{prediction}' } // used while a box is left empty
+const AUTO = { title: '🌞 {name}, aapka aaj ka din', body: '{prediction}' } // used while a box is left empty
 const sample = (t) => String(t).replaceAll('{name}', 'Rahul').replaceAll('{rashi}', 'Mesh').replaceAll('{emoji}', '♈').replaceAll('{prediction}', 'Aaj aatmavishwas accha rahega. Ruka hua kaam shuru karne ka din hai.')
 
 /** What goes to the phone's lock screen every day with the horoscope, with a preview. */

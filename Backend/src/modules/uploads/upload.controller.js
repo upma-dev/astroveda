@@ -89,3 +89,39 @@ export const uploadImage = [
     sendResponse(res, 201, 'Uploaded', { url: await storeImage(req.file) });
   }),
 ];
+
+// ---------- a short recording: the ring of the daily message ----------
+const AUDIO = { 'audio/mpeg': '.mp3', 'audio/mp3': '.mp3', 'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/wave': '.wav', 'audio/ogg': '.ogg', 'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a' };
+const BAD_AUDIO = 'Only MP3, WAV, OGG or M4A recordings are allowed';
+const audioUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => (AUDIO[file.mimetype] ? cb(null, true) : cb(new ApiError(400, BAD_AUDIO))),
+}).single('file');
+const looksLikeAudio = (b) => b.subarray(0, 3).toString() === 'ID3' || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) // MP3
+  || (b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WAVE')
+  || b.subarray(0, 4).toString() === 'OggS' || b.subarray(4, 8).toString() === 'ftyp';
+
+export const isOwnAudio = (url) =>
+  typeof url === 'string' && (/^\/uploads\/[\w-]+\.(mp3|wav|ogg|m4a)$/.test(url) || (Boolean(config.cloudinary.cloudName) && url.startsWith(`https://res.cloudinary.com/${config.cloudinary.cloudName}/video/upload/`)));
+
+/** POST multipart field "file" -> { url } */
+export const uploadAudio = [
+  (req, res, next) => audioUpload(req, res, (err) => {
+    if (err?.code === 'LIMIT_FILE_SIZE') return next(new ApiError(400, 'The recording must be 2 MB or smaller'));
+    if (!err && req.file && !looksLikeAudio(req.file.buffer)) return next(new ApiError(400, BAD_AUDIO));
+    next(err);
+  }),
+  asyncHandler(async (req, res) => {
+    if (!req.file) throw new ApiError(400, 'Choose a recording to upload');
+    const ext = AUDIO[req.file.mimetype];
+    const disk = async () => {
+      const name = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}${ext}`;
+      await fs.promises.writeFile(path.join(UPLOAD_DIR, name), req.file.buffer);
+      return `/uploads/${name}`;
+    };
+    // Cloudinary keeps sound under "video"
+    const cloud = () => cloudUpload({ buffer: req.file.buffer, type: req.file.mimetype, filename: `ring${ext}`, kind: 'video', params: { folder: config.cloudinary.folder } });
+    sendResponse(res, 201, 'Uploaded', { url: await (process.env.UPLOAD_PRIMARY !== 'disk' && cloudOn() ? cloud : disk)() });
+  }),
+];

@@ -11,7 +11,8 @@ self.addEventListener('push', (event) => {
     if (d.stopRing) for (const n of await self.registration.getNotifications()) if (n.data?.ring) n.close()
     const show = () => self.registration.showNotification(d.title, { body: d.body, icon: '/icon-192.png', badge: '/icon-192.png', image: d.image || undefined, tag: d.tag, data: { link: d.link, ring: Boolean(d.ring) },
       // a new order stays on the lock screen and vibrates longer; the sound is the phone's own notification sound
-      ...(d.urgent ? { requireInteraction: true, silent: false, vibrate: [500, 200, 500, 200, 500, 200, 800] } : { vibrate: [200, 100, 200] }),
+      ...(d.silent ? { silent: true, requireInteraction: Boolean(d.stay) } // a silent one may not vibrate either
+        : d.urgent ? { requireInteraction: true, silent: false, vibrate: [500, 200, 500, 200, 500, 200, 800] } : { vibrate: [200, 100, 200], requireInteraction: Boolean(d.stay) }), // stay: on the screen until the person removes it
       ...(d.ring ? { renotify: true } : {}) })
     await show()
     // a website cannot play its own ringtone while closed, so the notification is sounded again every few seconds

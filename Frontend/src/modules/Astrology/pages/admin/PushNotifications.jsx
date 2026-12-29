@@ -7,6 +7,7 @@ import FormField from '@/shared/components/FormField'
 import ResourcePage from '@/shared/components/ResourcePage'
 import DesignedMessage, { MESSAGE_THEMES } from '@/shared/components/DesignedMessage'
 import { formatDateTime } from '@/shared/utils/format'
+import { greetField, withSampleName } from '@/shared/utils/messageName'
 
 const AUDIENCE_LABEL = {
   all_users: 'All users', all_astrologers: 'All astrologers', all_vendors: 'All vendors',
@@ -17,6 +18,7 @@ const planField = { name: 'plan', label: 'Plan', type: 'select', required: true,
 const textFields = [
   { name: 'title', label: 'Title', required: true, full: true },
   { name: 'body', label: 'Message', type: 'textarea', rows: 4, required: true, full: true },
+  greetField,
 ]
 const designFields = [
   { name: 'theme', label: 'Design', type: 'select', full: true, emptyLabel: 'No design: a simple notification', options: Object.entries(MESSAGE_THEMES).map(([value, t]) => ({ value, label: t.label })) },
@@ -26,7 +28,7 @@ const cardFields = [
   { name: 'ctaLabel', label: 'Button text (optional)', placeholder: 'Book now' },
   { name: 'link', label: 'Button opens', placeholder: '/user/plans or https://…' },
 ]
-const EMPTY = { audience: 'all_users', plan: '', title: '', body: '', theme: '', imageUrl: '', ctaLabel: '', link: '' }
+const EMPTY = { audience: 'all_users', plan: '', title: '', body: '', greet: true, theme: '', imageUrl: '', ctaLabel: '', link: '' }
 
 const history = {
   title: 'Sent messages',
@@ -57,7 +59,7 @@ export default function PushNotifications() {
     try {
       const doc = await adminAPI.create('/admin/astrology/push-notifications/send', values)
       toast.success(`Sent to ${doc.recipients} ${doc.recipients === 1 ? 'person' : 'people'}`)
-      setValues((v) => ({ ...EMPTY, audience: v.audience, plan: v.plan, theme: v.theme }))
+      setValues((v) => ({ ...EMPTY, audience: v.audience, plan: v.plan, theme: v.theme, greet: v.greet }))
       setRefresh((n) => n + 1)
     } catch (e) {
       toast.error(apiError(e))
@@ -66,6 +68,7 @@ export default function PushNotifications() {
     }
   }
 
+  const shown = { ...values, ...withSampleName(values) }
   const fields = [audienceField, ...(values.audience === 'plan_subscribers' ? [planField] : []), ...textFields, ...designFields, ...(values.theme ? cardFields : [])]
 
   return (
@@ -78,8 +81,8 @@ export default function PushNotifications() {
           <div>
             <p className="mb-2 text-sm font-semibold text-slate-700">Preview</p>
             {values.theme
-              ? <DesignedMessage message={values} />
-              : <div className="rounded-xl border border-slate-200 p-3"><p className="text-sm font-semibold text-slate-900">{values.title || 'Title'}</p><p className="whitespace-pre-line text-xs text-slate-600">{values.body || 'Your message'}</p></div>}
+              ? <DesignedMessage message={shown} />
+              : <div className="rounded-xl border border-slate-200 p-3"><p className="text-sm font-semibold text-slate-900">{shown.title || 'Title'}</p><p className="whitespace-pre-line text-xs text-slate-600">{shown.body || 'Your message'}</p></div>}
           </div>
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-4">

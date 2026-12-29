@@ -33,6 +33,9 @@ export const uploadImage = (file, url = '/admin/uploads', token) => {
   return api.post(url, body, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined).then(unwrap)
 }
 
+/** Uploads a short recording (the ring of the daily message) and returns { url }. */
+export const uploadAudio = (file) => uploadImage(file, '/admin/uploads/audio')
+
 export const publicAPI = {
   appConfig: () => api.get('/public/app-config').then(unwrap),
   signupConfig: () => api.get('/public/signup-config').then(unwrap),

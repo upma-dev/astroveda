@@ -5,7 +5,7 @@ import { X } from 'lucide-react'
 import DesignedMessage from '@/shared/components/DesignedMessage'
 import { appAPI } from '@/services/api'
 import { getSocket, onReconnect } from './socket'
-import { installAudioUnlock, playNotification, playMessage, startRingtone, stopRingtone, audioReady, unlockAudio } from './sounds'
+import { installAudioUnlock, playNotification, playMessage, playRing, startRingtone, stopRingtone, audioReady, unlockAudio } from './sounds'
 import IncomingCall from './IncomingCall'
 import { enablePush, registerPush, pushSupported } from './push'
 import { canInstall, installApp, onInstallChange } from './install'
@@ -81,7 +81,11 @@ export function RealtimeProvider({ role }) {
   // today's message that arrived while the app was closed still opens as a card, once
   const refresh = useCallback(() => appAPI.get(`${base}/notifications`).then((d) => {
     setItems(d.items); setUnread(d.unread)
-    const daily = d.items.find((n) => n.type === 'daily' && !n.readAt && new Date(n.createdAt).toDateString() === new Date().toDateString())
+    const today = d.items.filter((n) => n.type === 'daily' && !n.readAt && new Date(n.createdAt).toDateString() === new Date().toDateString())
+    // one that stays comes back every time the app is opened, until the person closes it
+    const staying = today.find((n) => n.stay && localStorage.getItem('as_daily_closed') !== n._id)
+    if (staying) return setMessage((shown) => shown || staying)
+    const daily = today.find((n) => !n.stay)
     if (daily && localStorage.getItem('as_daily_seen') !== daily._id) { localStorage.setItem('as_daily_seen', daily._id); setMessage(daily) }
   }).catch(() => {}), [base])
   useEffect(() => { refresh() }, [refresh])
@@ -105,8 +109,8 @@ export function RealtimeProvider({ role }) {
       // A new booking for later rings for a few seconds; one for right now already rings with its accept screen.
       if (n.type === 'booking' && role === 'vendor' && n.title === 'New consultation request') {
         if (!requestRef.current) { startRingtone(); clearTimeout(orderTimer.current); orderTimer.current = setTimeout(() => { if (!requestRef.current && !incomingRef.current) stopRingtone() }, 6000) }
-      } else if (n.type !== 'chat') playNotification() // the results of calls (missed, declined, ended) get the chime too
-      if (n.type === 'daily') localStorage.setItem('as_daily_seen', n._id)
+      } else if (n.type !== 'chat' && !n.tune) playNotification() // the results of calls (missed, declined, ended) get the chime too; a message with its own ring plays that with its card
+      if (n.type === 'daily' && !n.stay) localStorage.setItem('as_daily_seen', n._id)
       if (n.theme) return setMessage(n) // designed messages pop up as a card
       toast(n.title, { description: n.body, action: n.link ? { label: 'View', onClick: () => navigate(role === 'vendor' ? mapPartnerLink(n.link) : n.link) } : undefined })
     }
@@ -144,7 +148,7 @@ export function RealtimeProvider({ role }) {
 
   const value = useMemo(() => ({
     role, items, unread, incoming, arrived,
-    showMessage: setMessage,
+    showMessage: (n) => setMessage({ ...n, tune: '', stay: false }), // opened from the bell: an ordinary card, without the ring
     markAllRead: async () => { setUnread(0); setItems((l) => l.map((n) => ({ ...n, readAt: n.readAt || new Date().toISOString() }))); await appAPI.post(`${base}/notifications/read-all`).catch(() => {}) },
     clearAll: async () => { setUnread(0); setItems([]); await appAPI.delete(`${base}/notifications`).catch(() => {}) },
     markRead: async (id) => {
@@ -156,7 +160,7 @@ export function RealtimeProvider({ role }) {
     },
     acceptRequest: async () => {
       const r = requestRef.current
-      stopRingtone(); setRequest(null)
+      stopRingtone(); setRequest(null); setMessage(null)
       try {
         const b = await appAPI.post(`${base}/bookings/${r.bookingId}/accept`)
         // audio / video: the call has already been started, so go straight to it
@@ -170,7 +174,7 @@ export function RealtimeProvider({ role }) {
     },
     accept: async () => {
       const c = incomingRef.current
-      stopRingtone(); setIncoming(null)
+      stopRingtone(); setIncoming(null); setMessage(null) // no card over the call; an unread daily message comes back later
       try { await appAPI.post(`${base}/calls/${c.callId}/answer`); navigate(`${role === 'vendor' ? partnerBase() : base}/call/${c.callId}`) } catch (e) { toast.error(e?.response?.data?.message || 'Call is no longer available') }
     },
     decline: async () => {
@@ -179,6 +183,13 @@ export function RealtimeProvider({ role }) {
       await appAPI.post(`${base}/calls/${c.callId}/decline`).catch(() => {})
     },
   }), [role, items, unread, incoming, arrived, base, navigate])
+
+  const ringFor = message?.tune && !incoming && !request ? message._id : ''
+  useEffect(() => (ringFor ? playRing(message.tune, message.tuneText) : undefined), [ringFor]) // eslint-disable-line react-hooks/exhaustive-deps
+  const closeMessage = () => {
+    if (message.stay) { localStorage.setItem('as_daily_closed', message._id); value.markRead(message._id) }
+    setMessage(null)
+  }
 
   return (
     <Ctx.Provider value={value}>
@@ -192,10 +203,11 @@ export function RealtimeProvider({ role }) {
       )}
       <Outlet />
       {message && !incoming && !request && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/70 p-5" onMouseDown={() => setMessage(null)}>
-          <div className="relative max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-3xl" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={message.title}>
-            <button onClick={() => setMessage(null)} aria-label="Close" className="absolute right-3 top-3 z-10 rounded-full bg-black/45 p-1.5 text-white"><X className="h-4 w-4" /></button>
-            <DesignedMessage
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/70 p-5" onMouseDown={() => !message.stay && setMessage(null)}>
+          <div className="relative w-full max-w-sm" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={message.title}>
+            {/* outside the scrolling part, so it is always in reach: a message that stays closes only here */}
+            <button onClick={closeMessage} aria-label="Close" className="absolute right-3 top-3 z-10 rounded-full bg-black/45 p-1.5 text-white"><X className="h-4 w-4" /></button>
+            <div className="max-h-[90vh] overflow-y-auto rounded-3xl"><DesignedMessage
               message={message}
               onAction={() => {
                 const { _id, link } = message
@@ -204,7 +216,7 @@ export function RealtimeProvider({ role }) {
                 if (/^https:/.test(link)) window.open(link, '_blank', 'noopener')
                 else navigate(role === 'vendor' ? mapPartnerLink(link) : link)
               }}
-            />
+            /></div>
           </div>
         </div>
       )}
