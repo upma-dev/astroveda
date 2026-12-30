@@ -7,7 +7,7 @@ import { currentLanguage } from '@/i18n/translate'
 import { NorthChart } from '@user/components/KundliBits'
 
 const hindi = () => currentLanguage() === 'hi'
-/** Our own Hindi word when there is one, so the translator leaves it alone. */
+/** Our own Hindi word when there is one. The element showing it also needs noTr(), or the page translator translates the Hindi again and can garble it. */
 export const say = (en, hi) => (hindi() ? hi : en)
 
 /** The box above each tab: a question about this Kundli, answered by the AI astrologer. */
@@ -28,9 +28,9 @@ const Name = ({ children, className }) => <span {...noTr(t(children))} className
 function Card({ title, note, children }) {
   return (
     <div className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-amber-200/70">
-      <div className="bg-amber-400 px-3 py-1.5 text-[13px] font-bold text-indigo-950">{title}</div>
+      <div {...noTr(title)} className="bg-amber-400 px-3 py-1.5 text-[13px] font-bold text-indigo-950">{title}</div>
       <div className="overflow-x-auto">{children}</div>
-      {note && <p className="px-3 py-2 text-[11px] text-slate-400">{note}</p>}
+      {note && <p {...noTr(note)} className="px-3 py-2 text-[11px] text-slate-400">{note}</p>}
     </div>
   )
 }
@@ -38,8 +38,8 @@ function Card({ title, note, children }) {
 function Grid({ head, rows }) {
   return (
     <table className="w-full text-center text-[11px] text-slate-700">
-      <thead><tr className="text-slate-500">{head.map((h, i) => <th key={i} className="px-1 py-1.5 font-semibold">{h}</th>)}</tr></thead>
-      <tbody>{rows.map((cells, i) => <tr key={i} className={i % 2 ? 'bg-amber-50/50' : ''}>{cells.map((c, j) => <td key={j} className={cn('px-1 py-1.5', j === 0 && 'font-semibold text-slate-800')}>{c}</td>)}</tr>)}</tbody>
+      <thead><tr className="text-slate-500">{head.map((h, i) => <th key={i} {...noTr(h)} className="px-1 py-1.5 font-semibold">{h}</th>)}</tr></thead>
+      <tbody>{rows.map((cells, i) => <tr key={i} className={i % 2 ? 'bg-amber-50/50' : ''}>{cells.map((c, j) => <td key={j} {...noTr(c)} className={cn('px-1 py-1.5', j === 0 && 'font-semibold text-slate-800')}>{c}</td>)}</tr>)}</tbody>
     </table>
   )
 }

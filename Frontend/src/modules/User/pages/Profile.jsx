@@ -7,6 +7,7 @@ import { Plus, Trash2, LogOut, Crown, ChevronRight, Camera, Loader2, Pencil, Pac
 import { toast } from 'sonner'
 import useApi from '@/shared/hooks/useApi'
 import useLegalLinks from '@/shared/hooks/useLegalLinks'
+import useAppConfig from '@/modules/auth/useAppConfig'
 import { appAPI, apiError, uploadImage } from '@/services/api'
 import { clearSession, updateProfile } from '@/core/auth/auth.store'
 import { Button, Modal, inputClass } from '@/shared/components/ui'
@@ -31,6 +32,7 @@ export default function Profile() {
   const navigate = useNavigate()
   const { data, loading, error, reload } = useApi('/user/me')
   const legal = useLegalLinks()
+  const plansOn = useAppConfig().control?.userPlans !== false
   const [form, setForm] = useState(null)
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -197,7 +199,7 @@ export default function Profile() {
 
       {/* shortcuts, help and legal */}
       <div className={cn('divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white', editing && 'opacity-60')}>
-        <Row icon={Crown} label="Membership plans" to="/user/plans" />
+        {plansOn && <Row icon={Crown} label="Membership plans" to="/user/plans" />}
         <Row icon={Package} label="My orders" to="/user/shop/orders" />
         <Row icon={LifeBuoy} label="Help center" hint="Questions, complaints and order problems" to="/user/help" />
         {legal.map((l) => <Row key={l.slug} icon={FileText} label={l.title} to={l.to} />)}

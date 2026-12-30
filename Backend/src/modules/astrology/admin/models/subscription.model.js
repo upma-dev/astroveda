@@ -36,6 +36,7 @@ export const SubscriptionPlan = mongoose.model(
       tagline: { type: String, default: '', maxlength: 120 },
       description: { type: String, default: '', maxlength: 400 }, // shown on the home screen and the plans page
       imageUrl: { type: String, default: '' }, // optional artwork for the plan card
+      videoUrl: { type: String, default: '' }, // plays behind the plan's daily content (Daily Horoscope / Smart Life)
       price: { type: Number, required: true, min: 0 },
       durationValue: { type: Number, min: 1 },
       durationUnit: { type: String, enum: DURATION_UNITS, default: 'day' },

@@ -10,6 +10,7 @@ import { sendDue, sweepMessages, indiaNow } from '../../../../core/notifications
 import { RASHI } from '../../../../core/notifications/daily.content.js';
 import { THEMES } from '../../../../core/notifications/broadcast.service.js';
 import { AutoMessage } from '../models/autoMessage.model.js';
+import { isOwnVideo } from '../../../uploads/upload.controller.js';
 import { approxDays, periodFor } from '../../services/subscription.service.js';
 import { SubscriptionFeature, SubscriptionPlan, Subscription, AUDIENCES, DURATION_UNITS } from '../models/subscription.model.js';
 
@@ -57,9 +58,25 @@ features.remove = asyncHandler(async (req, res, next) => {
   return removeFeature(req, res, next);
 });
 
+/** Benefits typed straight into the plan form, one per line: each becomes a listed feature (or reuses the one with that name). Returns their ids. */
+const benefitIds = async (text, audience) => {
+  const names = [...new Set(String(text).split('\n').map((l) => l.trim()).filter(Boolean))];
+  if (names.length > 30) throw new ApiError(400, 'Write up to 30 benefits at a time');
+  const long = names.find((n) => n.length > 80);
+  if (long) throw new ApiError(400, `Keep each benefit within 80 letters: "${long.slice(0, 40)}…"`);
+  let order = (await SubscriptionFeature.findOne().sort({ sortOrder: -1 }).select('sortOrder').lean())?.sortOrder ?? 0;
+  const ids = [];
+  for (const name of names) {
+    const known = await SubscriptionFeature.findOne({ audience, name, key: '', active: true }).select('_id').lean();
+    ids.push(String((known || (await SubscriptionFeature.create({ audience, name, sortOrder: ++order })))._id));
+  }
+  return ids;
+};
+
 export const plans = validated(appendByDefault(makeCrud(SubscriptionPlan, { search: ['name'], filters: ['active', 'audience'], sort: ORDER, populate: [{ path: 'features', select: 'name price sortOrder key value' }] }), SubscriptionPlan), SubscriptionPlan, async (next, body, existing) => {
   const audience = next.audience || 'astrologer';
   if (!AUDIENCES.includes(audience)) throw new ApiError(400, 'Choose who the plan is for');
+  if (body.videoUrl && !isOwnVideo(body.videoUrl)) throw new ApiError(400, 'Upload the plan video here instead of using a link');
   if ('durationValue' in body || 'durationUnit' in body) {
     const value = Math.floor(Number(next.durationValue));
     const unit = next.durationUnit || 'day';
@@ -74,6 +91,8 @@ export const plans = validated(appendByDefault(makeCrud(SubscriptionPlan, { sear
     if (body.features.some((id) => !allowed.has(String(id)) && !old.has(String(id)))) throw new ApiError(400, 'Some features are not meant for this kind of plan');
     body.features = body.features.filter((id) => allowed.has(String(id)));
   }
+  if (body.newBenefits) body.features = [...new Set([...(body.features || existing?.features || []).map(String), ...(await benefitIds(body.newBenefits, audience))])];
+  delete body.newBenefits;
 });
 
 // A plan is never deleted while someone holds it; deactivating hides it from new buyers.

@@ -49,6 +49,7 @@ router.get('/rashifal/:sign', kd.rashifal);
 // Partner sketch: paid from the wallet (Price Management)
 router.get('/partner-sketch', ps.mine);
 router.get('/partner-sketch/:id', ps.one);
+router.get('/partner-sketch/:id/download-key', ps.downloadKey);
 router.post('/partner-sketch', rateLimit({ windowMs: 10 * 60_000, max: 6, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Too many requests. Please try again in a few minutes.' } }), ps.create);
 // Palm reading: a photo of the palm is read by the AI; the photo itself is not kept
 router.get('/palm-reading', palm.mine);

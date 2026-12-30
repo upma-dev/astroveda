@@ -1,14 +1,15 @@
 import { Link, useSearchParams } from 'react-router-dom'
-import { Bot, CalendarClock, Wallet, Sparkles, Trash2 } from 'lucide-react'
+import { Bot, CalendarClock, Crown, Wallet, Sparkles, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { appAPI, apiError } from '@/services/api'
 import useApi from '@/shared/hooks/useApi'
 import { cn } from '@/shared/utils/cn'
-import { formatINR, formatDateTime } from '@/shared/utils/format'
+import { formatDate, formatINR, formatDateTime } from '@/shared/utils/format'
 import { PageHead } from '@user/components/KundliBits'
+import PlanViewer, { opensViewer, usePlanViewer } from '@user/components/PlanViewer'
 import { Spinner, ErrorNote, Empty } from '@user/components/common'
 
-const TABS = [['kundli', 'Kundli', Sparkles], ['consult', 'Consultations', CalendarClock], ['ai', 'AI chats', Bot], ['money', 'Payments', Wallet]]
+const TABS = [['kundli', 'Kundli', Sparkles], ['consult', 'Consultations', CalendarClock], ['ai', 'AI chats', Bot], ['plans', 'Plans', Crown], ['money', 'Payments', Wallet]]
 
 const Row = ({ to, title, sub, right, note }) => {
   const Box = to ? Link : 'div'
@@ -52,16 +53,34 @@ function Kundlis() {
   )
 }
 
-/** Everything the person has done: consultations, AI conversations and wallet payments. */
+/** The plans bought. A running one with daily content opens today's content over the plan's video. */
+function PlanRows() {
+  const { data, loading, error, reload } = useApi('/user/subscription-plans')
+  const viewer = usePlanViewer()
+  if (loading && !data) return <Spinner />
+  if (error) return <ErrorNote message={error} onRetry={reload} />
+  if (!data?.mine?.length) return <Empty>No plans yet. The plans you buy appear here.</Empty>
+  return (
+    <div className="space-y-2.5">
+      {data.mine.map((s) => {
+        const row = <Row title={s.planName} sub={`${formatDate(s.startsAt)} to ${formatDate(s.expiresAt)}`} right={opensViewer(s) ? 'View today' : formatINR(s.price)} note={s.status} />
+        return opensViewer(s) ? <button key={s._id} type="button" onClick={() => viewer.open(s._id)} className="block w-full text-left">{row}</button> : <div key={s._id}>{row}</div>
+      })}
+      <PlanViewer subs={data.mine} viewer={viewer} />
+    </div>
+  )
+}
+
+/** Everything the person has done: consultations, AI conversations, plans and wallet payments. */
 export default function History() {
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') || 'consult'
   const setTab = (k) => setParams({ tab: k }, { replace: true })
   return (
     <div className="pb-6">
-      <PageHead title="History" subtitle="Your Kundlis, consultations, AI chats and payments" />
-      <div className="mx-4 mb-3 grid grid-cols-4 gap-1 rounded-2xl bg-amber-100/70 p-1">
-        {TABS.map(([k, label, Icon]) => <button key={k} onClick={() => setTab(k)} className={cn('flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold', tab === k ? 'bg-white text-indigo-950 shadow-sm' : 'text-slate-600')}><Icon className="h-4 w-4" />{label}</button>)}
+      <PageHead title="History" subtitle="Your Kundlis, consultations, AI chats, plans and payments" />
+      <div className="no-scrollbar mx-4 mb-3 flex gap-1 overflow-x-auto rounded-2xl bg-amber-100/70 p-1">
+        {TABS.map(([k, label, Icon]) => <button key={k} onClick={() => setTab(k)} className={cn('flex flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-semibold', tab === k ? 'bg-white text-indigo-950 shadow-sm' : 'text-slate-600')}><Icon className="h-4 w-4" />{label}</button>)}
       </div>
       <div className="px-4">
         {tab === 'kundli' && <Kundlis />}
@@ -69,6 +88,7 @@ export default function History() {
           render={(b) => <Row key={b._id} to={b.mode === 'chat' && ['accepted', 'completed'].includes(b.status) ? `/user/chat/${b._id}` : undefined} title={b.astrologer?.name || 'Astrologer'} sub={`${b.serviceName || b.mode} · ${b.durationMinutes} min · ${formatDateTime(b.scheduledAt)}`} right={formatINR(b.amount)} note={b.status} />} />}
         {tab === 'ai' && <List path="/user/ai-consult/chats" pick={(d) => d} empty="No AI chats yet."
           render={(c) => <Row key={c.key} to={`/user/astrology/ai?guide=${c.guide}`} title={c.name} sub={c.last} right={`${c.count}`} note="messages" />} />}
+        {tab === 'plans' && <PlanRows />}
         {tab === 'money' && <List path="/user/wallet" params={{ limit: 50 }} pick={(d) => d?.transactions} empty="No payments yet."
           render={(t) => <Row key={t._id} title={t.reference || t.type} sub={formatDateTime(t.createdAt)} right={formatINR(t.amount)} note={t.status} />} />}
       </div>

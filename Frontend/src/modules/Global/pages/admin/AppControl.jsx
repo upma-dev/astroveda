@@ -10,7 +10,7 @@ const KEY = 'app.control'
 const APPS = [['userApp', 'User app'], ['astrologerApp', 'Astrologer app'], ['vendorApp', 'Vendor app']]
 const FEATURES = [['shop', 'Samadhan Shop (buying)'], ['onlinePayment', 'Online payment (adding money, paying online)'], ['liveVideo', 'Live video'], ['signup', 'New sign-ups']]
 // switches that already have their own page: linked, not repeated here
-const ELSEWHERE = [['/admin/astrology/pricing?tab=consultation', 'Chat, audio and video consultations'], ['/admin/astrology/pricing?tab=session', 'AI chat, free first chat'], ['/admin/astrology/pricing?tab=reports', 'Kundli, Kundli Milan and PDF'], ['/admin/global/poster', 'Home screen sections'], ['/admin/ecommerce/pricing', 'Cash on delivery']]
+const ELSEWHERE = [['/admin/astrology/subscriptions', 'Subscription plans'], ['/admin/astrology/pricing?tab=consultation', 'Chat, audio and video consultations'], ['/admin/astrology/pricing?tab=session', 'AI chat, free first chat'], ['/admin/astrology/pricing?tab=reports', 'Kundli, Kundli Milan and PDF'], ['/admin/global/poster', 'Home screen sections'], ['/admin/ecommerce/pricing', 'Cash on delivery']]
 
 export default function AppControl() {
   const [cfg, setCfg] = useState(null)

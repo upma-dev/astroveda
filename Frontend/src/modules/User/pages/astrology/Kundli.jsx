@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Loader2, Phone, Trash2 } from 'lucide-react'
 import KundliIcon from '@user/components/KundliIcon'
@@ -14,50 +14,56 @@ import { askAppRating, RateAppButton } from '@user/components/AppRating'
 import { toast } from 'sonner'
 import { appAPI, apiError } from '@/services/api'
 import useApi from '@/shared/hooks/useApi'
+import useResultHistory from '@/shared/hooks/useResultHistory'
 import { PageHead, PriceBadge, BirthFields, emptyPerson, field } from '@user/components/KundliBits'
 
 export default function Kundli() {
-  const [p, setP] = useState(emptyPerson)
-  const [params, setParams] = useSearchParams()
-  const savedId = params.get('saved')
+  const { result: k, input, savedId, tab, show, fill, openTab, startNew, leave } = useResultHistory()
+  const [p, setP] = useState(input || emptyPerson)
   const [busy, setBusy] = useState(false)
-  const [k, setK] = useState(null)
   const { data: tools } = useApi('/user/tools')
   const tool = tools?.kundli
   useEffect(() => {
-    if (!savedId) return
-    appAPI.get(`/user/kundli/saved/${savedId}`).then(({ input, result }) => { setP({ name: input.name, dob: input.dob, time: input.time, place: input.place, gender: input.gender || '' }); setK(result) }).catch((e) => toast.error(apiError(e)))
-  }, [savedId])
+    if (!savedId || k) return undefined
+    let left = false
+    appAPI.get(`/user/kundli/saved/${savedId}`).then(({ input: i, result }) => {
+      if (left) return
+      const person = { name: i.name, dob: i.dob, time: i.time, place: i.place, gender: i.gender || '' }
+      setP(person)
+      fill(person, result)
+    }).catch((e) => { if (!left) toast.error(apiError(e)) })
+    return () => { left = true }
+  }, [savedId, k]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [deleting, setDeleting] = useState(false)
   // a Kundli opened from "My past Kundlis" can be deleted from its own screen
   const deleteSaved = async () => {
     if (!window.confirm('Delete this Kundli? It will be removed from your history.')) return
     setDeleting(true)
-    try { await appAPI.delete(`/user/kundli/saved/${savedId}`); toast.success('Kundli deleted'); setK(null); setParams({}, { replace: true }) } catch (err) { toast.error(apiError(err)) } finally { setDeleting(false) }
+    try { await appAPI.delete(`/user/kundli/saved/${savedId}`); toast.success('Kundli deleted'); leave() } catch (err) { toast.error(apiError(err)) } finally { setDeleting(false) }
   }
 
   const submit = async (e) => {
     e.preventDefault()
     if (!p.dob) return toast.error('Please enter the date of birth')
     setBusy(true)
-    try { setK(await appAPI.post('/user/kundli', p)); rememberPerson(p); askAppRating('kundli') } catch (err) { toast.error(apiError(err)) } finally { setBusy(false) }
+    try { show(p, await appAPI.post('/user/kundli', p)); rememberPerson(p); askAppRating('kundli') } catch (err) { toast.error(apiError(err)) } finally { setBusy(false) }
   }
 
   if (k) {
     return (
       <div className="space-y-3 pb-6">
         <PageHead title={k.name ? say(`Kundli of ${k.name}`, `${k.name} की कुंडली`) : say('Kundli', 'कुंडली')} subtitle={`${k.birth.dob}${k.birth.time ? ` · ${k.birth.time}` : ''}${k.birth.place ? ` · ${k.birth.place}` : ''}`} />
-        <KundliTabs k={k} person={p} pdf={(
+        <KundliTabs k={k} person={input} tab={tab} onTab={openTab} pdf={(
           <>
-            <PdfViewer url="/user/kundli/preview" body={p} />
-            <PdfButton url="/user/kundli/pdf" body={p} fileName={`kundli-${p.dob}.pdf`} />
-            <ShareButton body={p} kind="kundli" text="Check my Kundli report on Astro Samadhan" />
+            <PdfViewer url="/user/kundli/preview" body={input} />
+            <PdfButton url="/user/kundli/pdf" body={input} fileName={`kundli-${input.dob}.pdf`} />
+            <ShareButton body={input} kind="kundli" text="Check my Kundli report on Astro Samadhan" />
           </>
         )} />
         <div className="space-y-3 px-4 pt-3">
           <Link to="/user/astrology/astrologers" className="flex items-center justify-center gap-2 rounded-xl bg-brand-900 py-3 text-[14px] font-semibold text-white shadow-md"><Phone className="h-4 w-4" />{say('Consult an astrologer', 'ज्योतिषी से परामर्श लें')}</Link>
-          <button onClick={() => { setK(null); setParams({}, { replace: true }) }} className="w-full rounded-xl py-2 text-[13px] font-medium text-indigo-900 ring-1 ring-amber-300">{say('Create another Kundli', 'दूसरी कुंडली बनाएँ')}</button>
+          <button onClick={startNew} className="w-full rounded-xl py-2 text-[13px] font-medium text-indigo-900 ring-1 ring-amber-300">{say('Create another Kundli', 'दूसरी कुंडली बनाएँ')}</button>
           <RateAppButton source="kundli" />
           {savedId && <button onClick={deleteSaved} disabled={deleting} className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-[13px] font-medium text-rose-600 ring-1 ring-rose-200 disabled:opacity-50">{deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}{say('Delete this Kundli', 'यह कुंडली हटाएँ')}</button>}
         </div>

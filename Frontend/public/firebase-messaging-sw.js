@@ -31,6 +31,7 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil((async () => {
     const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     const open = pages.find((p) => p.url === url)
-    return open ? open.focus() : self.clients.openWindow(url)
+    // the mark tells the app that a notification opened this page, so it stays here and does not go to its home page
+    return open ? open.focus() : self.clients.openWindow(url.includes('#') ? url : `${url}#notice`)
   })())
 })

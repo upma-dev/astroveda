@@ -36,6 +36,13 @@ export const uploadImage = (file, url = '/admin/uploads', token) => {
 /** Uploads a short recording (the ring of the daily message) and returns { url }. */
 export const uploadAudio = (file) => uploadImage(file, '/admin/uploads/audio')
 
+/** Uploads a short video (up to 5 MB) and returns { url }. A phone's network can need more than the usual 20 seconds. */
+export const uploadVideo = (file) => {
+  const body = new FormData()
+  body.append('file', file)
+  return api.post('/admin/uploads/video', body, { timeout: 180000 }).then(unwrap)
+}
+
 export const publicAPI = {
   appConfig: () => api.get('/public/app-config').then(unwrap),
   signupConfig: () => api.get('/public/signup-config').then(unwrap),

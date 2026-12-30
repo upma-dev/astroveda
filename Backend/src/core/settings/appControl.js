@@ -8,7 +8,7 @@ import { Setting } from './setting.model.js';
 import { Astrologer } from '../../modules/astrology/admin/models/astrologer.model.js';
 
 export const CONTROL_KEY = 'app.control';
-const SWITCHES = ['userApp', 'astrologerApp', 'vendorApp', 'shop', 'onlinePayment', 'liveVideo', 'signup'];
+const SWITCHES = ['userApp', 'astrologerApp', 'vendorApp', 'shop', 'onlinePayment', 'liveVideo', 'signup', 'userPlans', 'astrologerPlans'];
 
 let cache = { at: 0, value: null };
 /** Every switch, on unless the admin turned it off. Read at most every 10 seconds. */
@@ -37,11 +37,13 @@ export const appGate = async (req, res, next) => {
       if (!on.userApp) return closed();
       if (!on.shop && /^\/user\/(shop|orders|coupons|serviceable)\b/.test(path) && write) return closed();
       if (!on.liveVideo && path.startsWith('/user/live')) return closed();
+      if (!on.userPlans && write && path.startsWith('/user/subscriptions')) return closed();
       // money coming in from outside; wallet money already there can still be used
       if (!on.onlinePayment && write && (path.startsWith('/user/wallet/topup') || path.startsWith('/user/wallet/razorpay/order') || path.startsWith('/user/orders/razorpay/order') || (path === '/user/orders' && req.body?.paymentMethod === 'online'))) return closed();
     }
     if (path.startsWith('/vendor')) {
       if (!on.liveVideo && path.startsWith('/vendor/live')) return closed();
+      if (!on.astrologerPlans && write && path.startsWith('/vendor/subscriptions')) return closed();
       if (!on.astrologerApp || !on.vendorApp) {
         const id = whoIs(req)?.sub;
         const account = id ? await Astrologer.findById(id).select('accountType').lean() : null;

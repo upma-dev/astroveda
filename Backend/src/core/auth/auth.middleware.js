@@ -7,6 +7,14 @@ export const signToken = (payload) => jwt.sign(payload, config.jwtAccessSecret, 
 /** Short-lived token for one purpose only (e.g. finishing a partner registration); it is never accepted as a login. */
 export const signScopedToken = (payload, expiresIn = '30m') => jwt.sign(payload, config.jwtAccessSecret, { expiresIn });
 
+/** What a scoped token carries, or null when it is expired, not ours or made for something else. */
+export const readScopedToken = (token, purpose) => {
+  try {
+    const p = jwt.verify(String(token || ''), config.jwtAccessSecret);
+    return p.purpose === purpose ? p : null;
+  } catch { return null; }
+};
+
 export const registrationAuth = (req, _res, next) => {
   const header = req.headers.authorization || '';
   try {

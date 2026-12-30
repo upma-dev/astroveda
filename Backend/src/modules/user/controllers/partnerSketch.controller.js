@@ -10,6 +10,7 @@ import { getPricing, toolPrice } from '../../../core/pricing/pricing.service.js'
 import { paidFor } from '../../../core/services/paidFor.js';
 import { useToday } from '../../../core/services/dailyLimit.js';
 import { savePrivate, readPrivate, ownerTag } from '../../../core/secure/privateFiles.js';
+import { signScopedToken, readScopedToken } from '../../../core/auth/auth.middleware.js';
 import { PartnerSketch } from '../partnerSketch.model.js';
 
 export const sketchReady = () => Boolean(config.cloudflare.accountId && config.cloudflare.apiToken);
@@ -43,6 +44,27 @@ export const one = asyncHandler(async (req, res) => {
   const doc = /^[a-f\d]{24}$/i.test(req.params.id) && (await PartnerSketch.findOne({ _id: req.params.id, customer: req.user.sub }).lean());
   if (!doc) throw new ApiError(404, 'This sketch was not found');
   sendResponse(res, 200, 'OK', await view(doc));
+});
+
+const DOWNLOAD = 'sketch-download';
+
+/**
+ * A key to download one's own sketch, good for 10 minutes. The mobile app hands downloads to the phone, which cannot save
+ * a picture written inside the page (data:) and does not send the login, so it needs an ordinary link that works by itself.
+ */
+export const downloadKey = asyncHandler(async (req, res) => {
+  const doc = /^[a-f\d]{24}$/i.test(req.params.id) && (await PartnerSketch.findOne({ _id: req.params.id, customer: req.user.sub }).select('file').lean());
+  if (!doc) throw new ApiError(404, 'This sketch was not found');
+  sendResponse(res, 200, 'OK', { key: signScopedToken({ purpose: DOWNLOAD, sketch: String(doc._id) }, '10m'), fileName: `partner-sketch.${doc.file.split('.').pop()}` });
+});
+
+/** The picture as a file, for whoever has the key; no login. */
+export const download = asyncHandler(async (req, res) => {
+  const id = readScopedToken(req.params.key, DOWNLOAD)?.sketch;
+  const doc = id && (await PartnerSketch.findById(id).select('file').lean());
+  if (!doc) throw new ApiError(404, 'This link has expired. Please press Download again.');
+  const { buffer, mime } = await readPrivate(doc.file);
+  res.set({ 'Content-Type': mime, 'Content-Disposition': `attachment; filename="partner-sketch.${doc.file.split('.').pop()}"`, 'Cache-Control': 'private, no-store' }).send(buffer);
 });
 
 // one drawing at a time for each account, so a double tap is not charged twice

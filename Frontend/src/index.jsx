@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './app/App.jsx'
+import { startFresh } from './app/freshStart'
 // Fonts are bundled with the app (no Google Fonts request): Poppins for text, Outfit and Cormorant Garamond for headings.
 import '@fontsource/poppins/latin-300.css'
 import '@fontsource/poppins/latin-400.css'
@@ -27,6 +28,8 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {})
   if (window.caches) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {})
 }
+
+startFresh()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

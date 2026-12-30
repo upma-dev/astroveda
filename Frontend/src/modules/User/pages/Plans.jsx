@@ -2,20 +2,21 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { toast } from 'sonner'
-import { Check, Crown } from 'lucide-react'
+import { Check, ChevronRight, Crown, Play } from 'lucide-react'
 import useApi from '@/shared/hooks/useApi'
 import { appAPI, apiError } from '@/services/api'
 import { Badge, Button, Modal } from '@/shared/components/ui'
 import { formatDate, formatINR, planDuration } from '@/shared/utils/format'
 import { Spinner, ErrorNote, Empty } from '@user/components/common'
 import PlanText from '@user/components/PlanText'
-import DailyReport from '@user/components/DailyReport'
+import PlanViewer, { opensViewer, usePlanViewer } from '@user/components/PlanViewer'
 import { askAppRating } from '@user/components/AppRating'
 
 export default function Plans() {
   const { data, loading, error, reload } = useApi('/user/subscription-plans')
   const [choice, setChoice] = useState(null) // the plan being confirmed
   const [busy, setBusy] = useState(false)
+  const viewer = usePlanViewer()
 
   if (loading && !data) return <Spinner />
   if (error) return <ErrorNote message={error} onRetry={reload} />
@@ -43,16 +44,16 @@ export default function Plans() {
       <h1 className="font-[Outfit] text-xl font-semibold text-indigo-950">Membership plans</h1>
 
       {data.current.map((s) => (
-        <div key={s._id} className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-indigo-950 to-indigo-800 p-4 text-white shadow">
+        <button key={s._id} type="button" disabled={!opensViewer(s)} onClick={() => viewer.open(s._id)} className="flex w-full items-center gap-3 rounded-2xl bg-gradient-to-r from-indigo-950 to-indigo-800 p-4 text-left text-white shadow">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-400 text-indigo-950"><Crown className="h-5 w-5" /></span>
-          <div className="min-w-0">
-            <p className="truncate font-[Outfit] text-lg font-semibold">{s.planName}</p>
-            <p className="text-xs text-white/70">Active till {formatDate(s.expiresAt)}</p>
-          </div>
-        </div>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-[Outfit] text-lg font-semibold">{s.planName}</span>
+            <span className="block text-xs text-white/70">Active till {formatDate(s.expiresAt)}</span>
+          </span>
+          {opensViewer(s) && <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400 px-3 py-1.5 text-xs font-bold text-indigo-950"><Play className="h-3.5 w-3.5 fill-current" />View today</span>}
+        </button>
       ))}
-
-      {data.current.length > 0 && <DailyReport key={data.current.map((s) => s._id).join()} />}
+      <PlanViewer subs={data.mine} viewer={viewer} />
 
       {data.plans.length === 0 && <Empty>No plans are available yet. Please check back soon.</Empty>}
 
@@ -80,9 +81,12 @@ export default function Plans() {
           <h2 className="mb-2 font-semibold text-slate-900">My plan history</h2>
           <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
             {data.mine.map((s) => (
-              <li key={s._id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                <div className="min-w-0"><p className="truncate font-medium text-slate-800">{s.planName}</p><p className="text-xs text-slate-500">{formatINR(s.price)} · {formatDate(s.startsAt)} to {formatDate(s.expiresAt)}</p></div>
-                <Badge value={s.status} />
+              <li key={s._id}>
+                <button type="button" disabled={!opensViewer(s)} onClick={() => viewer.open(s._id)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm">
+                  <span className="min-w-0 flex-1"><span className="block truncate font-medium text-slate-800">{s.planName}</span><span className="block text-xs text-slate-500">{formatINR(s.price)} · {formatDate(s.startsAt)} to {formatDate(s.expiresAt)}</span></span>
+                  <Badge value={s.status} />
+                  {opensViewer(s) && <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />}
+                </button>
               </li>
             ))}
           </ul>

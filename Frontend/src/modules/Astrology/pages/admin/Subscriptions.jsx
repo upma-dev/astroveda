@@ -6,6 +6,7 @@ import ResourcePage from '@/shared/components/ResourcePage'
 import DesignedMessage, { MESSAGE_THEMES } from '@/shared/components/DesignedMessage'
 import OfferBroadcast from './OfferBroadcast'
 import DailyMessage from './DailyMessage'
+import PlansSwitch from './PlansSwitch'
 import { greetField, withSampleName } from '@/shared/utils/messageName'
 import { RINGS } from '@/realtime/sounds'
 import { Badge, Button } from '@/shared/components/ui'
@@ -226,7 +227,9 @@ const plansConfig = (audience) => ({
     { name: 'tagline', label: 'Short line', placeholder: 'Best value', full: true },
     { name: 'description', label: 'Description', type: 'textarea', placeholder: 'What this plan gives the user, in a few lines. Shown on the home screen and the plans page.', full: true },
     { name: 'imageUrl', label: 'Plan picture (optional)', type: 'image', full: true, skipEmpty: true },
-    { name: 'features', label: 'Switch on the features of this plan', type: 'multiselect', toggles: true, full: true, emptyLabel: 'Add features in the Features tab first.', help: audience === 'astrologer' ? 'With "Broadcast to clients" on, the astrologer writes those messages in their own app, on the Subscription page' : undefined, optionsFrom: { endpoint: `${BASE}/subscription-features`, cacheKey: `plan-${audience}`, label: (f) => `${f.name}${WITH_NUMBER[f.key] ? ` (${WITH_NUMBER[f.key](f.value)})` : ''}`, params: { active: 'true', audience } } },
+    ...(audience === 'user' ? [{ name: 'videoUrl', label: 'Plan video (optional)', type: 'video', full: true, help: 'Upright MP4 or WebM, up to 5 MB. A subscriber who opens the plan sees the day\'s content (Daily Horoscope or Smart Life) over this video. Smart Life has a ready-made video until you upload one' }] : []),
+    { name: 'features', label: 'Switch on the features of this plan', type: 'multiselect', toggles: true, full: true, emptyLabel: 'No features yet. Write the benefits in the box below.', help: audience === 'astrologer' ? 'With "Broadcast to clients" on, the astrologer writes those messages in their own app, on the Subscription page' : undefined, optionsFrom: { endpoint: `${BASE}/subscription-features`, cacheKey: `plan-${audience}`, label: (f) => `${f.name}${WITH_NUMBER[f.key] ? ` (${WITH_NUMBER[f.key](f.value)})` : ''}`, params: { active: 'true', audience } } },
+    { name: 'newBenefits', label: 'Or write new benefits, one on each line', type: 'textarea', rows: 3, full: true, skipEmpty: true, placeholder: 'Free kundli report\nPriority support', help: 'Each line is shown on the plan with a tick. The app does not do these by itself; for that, switch on an app feature above' },
     { name: 'popular', label: 'Popular', type: 'checkbox', checkboxLabel: 'Show a "Popular" tag', defaultValue: false },
     { name: 'active', label: 'Active', type: 'checkbox', checkboxLabel: 'Can be bought', defaultValue: true },
   ],
@@ -260,8 +263,8 @@ const subscribersConfig = {
 }
 
 const TABS = [
-  { key: 'user-plans', label: 'User plans', config: plansConfig('user') },
-  { key: 'plans', label: 'Astrologer plans', config: plansConfig('astrologer') },
+  { key: 'user-plans', label: 'User plans', top: <PlansSwitch key="user" audience="user" />, config: plansConfig('user') },
+  { key: 'plans', label: 'Astrologer plans', top: <PlansSwitch key="astrologer" audience="astrologer" />, config: plansConfig('astrologer') },
   { key: 'daily', label: 'Daily message', render: () => <DailyMessage /> },
   { key: 'messages', label: 'Auto messages', config: messagesConfig },
   { key: 'features', label: 'Features', render: () => <div className="space-y-10">{FEATURE_LISTS.map((c) => <ResourcePage key={c.itemName} config={c} />)}</div> },

@@ -3,7 +3,7 @@ import { PageShell, Card } from './ui'
 import ResourcePage from './ResourcePage'
 import { cn } from '@/shared/utils/cn'
 
-/** Page with tabs; each tab is either a ResourcePage `config` or a custom `render()`. Active tab lives in ?tab= */
+/** Page with tabs; each tab is either a ResourcePage `config` or a custom `render()`, with an optional `top` above it. Active tab lives in ?tab= */
 export default function TabbedPage({ title, subtitle, tabs, initial }) {
   const [params, setParams] = useSearchParams()
   const active = tabs.find((t) => t.key === params.get('tab')) || tabs.find((t) => t.key === initial) || tabs[0]
@@ -26,6 +26,7 @@ export default function TabbedPage({ title, subtitle, tabs, initial }) {
           ))}
         </div>
       )}
+      {active.top}
       {active.config ? <ResourcePage key={active.key} config={active.config} /> : <Card key={active.key}>{active.render()}</Card>}
     </PageShell>
   )

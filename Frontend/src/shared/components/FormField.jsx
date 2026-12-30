@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useRef, useState as useStateImg } from 'react'
 import { toast } from 'sonner'
-import { ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react'
-import { adminAPI, apiError, uploadImage } from '@/services/api'
+import { Film, ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react'
+import { adminAPI, apiError, uploadImage, uploadVideo } from '@/services/api'
 import { inputClass, Switch } from './ui'
 import { titleCase } from '@/shared/utils/format'
 
@@ -48,6 +48,33 @@ function useOptions(field) {
     }
   }, [field.optionsFrom])
   return field.optionsFrom ? remote : normalise(field.options)
+}
+
+const VIDEO_MB = 5
+
+/** A short video: choose, watch, replace or remove. */
+function VideoControl({ value, onChange }) {
+  const input = useRef(null)
+  const [busy, setBusy] = useState(false)
+  const pick = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (file.size > VIDEO_MB * 1024 * 1024) return toast.error(`The video must be ${VIDEO_MB} MB or smaller`)
+    setBusy(true)
+    try { onChange((await uploadVideo(file)).url); toast.success('Video uploaded. Press Save to use it.') } catch (err) { toast.error(apiError(err)) } finally { setBusy(false) }
+  }
+  const button = 'inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60'
+  return (
+    <div className="flex items-center gap-4">
+      {value && <video src={value} muted loop autoPlay playsInline className="h-40 w-24 shrink-0 rounded-xl bg-slate-900 object-cover" />}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={busy} onClick={() => input.current?.click()} className={button}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Film className="h-4 w-4" />}{busy ? 'Uploading…' : value ? 'Replace video' : 'Upload video'}</button>
+        {value && !busy && <button type="button" onClick={() => onChange('')} className={button}><Trash2 className="h-4 w-4" />Remove</button>}
+      </div>
+      <input ref={input} type="file" accept="video/mp4,video/webm" className="hidden" onChange={pick} />
+    </div>
+  )
 }
 
 /** Upload-first picture control: a big tile to tap, a preview, Replace / Remove. A link can still be pasted from "Use a link instead". */
@@ -156,6 +183,8 @@ export default function FormField({ field, value, onChange }) {
     )
   } else if (field.type === 'image') {
     control = <ImageControl field={field} value={value} onChange={onChange} />
+  } else if (field.type === 'video') {
+    control = <VideoControl value={value} onChange={onChange} />
   } else if (field.type === 'textarea') {
     control = (
       <>

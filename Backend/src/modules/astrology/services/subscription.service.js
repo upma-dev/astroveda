@@ -1,6 +1,7 @@
 import { SubscriptionFeature, SubscriptionPlan, Subscription } from '../admin/models/subscription.model.js';
 import { Astrologer } from '../admin/models/astrologer.model.js';
 import { PERKS } from '../../../core/services/entitlements.service.js';
+import { readControl } from '../../../core/settings/appControl.js';
 
 const UNIT_DAYS = { day: 1, month: 30, year: 365 };
 
@@ -39,8 +40,9 @@ export const snapshotOf = (plan) => {
   };
 };
 
-/** Active plans of one audience in the admin's order, each with its features and what they add up to. */
+/** Active plans of one audience in the admin's order, each with its features and what they add up to. None while the admin has plans switched off. */
 export const activePlans = async (audience) => {
+  if (!(await readControl())[audience === 'user' ? 'userPlans' : 'astrologerPlans']) return [];
   const plans = await SubscriptionPlan.find({ active: true, audience }).populate({ path: 'features', match: { active: true }, select: 'name description price sortOrder key value' }).sort({ sortOrder: 1, createdAt: 1 }).lean();
   for (const p of plans) {
     p.features.sort((a, b) => a.sortOrder - b.sortOrder);
@@ -50,11 +52,13 @@ export const activePlans = async (audience) => {
   return plans;
 };
 
-/** A person's own subscriptions, newest first, with finished ones reported as expired. */
+/** A person's own subscriptions, newest first, with finished ones reported as expired. `videoUrl` is the plan's video as it is now. */
 export const mySubscriptions = async (filter) => {
   const mine = await Subscription.find(filter).sort({ createdAt: -1 }).limit(20).lean();
   const now = Date.now();
   for (const s of mine) if (s.status === 'active' && s.expiresAt && new Date(s.expiresAt).getTime() < now) s.status = 'expired';
+  const videos = new Map((await SubscriptionPlan.find({ _id: { $in: mine.map((s) => s.plan) }, videoUrl: { $nin: ['', null] } }).select('videoUrl').lean()).map((p) => [String(p._id), p.videoUrl]));
+  for (const s of mine) s.videoUrl = videos.get(String(s.plan)) || '';
   return mine;
 };
 

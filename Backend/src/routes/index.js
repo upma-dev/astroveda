@@ -10,7 +10,7 @@ import astrologyAdminRoutes from '../modules/astrology/admin/routes/astrology.ad
 import ecommerceAdminRoutes from '../modules/ecommerce/admin/routes/ecommerce.admin.routes.js';
 import userRoutes from '../modules/user/routes/user.routes.js';
 import vendorRoutes from '../modules/vendor/routes/vendor.routes.js';
-import { uploadImage, uploadAudio } from '../modules/uploads/upload.controller.js';
+import { uploadImage, uploadAudio, uploadVideo } from '../modules/uploads/upload.controller.js';
 import { viewPrivate } from '../core/secure/privateFiles.js';
 import { appConfig, partnerOptions } from '../core/settings/appConfig.controller.js';
 import { getSignupConfig, putSignupConfig } from '../core/settings/signupConfig.js';
@@ -25,6 +25,7 @@ import chatRoutes from '../modules/chat/chat.routes.js';
 import rateLimit from 'express-rate-limit';
 import { legalList, legalPage, adminLegal, saveLegal, adminLanding, saveLanding } from '../core/settings/siteContent.js';
 import { openShared } from '../modules/user/controllers/kundli.controller.js';
+import { download as downloadSketch } from '../modules/user/controllers/partnerSketch.controller.js';
 import { ask as askAssistant, landing } from '../modules/assistant/assistant.controller.js';
 
 const router = express.Router();
@@ -41,6 +42,8 @@ router.get('/v1/public/landing', landing);
 router.get('/v1/public/legal', legalList);
 // a shared Kundli link: the PDF, for anyone who has the link (each open draws a PDF, so limited per visitor)
 router.get('/v1/public/report/:token', rateLimit({ windowMs: 60_000, max: 20, standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Too many requests. Please wait a minute.' } }), openShared);
+// a sketch as a file, with a 10 minute key from /user/partner-sketch/:id/download-key; the file name at the end is only for the phone's downloader
+router.get('/v1/public/sketch/:key/:name', rateLimit({ windowMs: 60_000, max: 30, standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Too many requests. Please wait a minute.' } }), downloadSketch);
 router.get('/v1/public/legal/:slug', legalPage);
 // the chat bot costs money per answer, so each visitor gets a limited number of questions
 // no login here, so also a daily ceiling for each address (generous: many phones can share one)
@@ -60,6 +63,7 @@ router.get('/v1/admin/pricing', as('ADMIN'), adminGetPricing);
 router.put('/v1/admin/pricing', as('ADMIN'), adminPutPricing);
 router.post('/v1/admin/uploads', as('ADMIN'), uploadImage);
 router.post('/v1/admin/uploads/audio', as('ADMIN'), uploadAudio);
+router.post('/v1/admin/uploads/video', as('ADMIN'), uploadVideo);
 router.get('/v1/admin/private/:name', as('ADMIN'), viewPrivate());
 router.put('/v1/admin/signup-config', as('ADMIN'), putSignupConfig);
 router.get('/v1/admin/legal', as('ADMIN'), adminLegal);

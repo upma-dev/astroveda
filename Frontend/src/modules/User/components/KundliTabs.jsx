@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { MessageCircle, Phone } from 'lucide-react'
 import { cn } from '@/shared/utils/cn'
 import { t, tv, tHead, noTr } from '@/i18n/astroTerms'
 import { currentLanguage } from '@/i18n/translate'
 import ExtraTab, { AskBox, say, CHART_TABS, EXTRA_TABS } from '@user/components/KundliExtraTabs'
+import YogaList from '@user/components/YogaList'
 import { TOPICS } from '@user/components/yearlyTopics'
 
 const NO_ASK = ['reports', 'pdf', 'ask']
@@ -17,7 +18,7 @@ const TAB_HI = { traditional: 'पारम्परिक', lagna: 'लग्�
 const REPORT_HI = { life: 'जीवन रिपोर्ट', monthly: 'मासिक रिपोर्ट', daily: 'दैनिक रिपोर्ट', 'annual-report': 'वार्षिक रिपोर्ट', 'sade-sati': 'साढ़े साती', lagna: 'लग्न फलादेश', 'mangal-dosh': 'मंगल दोष', kaalsarp: 'कालसर्प दोष', 'pitra-dosh': 'पितृ दोष', 'chandra-rashi': 'चंद्र राशि', 'dasha-report': 'दशा रिपोर्ट', 'graha-vichar': 'ग्रह विचार', ratna: 'रत्न रिपोर्ट', naamkaran: 'नामाक्षर', 'lalkitab-rin': 'लाल किताब ऋण', 'lalkitab-teva': 'लाल किताब टेवा', 'lalkitab-upay': 'लाल किताब उपाय' }
 const tabName = (key, label) => say(label, TAB_HI[key] || label)
 
-const Band = ({ children }) => <div className="bg-amber-400 px-3 py-1.5 text-[13px] font-bold text-indigo-950">{children}</div>
+const Band = ({ children }) => <div {...noTr(children)} className="bg-amber-400 px-3 py-1.5 text-[13px] font-bold text-indigo-950">{children}</div>
 
 /** A table of label and value rows under an orange band, like the AstroSage Kundli screens. */
 function Table({ title, rows }) {
@@ -136,19 +137,26 @@ function DashaTab({ k }) {
   )
 }
 
-/** The Kundli screens as tabs. `pdf` is what the Download PDF tab shows; `person` is the birth details, sent on to the report pages. */
-export default function KundliTabs({ k, person, pdf, hide = [] }) {
+/** The Kundli screens as tabs. `pdf` is what the Download PDF tab shows; `person` is the birth details, sent on to the report pages.
+ * `tab` and `onTab` when the page keeps the open tab itself (in the browser history, for Back). */
+export default function KundliTabs({ k, person, pdf, hide = [], tab: asked, onTab }) {
   const first = k.tables ? 'lagna' : 'planets'
-  const [tab, setTab] = useState(first)
-  const [seen, setSeen] = useState(() => new Set([first]))
-  const open = (t) => { setTab(t); setSeen((s) => new Set(s).add(t)) }
+  const shown = TABS.filter(([key]) => !hide.includes(key) && (!['traditional', 'birth', 'panchang', 'person'].includes(key) || k.details) && (key !== 'traditional' || k.tables) && (!FROM_TABLES.includes(key) || k.tables))
+  const [own, setOwn] = useState(first)
+  const wanted = onTab ? asked : own
+  const tab = shown.some(([key]) => key === wanted) ? wanted : first
+  const [seen, setSeen] = useState(() => new Set([tab]))
+  const open = (t) => { if (t === tab) return; (onTab || setOwn)(t); setSeen((s) => new Set(s).add(t)) }
+  // Back can open a tab that is scrolled out of the strip
+  const strip = useRef(null)
+  useEffect(() => { if (onTab) strip.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
   const reports = TOPICS.filter((t) => t.group === 'Reports')
 
   return (
     <div>
-      <div role="tablist" className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 py-2">
-        {TABS.filter(([key]) => !hide.includes(key) && (!['traditional', 'birth', 'panchang', 'person'].includes(key) || k.details) && (key !== 'traditional' || k.tables) && (!FROM_TABLES.includes(key) || k.tables)).map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={tab === key} onClick={() => open(key)} className={cn('shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold ring-1', tab === key ? 'bg-amber-400 text-indigo-950 ring-amber-400' : 'bg-white text-slate-600 ring-amber-200')}>{tabName(key, label)}</button>
+      <div ref={strip} role="tablist" className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 py-2">
+        {shown.map(([key, label]) => (
+          <button key={key} {...noTr(tabName(key, label))} role="tab" aria-selected={tab === key} onClick={() => open(key)} className={cn('shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold ring-1', tab === key ? 'bg-amber-400 text-indigo-950 ring-amber-400' : 'bg-white text-slate-600 ring-amber-200')}>{tabName(key, label)}</button>
         ))}
       </div>
       <div className="space-y-3 px-4 pt-2">
@@ -162,7 +170,7 @@ export default function KundliTabs({ k, person, pdf, hide = [] }) {
         {tab === 'avakhada' && <Table title={say('Avakhada Chakra', 'अवकहड़ा चक्र')} rows={k.avakhada} />}
         {tab === 'yogas' && (
           <>
-            <Table title={say('Yoga and Dosha', 'योग और दोष')} rows={k.yogas || []} />
+            <YogaList rows={k.yogas || []} />
             <p className="text-center text-[11px] text-slate-400">{say('Worked out from the planets of your chart by the classical Parashari rules. Indicative only; ask an astrologer for what it means for you.', 'आपकी कुंडली के ग्रहों से पाराशरी नियमों के अनुसार निकाला गया। यह केवल संकेत है; आपके लिए इसका अर्थ किसी ज्योतिषी से पूछें।')}</p>
           </>
         )}
@@ -180,12 +188,12 @@ export default function KundliTabs({ k, person, pdf, hide = [] }) {
             {reports.map(({ key, label, icon: Icon, to }) => (
               <Link key={key} to={to || `/user/astrology/yearly/${key}`} state={{ person }} className="flex flex-col items-center gap-1.5 rounded-2xl bg-white px-1 pb-2 pt-3 shadow-[0_6px_18px_-12px_rgba(120,80,20,.5)] ring-1 ring-amber-200/80">
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-100 to-amber-200 text-amber-700"><Icon className="h-5 w-5" /></span>
-                <span className="text-center text-[11px] font-semibold leading-tight text-indigo-950">{say(label, REPORT_HI[key] || label)}</span>
+                <span {...noTr(say(label, REPORT_HI[key] || label))} className="text-center text-[11px] font-semibold leading-tight text-indigo-950">{say(label, REPORT_HI[key] || label)}</span>
               </Link>
             ))}
           </div>
         )}
-        {seen.has('pdf') && <div className={cn('space-y-3', tab !== 'pdf' && 'hidden')}>{pdf}</div>}
+        {(tab === 'pdf' || seen.has('pdf')) && <div className={cn('space-y-3', tab !== 'pdf' && 'hidden')}>{pdf}</div>}
         {tab === 'ask' && (
           <div className="space-y-2">
             <Link to="/user/astrology/ai" className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 py-3 text-[14px] font-bold text-indigo-950 shadow-md"><MessageCircle className="h-4 w-4" />{say('Ask the Kundli AI a question', 'कुंडली एआई से प्रश्न पूछें')}</Link>

@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Link, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Radio, Home, MoonStar, ShoppingBag, CalendarClock, User, ShoppingCart, Wallet, Loader2, Package, Users, Menu, Bell, Moon, Sun, X, FileText, Crown, Globe, MessageSquarePlus, Star, Share2, Info, FilePen, LayoutGrid, History, Headphones, HelpCircle, ScrollText } from 'lucide-react'
+import { Radio, Home, MoonStar, ShoppingBag, CalendarClock, User, ShoppingCart, Wallet, Loader2, Package, Users, Menu, Bell, Moon, Sun, X, FileText, Crown, Globe, MessageSquarePlus, Star, Share2, Info, LayoutGrid, History, Headphones, HelpCircle, ScrollText } from 'lucide-react'
 import { toast } from 'sonner'
 import { publicAPI } from '@/services/api'
 import { enablePush, pushSupported } from '@/realtime/push'
@@ -103,6 +103,7 @@ const MenuItem = ({ icon: Icon, label, onClick }) => (
 function Drawer({ open, onClose, user, balance, sectionKey, navigate, theme, onLanguage }) {
   const go = (to) => { onClose(); navigate(to) }
   const legal = useLegalLinks()
+  const plansOn = useAppConfig().control?.userPlans !== false
   const [playStore, setPlayStore] = useState('') // set by the admin with the website's app links
   useEffect(() => { publicAPI.landing().then((d) => setPlayStore(d?.apps?.playStore || '')).catch(() => {}) }, [])
 
@@ -123,12 +124,11 @@ function Drawer({ open, onClose, user, balance, sectionKey, navigate, theme, onL
   const items = [
     { icon: Bell, label: 'Notification settings', onClick: notifications },
     { icon: Globe, label: 'Change language', onClick: () => { onClose(); onLanguage() } },
-    { icon: Crown, label: 'Upgrade plan', onClick: () => go('/user/plans') },
+    plansOn && { icon: Crown, label: 'Upgrade plan', onClick: () => go('/user/plans') },
     { icon: MessageSquarePlus, label: 'Give a suggestion', onClick: () => go('/user/shop/support?subject=Suggestion') },
     { icon: Star, label: 'Rate the app', onClick: () => { onClose(); openAppRating('menu') } },
     { icon: Share2, label: 'Share the app', onClick: share },
     { icon: Info, label: 'About us', onClick: () => go('/') },
-    { icon: FilePen, label: 'Astrologer registration', onClick: () => go('/astrologer/login') },
     { icon: LayoutGrid, label: 'My Kundli', onClick: () => go('/user/astrology/kundli') },
     { icon: ScrollText, label: 'Past Kundlis', onClick: () => go('/user/history?tab=kundli') },
     { icon: CalendarClock, label: 'My sessions', onClick: () => go('/user/astrology/sessions') },
@@ -248,7 +248,7 @@ function Shell() {
                   <AnimatePresence>{count > 0 && <motion.span key={count} initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-indigo-950">{count}</motion.span>}</AnimatePresence>
                 </button>
               )}
-              {key !== 'shop' && (
+              {key !== 'shop' && control.userPlans !== false && (
                 <button onClick={() => navigate('/user/plans')} className={cn(iconBtn, 'h-11 flex-col gap-0.5 rounded-xl')} aria-label="Membership plans">
                   <Crown className="h-5 w-5" />
                   <span className="text-[9px] font-semibold leading-none">Plans</span>

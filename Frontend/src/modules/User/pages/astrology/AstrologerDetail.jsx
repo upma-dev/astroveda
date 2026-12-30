@@ -4,6 +4,7 @@ import { ArrowLeft, MessageCircle, Phone, Video } from 'lucide-react'
 import { toast } from 'sonner'
 import useApi from '@/shared/hooks/useApi'
 import usePresence from '@/shared/hooks/usePresence'
+import useAppConfig from '@/modules/auth/useAppConfig'
 import { appAPI, apiError } from '@/services/api'
 import { Button, inputClass } from '@/shared/components/ui'
 import { formatINR } from '@/shared/utils/format'
@@ -29,6 +30,7 @@ export default function AstrologerDetail() {
   const { data: a, loading, error, reload, setData } = useApi(`/user/astrologers/${id}`)
   usePresence((pid, isOnline) => { if (pid === id) setData((d) => (d ? { ...d, isOnline } : d)) }, (pid, busy) => { if (pid === id) setData((d) => (d ? { ...d, busy } : d)) })
   const wallet = useApi('/user/wallet', { limit: 1 })
+  const plansOn = useAppConfig().control?.userPlans !== false
   const [query] = useSearchParams()
   const [mode, setMode] = useState(['chat', 'audio', 'video'].includes(query.get('mode')) ? query.get('mode') : 'chat') // Call / Chat on the list card
   const [duration, setDuration] = useState(15)
@@ -109,7 +111,7 @@ export default function AstrologerDetail() {
           {a.offerPercent > 0 && <p className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">Offer: {a.offerPercent}% off on chat and calls. The prices below already include it.</p>}
           {a.memberDiscount > 0
             ? <p className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">Your plan gives {a.memberDiscount}% off. The prices below already include it.</p>
-            : <Link to="/user/plans" className="mb-3 block text-xs font-semibold text-amber-700 underline">See membership plans</Link>}
+            : plansOn && <Link to="/user/plans" className="mb-3 block text-xs font-semibold text-amber-700 underline">See membership plans</Link>}
           {a.services?.length > 0 && (
             <div className="mb-3 space-y-1.5">
               <p className="text-sm font-semibold text-slate-700">What do you want to book?</p>

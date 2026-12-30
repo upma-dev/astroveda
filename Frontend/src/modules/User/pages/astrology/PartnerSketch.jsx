@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Download, Loader2, Pencil, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { appAPI, apiError } from '@/services/api'
+import api from '@/services/api/axios'
 import useApi from '@/shared/hooks/useApi'
 import { cn } from '@/shared/utils/cn'
 import { PageHead, PriceBadge, BirthFields, emptyPerson } from '@user/components/KundliBits'
@@ -14,6 +15,7 @@ export default function PartnerSketch() {
   const [busy, setBusy] = useState(false)
   const [needMoney, setNeedMoney] = useState(false)
   const [r, setR] = useState(null)
+  const [saving, setSaving] = useState(false)
   const { data: tools } = useApi('/user/tools')
   const { data: specials } = useApi('/user/specials')
   const heading = specials?.cards?.sketchTitle || 'Partner Sketch'
@@ -33,6 +35,19 @@ export default function PartnerSketch() {
     try { setR(await appAPI.get(`/user/partner-sketch/${id}`)) } catch (err) { toast.error(apiError(err)) }
   }
 
+  // a real link, not the picture itself (data:): the mobile app cannot save that
+  const download = async () => {
+    setSaving(true)
+    try {
+      const { key, fileName } = await appAPI.get(`/user/partner-sketch/${r._id}/download-key`)
+      const href = new URL(`${api.defaults.baseURL}/public/sketch/${key}/${fileName}`, window.location.origin).href
+      const link = Object.assign(document.createElement('a'), { href, download: fileName })
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+    } catch (err) { toast.error(apiError(err, 'Could not download the sketch')) } finally { setSaving(false) }
+  }
+
   if (r) {
     return (
       <div className="space-y-3 pb-6">
@@ -48,7 +63,7 @@ export default function PartnerSketch() {
             ))}
           </div>
           <p className="text-[11.5px] text-slate-500">This is an imagined picture made by AI from astrological traits. It is not a real person or a prediction of anyone's actual face.</p>
-          <a href={r.image} download={`partner-sketch.${r.image.slice(11, r.image.indexOf(';'))}`} className="flex items-center justify-center gap-2 rounded-xl bg-brand-900 py-3 text-[14px] font-semibold text-white shadow-md"><Download className="h-4 w-4" />Download</a>
+          <button onClick={download} disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-900 py-3 text-[14px] font-semibold text-white shadow-md disabled:opacity-60">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}Download</button>
           <button onClick={() => setR(null)} className="w-full rounded-xl py-2 text-[13px] font-medium text-indigo-900 ring-1 ring-amber-300">Back</button>
         </div>
       </div>
