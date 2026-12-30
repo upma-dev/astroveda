@@ -11,6 +11,9 @@ const has = (sub, key) => (sub.features || []).some((f) => f.key === key)
 // plays for Smart Life (the ₹51 plan) until the admin uploads another video in the plan
 const SMART_VIDEO = '/ai/plan-video.mp4'
 
+/** The video behind the plan's content; empty when the plan has none. */
+export const planVideo = (sub) => sub.videoUrl || (has(sub, 'smart_life') ? SMART_VIDEO : '')
+
 /** Is there something to show today: the plan is running and has the Daily Horoscope or Smart Life content. */
 export const opensViewer = (sub) => sub.status === 'active' && new Date(sub.startsAt) <= new Date() && (has(sub, 'smart_life') || has(sub, 'daily_horoscope'))
 
@@ -36,7 +39,7 @@ function Screen({ sub, onClose }) {
   const video = useRef(null)
   const [muted, setMuted] = useState(true) // phones only start a video by themselves without sound
   const r = data?.report
-  const src = sub.videoUrl || (has(sub, 'smart_life') ? SMART_VIDEO : '')
+  const src = planVideo(sub)
 
   const close = useRef(onClose)
   close.current = onClose
