@@ -8,7 +8,7 @@ import SignName from '@user/components/SignName'
 
 const has = (sub, key) => (sub.features || []).some((f) => f.key === key)
 
-// plays for Smart Life (the ₹51 plan) until the admin uploads another video in the plan
+// plays for Bhagya Darshan (the ₹51 plan, key smart_life) until the admin uploads another video in the plan
 const SMART_VIDEO = '/ai/plan-video.mp4'
 
 /** The video behind the plan's content; empty when the plan has none. */

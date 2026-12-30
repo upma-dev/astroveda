@@ -17,7 +17,7 @@ const WHO = { user: 'Users', astrologer: 'Astrologers' }
 
 // The perks the app enforces by itself (the server holds the same list and checks the numbers).
 const APP_PERKS = {
-  user: [['consultation_discount', 'Discount on consultations (%)'], ['free_shipping', 'Free delivery on shop orders'], ['no_platform_fee', 'No platform fee'], ['member_badge', 'Premium member tag'], ['daily_horoscope', 'Daily Horoscope: all 5 parts, every morning'], ['smart_life', 'Smart Life: Daily Horoscope and 7 more parts']],
+  user: [['consultation_discount', 'Discount on consultations (%)'], ['free_shipping', 'Free delivery on shop orders'], ['no_platform_fee', 'No platform fee'], ['member_badge', 'Premium member tag'], ['daily_horoscope', 'Daily Horoscope: all 5 parts, every morning'], ['smart_life', 'Bhagya Darshan: Daily Horoscope and 7 more parts']],
   astrologer: [['featured_home', 'Featured on the home screen'], ['priority_listing', 'Priority in astrologer list'], ['premium_badge', 'Premium badge on profile'], ['reduced_commission', 'Lower platform commission (%)'], ['client_broadcast', 'Broadcast to own clients (messages a day)']],
 }
 const PERK_LABEL = Object.fromEntries(Object.values(APP_PERKS).flat())
@@ -227,7 +227,7 @@ const plansConfig = (audience) => ({
     { name: 'tagline', label: 'Short line', placeholder: 'Best value', full: true },
     { name: 'description', label: 'Description', type: 'textarea', placeholder: 'What this plan gives the user, in a few lines. Shown on the home screen and the plans page.', full: true },
     { name: 'imageUrl', label: 'Plan picture (optional)', type: 'image', full: true, skipEmpty: true },
-    ...(audience === 'user' ? [{ name: 'videoUrl', label: 'Plan video (optional)', type: 'video', full: true, help: 'Upright MP4 or WebM, up to 5 MB. A subscriber who opens the plan sees the day\'s content (Daily Horoscope or Smart Life) over this video. Smart Life has a ready-made video until you upload one' }] : []),
+    ...(audience === 'user' ? [{ name: 'videoUrl', label: 'Plan video (optional)', type: 'video', full: true, help: 'Upright MP4 or WebM, up to 5 MB. A subscriber who opens the plan sees the day\'s content (Daily Horoscope or Bhagya Darshan) over this video. Bhagya Darshan has a ready-made video until you upload one' }] : []),
     { name: 'features', label: 'Switch on the features of this plan', type: 'multiselect', toggles: true, full: true, emptyLabel: 'No features yet. Write the benefits in the box below.', help: audience === 'astrologer' ? 'With "Broadcast to clients" on, the astrologer writes those messages in their own app, on the Subscription page' : undefined, optionsFrom: { endpoint: `${BASE}/subscription-features`, cacheKey: `plan-${audience}`, label: (f) => `${f.name}${WITH_NUMBER[f.key] ? ` (${WITH_NUMBER[f.key](f.value)})` : ''}`, params: { active: 'true', audience } } },
     { name: 'newBenefits', label: 'Or write new benefits, one on each line', type: 'textarea', rows: 3, full: true, skipEmpty: true, placeholder: 'Free kundli report\nPriority support', help: 'Each line is shown on the plan with a tick. The app does not do these by itself; for that, switch on an app feature above' },
     { name: 'popular', label: 'Popular', type: 'checkbox', checkboxLabel: 'Show a "Popular" tag', defaultValue: false },

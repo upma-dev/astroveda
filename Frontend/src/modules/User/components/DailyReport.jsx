@@ -46,8 +46,11 @@ export default function DailyReport({ className = '' }) {
   const r = data.report
   if (!r) return <Link to="/user/profile" className={`block rounded-2xl bg-amber-50 p-4 text-[13px] text-amber-900 ring-1 ring-amber-300 ${className}`}><b className="block">Your Daily Horoscope is ready to start</b>Add your date of birth in Profile to see it.</Link>
 
-  const withVideo = (plans.data?.mine || []).filter((s) => opensViewer(s) && planVideo(s))
-  const sub = withVideo.find((s) => s.features.some((f) => f.key === 'smart_life')) || withVideo[0]
+  const best = (subs) => subs.find((s) => s.features.some((f) => f.key === 'smart_life')) || subs[0]
+  const running = (plans.data?.mine || []).filter(opensViewer)
+  const withVideo = running.filter(planVideo)
+  const sub = best(withVideo)
+  const name = (sub || best(running))?.planName || 'Daily Horoscope' // the name the admin gave the plan
 
   return (
     <section ref={ref} aria-label="Daily Horoscope" className={`overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-amber-300 ${className}`}>
@@ -55,7 +58,7 @@ export default function DailyReport({ className = '' }) {
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-400 text-indigo-950"><Crown className="h-4 w-4" /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-[11px] text-white/70">Active plan</span>
-          <span className="block font-[Outfit] text-[16px] font-semibold leading-tight">{r.smart ? 'Smart Life' : 'Daily Horoscope'}</span>
+          <span className="block truncate font-[Outfit] text-[16px] font-semibold leading-tight">{name}</span>
           <span className="block text-[12px] text-amber-200"><SignName sign={r.sign} /> · {r.day.split('-').reverse().join('/')}</span>
         </span>
         {sub ? <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400 px-3 py-1.5 text-[12px] font-bold text-indigo-950"><Play className="h-3.5 w-3.5 fill-current" />View</span>

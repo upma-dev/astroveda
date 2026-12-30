@@ -21,7 +21,7 @@ const Label = ({ text, help, children }) => (
   </div>
 )
 
-/** The daily message of the plans with "Daily Horoscope" or "Smart Life": when it goes, how it rings and what it says. */
+/** The daily message of the plans with "Daily Horoscope" or "Bhagya Darshan": when it goes, how it rings and what it says. */
 export default function DailyMessage() {
   const [cfg, setCfg] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -63,7 +63,7 @@ export default function DailyMessage() {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
       <div className="space-y-4">
-        <p className="rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-900">Jin plans mein <b>Daily Horoscope</b> ya <b>Smart Life</b> on hai, unke subscribers ko yeh message roz ek baar jata hai. Yahan jo badlenge, <b>Save</b> karte hi lagu ho jayega. Aaj ka message ja chuka ho to naya time kal se chalega.</p>
+        <p className="rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-900">Jin plans mein <b>Daily Horoscope</b> ya <b>Bhagya Darshan</b> on hai, unke subscribers ko yeh message roz ek baar jata hai. Yahan jo badlenge, <b>Save</b> karte hi lagu ho jayega. Aaj ka message ja chuka ho to naya time kal se chalega.</p>
         <label className="flex items-center gap-3 text-sm font-semibold text-slate-800"><Switch checked={cfg.enabled} onChange={(v) => set('enabled', v)} />Send the daily message</label>
 
         <div className="grid gap-4 sm:grid-cols-2">

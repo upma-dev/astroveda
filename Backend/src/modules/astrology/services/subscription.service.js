@@ -52,20 +52,24 @@ export const activePlans = async (audience) => {
   return plans;
 };
 
-/** A person's own subscriptions, newest first, with finished ones reported as expired. `videoUrl` is the plan's video as it is now. */
+/** A person's own subscriptions, newest first, with finished ones reported as expired. The name and `videoUrl` are the plan's as they are now, so a change by the admin reaches people who already hold it. */
 export const mySubscriptions = async (filter) => {
   const mine = await Subscription.find(filter).sort({ createdAt: -1 }).limit(20).lean();
   const now = Date.now();
   for (const s of mine) if (s.status === 'active' && s.expiresAt && new Date(s.expiresAt).getTime() < now) s.status = 'expired';
-  const videos = new Map((await SubscriptionPlan.find({ _id: { $in: mine.map((s) => s.plan) }, videoUrl: { $nin: ['', null] } }).select('videoUrl').lean()).map((p) => [String(p._id), p.videoUrl]));
-  for (const s of mine) s.videoUrl = videos.get(String(s.plan)) || '';
+  const plans = new Map((await SubscriptionPlan.find({ _id: { $in: mine.map((s) => s.plan) } }).select('name videoUrl').lean()).map((p) => [String(p._id), p]));
+  for (const s of mine) {
+    const plan = plans.get(String(s.plan)); // none when the plan was deleted: the name it was bought under stays
+    s.planName = plan?.name || s.planName;
+    s.videoUrl = plan?.videoUrl || '';
+  }
   return mine;
 };
 
 // the ready-made "Daily Horoscope" plan: the first feature makes the app send and show all five parts
 const DAILY_PARTS = ['रोज का राशिफल', 'शुभ रंग और शुभ अंक', 'शुभ समय', 'क्या करें और क्या न करें', 'दिन का विशेष संदेश'];
 
-// "Smart Life": everything of Daily Horoscope and these; again the first feature switches the parts on in the app
+// "Bhagya Darshan" (called "Smart Life" before; its key is still smart_life): everything of Daily Horoscope and these; again the first feature switches the parts on in the app
 const SMART_PARTS = ['आज का Love Meter ❤️', 'आज का Career Meter 💼', 'आज का Money Meter 💰', 'आज का Health & Energy Meter', 'आज का Lucky Direction', 'आज का Lucky Mantra', 'व्यक्ति की राशि के अनुसार Daily Motivation'];
 
 /** Made once, switched off: the admin checks the price and validity, then puts it on sale. */
@@ -98,9 +102,14 @@ export const prepareSubscriptions = async () => {
     await SubscriptionPlan.updateMany({}, { $pull: { features: { $in: old } } });
     await SubscriptionFeature.deleteMany({ _id: { $in: old } });
   }
+  // the ₹51 plan has an astrology name now; a name the admin typed is left alone
+  const oldName = { $in: ['Smart Life Plan', 'Smart Life'] };
+  await SubscriptionPlan.updateMany({ audience: 'user', name: oldName }, { $set: { name: 'Bhagya Darshan' } });
+  await SubscriptionFeature.updateMany({ key: 'smart_life', name: oldName }, { $set: { name: 'Bhagya Darshan' } });
+  await Subscription.updateMany({ audience: 'user', planName: oldName }, { $set: { planName: 'Bhagya Darshan' } });
   let order = (await SubscriptionFeature.findOne().sort({ sortOrder: -1 }).select('sortOrder').lean())?.sortOrder ?? 0;
   order = await addPlan(order, { key: 'daily_horoscope', parts: DAILY_PARTS, name: 'Daily Horoscope', price: 21 });
-  order = await addPlan(order, { key: 'smart_life', parts: SMART_PARTS, name: 'Smart Life Plan', tagline: '₹21 की सभी सुविधाएँ, साथ में 7 और', price: 51, include: DAILY_PARTS });
+  order = await addPlan(order, { key: 'smart_life', parts: SMART_PARTS, name: 'Bhagya Darshan', tagline: '₹21 की सभी सुविधाएँ, साथ में 7 और', price: 51, include: DAILY_PARTS });
   for (const p of PERKS) {
     if (await SubscriptionFeature.exists({ key: p.key })) continue;
     await SubscriptionFeature.create({ audience: p.audience, key: p.key, value: p.value ?? 0, name: p.name, description: p.description, price: 0, sortOrder: ++order });
