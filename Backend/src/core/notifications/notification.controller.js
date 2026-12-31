@@ -1,4 +1,5 @@
 import { Notification } from './notification.model.js';
+import { addVideos } from './daily.service.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { sendResponse } from '../../utils/response.js';
 
@@ -9,6 +10,7 @@ export const listNotifications = asyncHandler(async (req, res) => {
     Notification.find(scope(req)).sort({ createdAt: -1 }).limit(30).lean(),
     Notification.countDocuments({ ...scope(req), readAt: null }),
   ]);
+  if (req.user.role === 'USER') await addVideos(req.user.sub, items).catch((e) => console.error('message video failed:', e.message)); // the list matters more
   sendResponse(res, 200, 'OK', { items, unread });
 });
 

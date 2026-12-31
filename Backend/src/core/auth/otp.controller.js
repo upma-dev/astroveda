@@ -5,6 +5,8 @@ import { sendResponse } from '../../utils/response.js';
 import { signScopedToken } from './auth.middleware.js';
 import { issueSession } from './refreshToken.js';
 import { normalizePhone } from './phone.util.js';
+import { createCode, codeNotSent, useCode, VALID_MINUTES } from './otp.store.js';
+import { sendOtpSms, smsReady } from '../sms/smsIndiaHub.js';
 import { Customer } from '../../modules/astrology/admin/models/customer.model.js';
 import { Astrologer } from '../../modules/astrology/admin/models/astrologer.model.js';
 
@@ -19,9 +21,15 @@ const readRequest = (body = {}) => {
   return { phone, role: body.role, intent: body.intent === 'signup' ? 'signup' : 'login', accountType };
 };
 
-// TODO: replace with the SMS provider (SOW 4: OTP Integration). Until then only test mode works.
-const ensureOtpAvailable = () => {
-  if (!config.useDefaultOtp || !config.defaultOtp) throw new ApiError(501, 'SMS OTP provider is not configured yet');
+/**
+ * The shared test OTP opens every account, so it only works while SMS is not set up. After that it works for one number
+ * at most: the one the admin gave to the app store's reviewers.
+ */
+const isTestLogin = (phone) => {
+  const testOn = Boolean(config.useDefaultOtp && config.defaultOtp);
+  if (smsReady()) return Boolean(config.defaultOtp && config.testPhone) && phone === normalizePhone(config.testPhone);
+  if (!testOn) throw new ApiError(501, 'SMS OTP provider is not configured yet');
+  return true;
 };
 
 /**
@@ -41,8 +49,17 @@ const checkIntent = async ({ phone, role, intent, accountType }) => {
 
 export const sendOtp = asyncHandler(async (req, res) => {
   const r = readRequest(req.body);
-  ensureOtpAvailable();
+  const test = isTestLogin(r.phone);
   await checkIntent(r); // fail before sending an OTP the person cannot use
+  if (!test) {
+    const code = await createCode(r.role, r.phone);
+    try { await sendOtpSms(r.phone, code, VALID_MINUTES); } catch (e) {
+      console.error('otp sms:', e.message);
+      await codeNotSent(r.role, r.phone);
+      throw new ApiError(502, 'The OTP could not be sent. Please try again in a moment.');
+    }
+    return sendResponse(res, 200, 'OTP sent', { testMode: false, hint: '' });
+  }
   // on a public server the code is never told to the visitor: only whoever set it knows it
   sendResponse(res, 200, 'OTP sent', { testMode: true, hint: config.nodeEnv === 'production' ? '' : `Test mode: use OTP ${config.defaultOtp}` });
 });
@@ -50,8 +67,8 @@ export const sendOtp = asyncHandler(async (req, res) => {
 export const verifyOtp = asyncHandler(async (req, res) => {
   const r = readRequest(req.body);
   const { phone, role, intent } = r;
-  ensureOtpAvailable();
-  if (String(req.body.otp) !== config.defaultOtp) throw new ApiError(401, 'Incorrect OTP');
+  if (!isTestLogin(phone)) await useCode(role, phone, req.body.otp);
+  else if (String(req.body.otp) !== config.defaultOtp) throw new ApiError(401, 'Incorrect OTP');
   await checkIntent(r);
   const name = typeof req.body.name === 'string' ? req.body.name.trim().slice(0, 80) : '';
 

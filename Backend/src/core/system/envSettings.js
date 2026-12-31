@@ -20,7 +20,13 @@ export const ENV_KEYS = [
   row('BCRYPT_SALT_ROUNDS', 'Security keys', 'Password hashing rounds', 'bcryptSaltRounds', { number: true }),
   row('RAZORPAY_KEY_ID', 'Payments (Razorpay)', 'Key ID (starts with rzp_test_ or rzp_live_)', 'razorpay.keyId'),
   row('RAZORPAY_KEY_SECRET', 'Payments (Razorpay)', 'Key secret', 'razorpay.keySecret', { secret: true }),
-  row('DEFAULT_OTP', 'Test login', 'Test OTP code (empty = test login off)', 'defaultOtp', { secret: true }),
+  row('SMSINDIAHUB_API_KEY', 'SMS OTP (SMS India Hub)', 'API key', 'sms.apiKey', { secret: true }),
+  row('SMSINDIAHUB_SENDER_ID', 'SMS OTP (SMS India Hub)', 'Sender ID (6 letters, approved on DLT)', 'sms.senderId', { check: [/^[A-Za-z]{6}$/, 'must be exactly 6 letters'] }),
+  row('SMSINDIAHUB_ENTITY_ID', 'SMS OTP (SMS India Hub)', 'DLT Entity ID (PE ID)', 'sms.entityId', { check: [/^\d{10,24}$/, 'must be 10 to 24 digits'] }),
+  row('SMSINDIAHUB_TEMPLATE_ID', 'SMS OTP (SMS India Hub)', 'DLT Template ID of the OTP message', 'sms.templateId', { check: [/^\d{10,24}$/, 'must be 10 to 24 digits'] }),
+  row('SMSINDIAHUB_OTP_TEXT', 'SMS OTP (SMS India Hub)', 'OTP message, exactly as approved on DLT, with {#var#} where the OTP goes', 'sms.template', { check: [/\{#[^#{}]*#\}/, 'must contain {#var#} where the OTP goes'] }),
+  row('DEFAULT_OTP', 'Test login', 'Test OTP code (empty = test login off). Works for every number only until the SMS OTP above is filled in', 'defaultOtp', { secret: true }),
+  row('TEST_PHONE', 'Test login', 'One mobile number that can still use the test OTP after SMS is on (for the Play Store review). Empty = none', 'testPhone', { check: [/^(\+?91)?[6-9]\d{9}$/, 'must be a 10 digit mobile number'] }),
   row('ANTHROPIC_BASE_URL', 'AI (Claude, paid)', 'Base URL (leave empty for the default)', null),
   row('AI_API_KEY', 'AI (main)', 'API key', 'aiApiKey', { secret: true }),
   row('AI_BASE_URL', 'AI (main)', 'Base URL', 'aiBaseUrl'),
@@ -130,10 +136,11 @@ export const resealAll = async () => {
 export const saveEnv = async (values = {}) => {
   const saved = await stored();
   const changed = [];
-  for (const { key, fixed, options } of ENV_KEYS) {
+  for (const { key, fixed, options, check } of ENV_KEYS) {
     if (typeof values[key] !== 'string') continue;
     const v = values[key].trim().slice(0, 500);
     if (v && options && !options.includes(v)) throw new ApiError(400, `${key} must be one of: ${options.join(', ')}`);
+    if (v && check && !check[0].test(v)) throw new ApiError(400, `${key} ${check[1]}`);
     if (fixed && saved[key]) continue; // a key that locks data or logins is not changed from the screen
     if (v) saved[key] = seal(v); else delete saved[key];
     changed.push(key);

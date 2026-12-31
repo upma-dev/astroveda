@@ -134,9 +134,16 @@ export const sendDue = async (now = new Date(), { messageId, force = false } = {
 const REPORT_LOG = new mongoose.Types.ObjectId('6461696c795f686f726f0001'); // one send per person per day
 // Bhagya Darshan's video until the admin uploads another in the plan (the same as SMART_VIDEO in the app's PlanViewer.jsx)
 const SMART_VIDEO = '/ai/plan-video.mp4';
+const REPORT_LINK = '/user/plans'; // only the daily horoscope is a 'daily' message with this link
+
+/** Running subscriptions with one of the two perks, and the ids of the customers who have Smart Life. `filter`: only these. */
+const reportSubs = async (filter = {}) => {
+  const subs = await Subscription.find({ ...liveSubscriptionFilter(), audience: 'user', 'features.key': { $in: ['daily_horoscope', 'smart_life'] }, ...filter }).select('customer plan features.key').lean();
+  return { subs, smart: new Set(subs.filter((s) => s.features.some((f) => f.key === 'smart_life')).map((s) => String(s.customer))) };
+};
 
 /** The video behind each customer's message, by customer id: that of the plan the message is for, as in the app. */
-const videosFor = async (subs, smart) => {
+const videosFor = async ({ subs, smart }) => {
   const plans = await SubscriptionPlan.find({ _id: { $in: subs.map((s) => s.plan) }, videoUrl: { $nin: ['', null] } }).select('videoUrl').lean();
   const urls = new Map(plans.map((p) => [String(p._id), p.videoUrl]));
   const videos = new Map();
@@ -148,6 +155,14 @@ const videosFor = async (subs, smart) => {
     if (url && (!videos.has(id) || videos.get(id) === SMART_VIDEO)) videos.set(id, url);
   }
   return videos;
+};
+
+/** Gives the daily horoscopes in a customer's notifications that were sent without a video the one of their plan now. */
+export const addVideos = async (customer, items) => {
+  const bare = items.filter((n) => n.type === 'daily' && n.link === REPORT_LINK && !n.videoUrl);
+  if (!bare.length) return;
+  const url = (await videosFor(await reportSubs({ customer }))).get(String(customer)) || '';
+  for (const n of bare) n.videoUrl = url;
 };
 
 /** Today's five-part horoscope of one customer, with the Smart Life parts when `smart`; null without a date of birth.
@@ -179,14 +194,13 @@ export const sendDailyReports = async (now = new Date()) => {
   const [h, m] = cfg.time.split(':').map(Number);
   const late = today.hour * 60 + today.minute - (h * 60 + m);
   if (!cfg.enabled || late < 0 || late >= cfg.lateHours * 60) return 0;
-  const subs = await Subscription.find({ ...liveSubscriptionFilter(), audience: 'user', 'features.key': { $in: ['daily_horoscope', 'smart_life'] } }).select('customer plan features.key').lean();
-  const smart = new Set(subs.filter((s) => s.features.some((f) => f.key === 'smart_life')).map((s) => String(s.customer)));
+  const { subs, smart } = await reportSubs();
   // logged apart (slot 1), so someone who moves up to Smart Life in these hours still gets the fuller message
   const [gotDaily, gotSmart] = await Promise.all([0, 1].map(async (slot) => new Set((await MessageLog.distinct('recipient', { message: REPORT_LOG, day: today.day, slot })).map(String))));
   const due = [...new Set(subs.map((s) => String(s.customer)))].filter((id) => !gotSmart.has(id) && (smart.has(id) || !gotDaily.has(id)));
   if (!due.length) return 0;
   const inEnglish = await englishReaders(due);
-  const videos = await videosFor(subs, smart);
+  const videos = await videosFor({ subs, smart });
   let sent = 0;
   for (const c of await Customer.find({ _id: { $in: due }, status: 'active' }).select('name gender dob birthTime').lean()) {
     const full = smart.has(String(c._id));
@@ -198,7 +212,7 @@ export const sendDailyReports = async (now = new Date()) => {
     try {
       const { title, line } = dailyWords(cfg, { person: c, sign: report.sign, day: today.day, english });
       const body = [line, dailyReportText(report, english), ...(report.smart ? [smartLifeText(report.smart, english)] : [])].join('\n\n');
-      sent += await deliver([{ role: 'USER', id: c._id }], { title, body, type: 'daily', link: '/user/plans', theme: cfg.theme, emoji: cfg.emoji, videoUrl: videos.get(String(c._id)) || '', ...ringOf(cfg.ring, cfg), stay: cfg.stay });
+      sent += await deliver([{ role: 'USER', id: c._id }], { title, body, type: 'daily', link: REPORT_LINK, theme: cfg.theme, emoji: cfg.emoji, videoUrl: videos.get(String(c._id)) || '', ...ringOf(cfg.ring, cfg), stay: cfg.stay });
     } catch (e) {
       await MessageLog.deleteOne({ _id: claim._id }); // try again on the next round
       console.error('daily horoscope failed:', e.message);

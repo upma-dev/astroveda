@@ -208,7 +208,7 @@ export function RealtimeProvider({ role }) {
           <div className="relative w-full max-w-sm" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={message.title}>
             {/* outside the scrolling part, so it is always in reach: a message that stays closes only here */}
             <button onClick={closeMessage} aria-label="Close" className="absolute right-3 top-3 z-10 rounded-full bg-black/45 p-1.5 text-white"><X className="h-4 w-4" /></button>
-            <div className="max-h-[90vh] overflow-y-auto rounded-3xl"><DesignedMessage
+            <div className="no-scrollbar max-h-[90vh] overflow-y-auto rounded-3xl"><DesignedMessage
               message={message}
               onVideoError={() => setMessage((m) => m && { ...m, videoUrl: '' })} // an ordinary card then, with its ring
               onAction={() => {
