@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Loader2, Volume2, VolumeX, X } from 'lucide-react'
 import useApi from '@/shared/hooks/useApi'
+import useVideoSound from '@/shared/hooks/useVideoSound'
 import ReportParts from '@user/components/ReportParts'
 import SignName from '@user/components/SignName'
 
@@ -36,11 +37,9 @@ export default function PlanViewer({ subs, viewer }) {
 
 function Screen({ sub, onClose }) {
   const { data, loading, error, reload } = useApi('/user/daily-horoscope')
-  const video = useRef(null)
-  const [muted, setMuted] = useState(false) // the sound is on until the user turns it off
-  const blocked = useRef(false) // the browser refused the sound: the next tap turns it on
   const r = data?.report
   const src = planVideo(sub)
+  const { video, muted, toggle } = useVideoSound(src)
 
   const close = useRef(onClose)
   close.current = onClose
@@ -49,26 +48,10 @@ function Screen({ sub, onClose }) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [])
-  // The tap that opened the plan lets the video play with sound. Without a tap (the page was reloaded with the plan open)
-  // the browser refuses, and then it plays silently until the first tap.
-  useEffect(() => {
-    const v = video.current
-    if (!v) return
-    let gone = false
-    const play = () => {
-      v.muted = muted
-      v.play().catch((e) => { if (!gone && !muted && e.name === 'NotAllowedError') { blocked.current = true; setMuted(true) } })
-    }
-    const seen = () => (document.hidden ? v.pause() : play()) // no sound from an app that is in the background
-    if (!document.hidden) play()
-    document.addEventListener('visibilitychange', seen)
-    return () => { gone = true; document.removeEventListener('visibilitychange', seen) }
-  }, [muted, src])
-  const soundOn = () => { if (blocked.current) { blocked.current = false; setMuted(false) } }
 
   const round = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/50 text-white ring-1 ring-white/25'
   return (
-    <div role="dialog" aria-modal="true" aria-label={sub.planName} onClick={soundOn} className="fixed inset-0 z-[60] bg-gradient-to-b from-indigo-950 via-purple-950 to-black text-white">
+    <div role="dialog" aria-modal="true" aria-label={sub.planName} className="fixed inset-0 z-[60] bg-gradient-to-b from-indigo-950 via-purple-950 to-black text-white">
       <div className="relative mx-auto h-full max-w-md overflow-hidden">
         {src && <video ref={video} src={src} loop playsInline className="absolute inset-0 h-full w-full object-cover" />}
         <div className="absolute inset-0 flex flex-col">
@@ -77,7 +60,7 @@ function Screen({ sub, onClose }) {
               <p className="truncate font-[Outfit] text-lg font-semibold leading-tight">{sub.planName}</p>
               {r && <p className="text-[12px] text-amber-200"><SignName sign={r.sign} /> · {r.day.split('-').reverse().join('/')}</p>}
             </div>
-            {src && <button type="button" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Turn sound on' : 'Turn sound off'} className={round}>{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</button>}
+            {src && <button type="button" onClick={toggle} aria-label={muted ? 'Turn sound on' : 'Turn sound off'} className={round}>{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</button>}
             <button type="button" autoFocus onClick={(e) => { e.stopPropagation(); onClose() }} aria-label="Close" className={round}><X className="h-5 w-5" /></button>
           </div>
           {/* the picture is seen first; the content starts below it and scrolls over it */}

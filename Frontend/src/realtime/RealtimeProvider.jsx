@@ -184,7 +184,8 @@ export function RealtimeProvider({ role }) {
     },
   }), [role, items, unread, incoming, arrived, base, navigate])
 
-  const ringFor = message?.tune && !incoming && !request ? message._id : ''
+  // a card with a video is heard through the video, not the ring on top of it
+  const ringFor = message?.tune && !message.videoUrl && !incoming && !request ? message._id : ''
   useEffect(() => (ringFor ? playRing(message.tune, message.tuneText) : undefined), [ringFor]) // eslint-disable-line react-hooks/exhaustive-deps
   const closeMessage = () => {
     if (message.stay) { localStorage.setItem('as_daily_closed', message._id); value.markRead(message._id) }
@@ -209,6 +210,7 @@ export function RealtimeProvider({ role }) {
             <button onClick={closeMessage} aria-label="Close" className="absolute right-3 top-3 z-10 rounded-full bg-black/45 p-1.5 text-white"><X className="h-4 w-4" /></button>
             <div className="max-h-[90vh] overflow-y-auto rounded-3xl"><DesignedMessage
               message={message}
+              onVideoError={() => setMessage((m) => m && { ...m, videoUrl: '' })} // an ordinary card then, with its ring
               onAction={() => {
                 const { _id, link } = message
                 setMessage(null)

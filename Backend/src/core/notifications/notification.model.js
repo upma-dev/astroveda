@@ -12,6 +12,7 @@ const notificationSchema = new mongoose.Schema(
     // a "designed" message: shown as a card with these when `theme` is set
     theme: { type: String, default: '' },
     imageUrl: { type: String, default: '' },
+    videoUrl: { type: String, default: '' }, // plays behind the card, with its sound instead of the ring
     ctaLabel: { type: String, default: '' },
     emoji: { type: String, default: '' },
     tune: { type: String, default: '' }, // the ring: '' = the usual ding, a name from dailyMessage.config RINGS, or the address of a recording
