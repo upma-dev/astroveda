@@ -8,9 +8,9 @@ import LegalText from '@/shared/components/LegalText'
 import { cn } from '@/shared/utils/cn'
 
 const AUDIENCES = [['website', 'Website (landing page)'], ['customer', 'Customer app'], ['astrologer', 'Astrologer app'], ['vendor', 'Vendor app']]
-const TABS = [['terms', 'Terms & Conditions'], ['privacy', 'Privacy Policy'], ['refund', 'Refund Policy']]
+const TABS = [['terms', 'Terms & Conditions'], ['privacy', 'Privacy Policy'], ['refund', 'Refund Policy'], ['support', 'Contact & support']]
 
-/** Admin > Global > Legal pages: the text shown at /terms, /privacy and /refund, in the website footer and inside every app. */
+/** Admin > Global > Legal pages: the text shown at /terms, /privacy, /refund and /support, in the website footer and inside every app. */
 export default function LegalPages() {
   const [params, setParams] = useSearchParams()
   const tab = TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'terms'
@@ -37,13 +37,13 @@ export default function LegalPages() {
   return (
     <PageShell
       title="Legal pages"
-      subtitle="Terms, Privacy and Refund policy. They appear in the website footer, the login screens and the menus of every app"
+      subtitle="Terms, Privacy, Refund policy and the contact page. They appear in the website footer, the login screens and the menus of every app"
       actions={<><a href={audience === 'website' ? `/${tab}` : `/legal/${audience}/${tab}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><ExternalLink className="h-4 w-4" />Open page</a><Button variant="gold" loading={saving} disabled={!dirty} onClick={() => save()}>{dirty ? 'Save changes' : 'Saved'}</Button></>}
     >
       <div className="mb-3 flex flex-wrap gap-2">
         {AUDIENCES.map(([k, l]) => <button key={k} onClick={() => setParams({ tab, for: k }, { replace: true })} className={cn('rounded-full px-4 py-2 text-[13px] font-semibold', audience === k ? 'bg-indigo-950 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200')}>{l}</button>)}
       </div>
-      <p className="mb-3 text-xs text-slate-500">A page you have not written for an app shows the website's text.</p>
+      <p className="mb-3 text-xs text-slate-500">A page you have not written for an app shows the website's text. Privacy and Contact for astrologers and vendors have their own text.</p>
       <div className="mb-4 flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-slate-200/70 p-1">
         {TABS.map(([k, l]) => <button key={k} onClick={() => setParams({ tab: k, for: audience }, { replace: true })} className={cn('rounded-lg px-3.5 py-1.5 text-[13px] font-medium transition-all', tab === k ? 'bg-white text-indigo-900 shadow-sm' : 'text-slate-600 hover:text-slate-900')}>{l}</button>)}
       </div>
@@ -53,7 +53,7 @@ export default function LegalPages() {
           <label className="block"><span className="mb-1.5 block text-sm font-semibold text-slate-700">Text</span>
             <textarea rows={22} className={`${inputClass} font-mono text-[13px] leading-relaxed`} value={p.content} onChange={(e) => patch({ content: e.target.value })} />
           </label>
-          <p className="mt-2 text-xs text-slate-500">Start a line with <code># </code> for a heading and <code>- </code> for a bullet. A blank line starts a new paragraph.</p>
+          <p className="mt-2 text-xs text-slate-500">Start a line with <code># </code> for a heading and <code>- </code> for a bullet. A blank line starts a new paragraph. <code>{'{phone}'}</code> and <code>{'{email}'}</code> show the details from Business &amp; logos.</p>
           <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">This is starter text. Please have it reviewed by a legal adviser and change it to match your business before going live.</p>
           <button onClick={reset} className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-rose-600"><RotateCcw className="h-3.5 w-3.5" />Reset to starter text</button>
         </Card>

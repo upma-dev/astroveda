@@ -39,7 +39,6 @@ export default function SiteFooter({ footer = {} }) {
           <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-amber-300">Legal</p>
           <ul className="space-y-2.5 text-sm">
             {legal.map((l) => <li key={l.slug}><Link to={l.to} className="transition-colors hover:text-amber-300">{l.title}</Link></li>)}
-            <li><Link to="/support" className="transition-colors hover:text-amber-300">Help &amp; support</Link></li>
           </ul>
         </div>
         <div>

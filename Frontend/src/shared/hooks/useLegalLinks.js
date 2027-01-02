@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { publicAPI } from '@/services/api'
 
-const FALLBACK = [{ slug: 'terms', title: 'Terms & Conditions' }, { slug: 'privacy', title: 'Privacy Policy' }, { slug: 'refund', title: 'Refund & Cancellation Policy' }]
+const FALLBACK = [{ slug: 'terms', title: 'Terms & Conditions' }, { slug: 'privacy', title: 'Privacy Policy' }, { slug: 'refund', title: 'Refund & Cancellation Policy' }, { slug: 'support', title: 'Contact us' }]
 const cache = {}
 const asked = {}
 
@@ -15,7 +15,7 @@ const audienceHere = () => {
 }
 const withLinks = (list, audience) => list.map((l) => ({ ...l, to: audience === 'website' ? `/${l.slug}` : `/legal/${audience}/${l.slug}` }))
 
-/** The legal pages the admin manages (Terms, Privacy, Refund) for this app, as [{ slug, title, to }]. */
+/** The legal pages the admin manages (Terms, Privacy, Refund, Support) for this app, as [{ slug, title, to }]. */
 export default function useLegalLinks() {
   const audience = audienceHere()
   const [links, setLinks] = useState(() => withLinks(cache[audience] || FALLBACK, audience))

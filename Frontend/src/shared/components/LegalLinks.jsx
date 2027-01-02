@@ -4,7 +4,7 @@ import { cn } from '@/shared/utils/cn'
 
 /** Small row of links to the legal pages, for the bottom of login screens and profile pages. */
 export default function LegalLinks({ className, lead }) {
-  const links = useLegalLinks()
+  const links = useLegalLinks().filter((l) => !lead || l.slug !== 'support') // "you agree to …" is not about the contact page
   return (
     <p className={cn('text-center text-xs text-slate-500', className)}>
       {lead && <span>{lead} </span>}

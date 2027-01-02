@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { publicAPI } from '@/services/api'
 import LegalText from '@/shared/components/LegalText'
 import PublicPage from './PublicPage'
 import { formatDate } from '@/shared/utils/format'
 
-/** /terms, /privacy and /refund: the text is written in Admin > Global > Legal pages. */
-export default function LegalPage({ slug: fixed }) {
+const HOMES = { customer: '/user', astrologer: '/astrologer', vendor: '/vendor' }
+
+/** /terms, /privacy, /refund and /support (SupportPage): the text is written in Admin > Global > Legal pages. */
+export default function LegalPage({ slug: fixed, audience: whose, children }) {
   const params = useParams()
+  const { hash } = useLocation()
   const slug = fixed || params.slug
-  const audience = params.audience || 'website'
+  const audience = whose || params.audience || 'website'
+  const inApp = Boolean(params.audience) // /legal/customer/… is opened from inside an app: no website footer there
   const [page, setPage] = useState(null)
   const [footer, setFooter] = useState({})
   const [error, setError] = useState('')
@@ -19,13 +23,16 @@ export default function LegalPage({ slug: fixed }) {
     let alive = true
     setPage(null); setError('')
     publicAPI.legalPage(slug, audience).then((p) => { if (alive) { setPage(p); document.title = `${p.title} · Astro Samadhan` } }).catch(() => alive && setError('This page could not be found.'))
-    publicAPI.landing().then((d) => alive && setFooter(d.content?.footer || {})).catch(() => {})
+    if (!inApp) publicAPI.landing().then((d) => alive && setFooter(d.content?.footer || {})).catch(() => {})
     window.scrollTo(0, 0)
     return () => { alive = false }
-  }, [slug, audience])
+  }, [slug, audience, inApp])
+
+  useEffect(() => { if (page && hash) document.getElementById(hash.slice(1))?.scrollIntoView() }, [page, hash])
 
   return (
-    <PublicPage footer={footer}>
+    <PublicPage footer={inApp ? null : footer} home={inApp ? HOMES[audience] : undefined}>
+      {children}
       {!page && !error && <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>}
       {error && <p className="py-20 text-center text-slate-500">{error}</p>}
       {page && (

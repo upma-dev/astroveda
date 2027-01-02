@@ -2,6 +2,8 @@ import { Setting } from './setting.model.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { sendResponse } from '../../utils/response.js';
+import { getPricing } from '../pricing/pricing.service.js';
+import { CUSTOMER_PRIVACY, CUSTOMER_SUPPORT, PARTNER_PRIVACY, PARTNER_SUPPORT } from './legalTexts.js';
 
 const isUrl = (u) => typeof u === 'string' && /^(\/|https?:\/\/)/.test(u.trim());
 const txt = (v, fallback, len = 400) => (typeof v === 'string' ? v.slice(0, len) : fallback);
@@ -127,38 +129,14 @@ By creating an account or using Astro Samadhan (the "App"), you agree to these T
 Do not misuse the App, attempt to break its security, post unlawful content, or use it to cheat or harm others.
 
 # Changes and contact
-We may update these terms from time to time. Continuing to use the App means you accept the updated terms. For any question, write to us using the contact details on our website.
+We may update these terms from time to time. Continuing to use the App means you accept the updated terms. For any question, contact us:
+- Phone: {phone}
+- Email: {email}
 `),
   },
   privacy: {
     title: 'Privacy Policy',
-    content: T(`
-# What we collect
-- Account details: name, mobile number, email, date, time and place of birth, and other details you choose to add so that astrologers can help you.
-- Activity: bookings, chat messages, call records, orders, wallet transactions and reviews.
-- Device information needed to run the App, and notification tokens if you allow notifications.
-- For astrologers and vendors: identity and business documents (such as PAN, Aadhaar, GST and bank details) used for verification and payouts.
-
-# How we use it
-- To create your account, connect you with astrologers, process payments and deliver orders.
-- To send OTPs, booking updates, bills and important notices.
-- To keep the App safe, prevent fraud and improve our services.
-
-# Who can see it
-- An astrologer sees your birth details and chat or call with them. Your phone number is shared only after a booking is accepted.
-- Sellers see the delivery details of orders they must fulfil.
-- Verification documents are seen only by our admin team.
-- We do not sell your personal data. We share it only with service providers who help us run the App (for example payments, SMS, calls and delivery) or when the law requires.
-
-# Your choices
-You can view and update your profile in the App. To correct or delete your data, contact us. Some records (such as bills) must be kept for legal and tax reasons.
-
-# Security
-We use reasonable safeguards, but no system is completely secure. Please keep your login private.
-
-# Contact
-Questions about privacy? Write to us using the contact details on our website.
-`),
+    content: T(CUSTOMER_PRIVACY),
   },
   refund: {
     title: 'Refund & Cancellation Policy',
@@ -179,26 +157,44 @@ Questions about privacy? Write to us using the contact details on our website.
 Delivery, platform and COD charges are refunded only when the order is cancelled before shipping or the mistake is ours.
 
 # How to ask
-Open your order or session in the App and tap the return or complaint option, or contact us with your order or booking number.
+Open your order or session in the App and tap the return or complaint option, or contact us with your order or booking number:
+- Phone: {phone}
+- Email: {email}
 `),
   },
+  support: { title: 'Contact us', content: T(CUSTOMER_SUPPORT) },
 };
+/** Astrologers and vendors hand in other data and need other help, so these two are not the customers' pages. */
+const PARTNER_DEFAULTS = {
+  privacy: { title: 'Privacy Policy', content: T(PARTNER_PRIVACY) },
+  support: { title: 'Help & Support', content: T(PARTNER_SUPPORT) },
+};
+const partnerDefaults = (audience) => (['astrologer', 'vendor'].includes(audience) ? PARTNER_DEFAULTS : {});
 export const LEGAL_SLUGS = Object.keys(LEGAL_DEFAULTS);
 
-const cleanLegal = (raw = {}) => Object.fromEntries(LEGAL_SLUGS.map((k) => [k, {
-  title: txt(raw[k]?.title, LEGAL_DEFAULTS[k].title, 100).trim() || LEGAL_DEFAULTS[k].title,
-  content: (typeof raw[k]?.content === 'string' && raw[k].content.trim() ? raw[k].content : LEGAL_DEFAULTS[k].content).slice(0, 40000),
-}]));
+const cleanLegal = (raw = {}, audience = 'website') => Object.fromEntries(LEGAL_SLUGS.map((k) => {
+  const d = partnerDefaults(audience)[k] || LEGAL_DEFAULTS[k];
+  return [k, {
+    title: txt(raw[k]?.title, d.title, 100).trim() || d.title,
+    content: (typeof raw[k]?.content === 'string' && raw[k].content.trim() ? raw[k].content : d.content).slice(0, 40000),
+  }];
+}));
 
-// the website has its own set; customers, astrologers and vendors can each have theirs. Anything not written yet shows the website's.
+/** Puts our phone number and email into a text; a line whose detail is not set is left out. */
+const withContact = (text, contact) => text.split('\n')
+  .filter((line) => !['phone', 'email'].some((k) => line.includes(`{${k}}`) && !contact[k]))
+  .join('\n').replace(/\{(phone|email)\}/g, (_, k) => contact[k]);
+
+// the website has its own set; customers, astrologers and vendors can each have theirs. Anything not written yet shows
+// the website's, except what has its own starting text for partners (PARTNER_DEFAULTS).
 const AUDIENCES = ['website', 'customer', 'astrologer', 'vendor'];
 const audienceOf = (req) => (AUDIENCES.includes(req.query.for) ? req.query.for : 'website');
 const keyFor = (audience) => (audience === 'website' ? LEGAL_KEY : `${LEGAL_KEY}.${audience}`);
 
 export const readLegal = async (audience = 'website') => {
   const [base, own] = await Promise.all([Setting.findOne({ key: LEGAL_KEY }).lean(), audience === 'website' ? null : Setting.findOne({ key: keyFor(audience) }).lean()]);
-  const merged = Object.fromEntries(LEGAL_SLUGS.map((k) => [k, own?.value?.[k]?.content?.trim() ? own.value[k] : base?.value?.[k]]));
-  return { pages: cleanLegal(merged), updatedAt: own?.updatedAt || base?.updatedAt || null };
+  const merged = Object.fromEntries(LEGAL_SLUGS.map((k) => [k, own?.value?.[k]?.content?.trim() ? own.value[k] : partnerDefaults(audience)[k] || base?.value?.[k]]));
+  return { pages: cleanLegal(merged, audience), updatedAt: own?.updatedAt || base?.updatedAt || null };
 };
 
 /** Public: the list of legal pages (for footers and links). ?for=customer|astrologer|vendor */
@@ -211,14 +207,14 @@ export const legalList = asyncHandler(async (req, res) => {
 export const legalPage = asyncHandler(async (req, res) => {
   const slug = String(req.params.slug || '');
   if (!LEGAL_SLUGS.includes(slug)) throw new ApiError(404, 'Page not found');
-  const { pages, updatedAt } = await readLegal(audienceOf(req));
-  sendResponse(res, 200, 'OK', { slug, ...pages[slug], updatedAt });
+  const [{ pages, updatedAt }, { business }] = await Promise.all([readLegal(audienceOf(req)), getPricing()]);
+  sendResponse(res, 200, 'OK', { slug, title: pages[slug].title, content: withContact(pages[slug].content, business), updatedAt });
 });
 
 /** Admin: all pages with the defaults filled in, so the editor never opens empty. */
 export const adminLegal = asyncHandler(async (req, res) => sendResponse(res, 200, 'OK', (await readLegal(audienceOf(req))).pages));
 export const saveLegal = asyncHandler(async (req, res) => {
-  const value = cleanLegal(req.body);
+  const value = cleanLegal(req.body, audienceOf(req));
   await Setting.findOneAndUpdate({ key: keyFor(audienceOf(req)) }, { $set: { value } }, { upsert: true });
   sendResponse(res, 200, 'Saved', value);
 });

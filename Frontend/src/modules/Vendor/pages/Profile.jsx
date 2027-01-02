@@ -1,7 +1,7 @@
 import { currentLocation } from '@/shared/utils/location'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
-import { Plus, Trash2, User, IndianRupee, CalendarClock, MapPin, FileText, ShieldCheck, RotateCcw, Star, Save, ArrowLeft, MessagesSquare, Radio, Package, ShoppingBag, Wallet, Crown, ChevronRight, LogOut, UserX, History as HistoryIcon, Pencil, Camera, Loader2 } from 'lucide-react'
+import { Plus, Trash2, User, IndianRupee, CalendarClock, MapPin, FileText, ShieldCheck, RotateCcw, Star, Save, ArrowLeft, MessagesSquare, Radio, Package, ShoppingBag, Wallet, Crown, ChevronRight, LogOut, UserX, History as HistoryIcon, Pencil, Camera, Loader2, Headphones } from 'lucide-react'
 import { toast } from 'sonner'
 import useApi from '@/shared/hooks/useApi'
 import { clearSession } from '@/core/auth/auth.store'
@@ -14,7 +14,7 @@ import { partnerBase } from '@/shared/utils/partnerBase'
 import LanguageSelect from '@user/components/LanguageSelect'
 import ServicePicker from '@vendor/components/ServicePicker'
 
-const LEGAL_ICONS = { terms: FileText, privacy: ShieldCheck, refund: RotateCcw }
+const LEGAL_ICONS = { terms: FileText, privacy: ShieldCheck, refund: RotateCcw, support: Headphones }
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const F = ({ label, help, children, full }) => <div className={full ? 'sm:col-span-2' : ''}><label className="mb-2 block text-sm font-semibold text-slate-700">{label}</label>{children}{help && <p className="mt-1 text-xs text-slate-500">{help}</p>}</div>
 

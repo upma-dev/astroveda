@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { ChevronDown, MessageSquare, History } from 'lucide-react'
 import { PageHead } from '@user/components/KundliBits'
 
-export const FAQ = [
+const FAQ = [
   ['How do I consult an astrologer?', 'Open Astrologers, choose one and pick chat, voice or video. You can start now if they are online, or book a time.'],
   ['How do I add money and how is it used?', 'Open Wallet and add money. Consultations and paid reports are taken from your wallet balance.'],
   ['An astrologer declined or did not join. What about my money?', 'If an astrologer declines a booking, the amount goes back to your wallet. If anything looks wrong, send us a message below.'],
