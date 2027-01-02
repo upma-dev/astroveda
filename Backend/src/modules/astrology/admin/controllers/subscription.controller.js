@@ -109,8 +109,8 @@ subscriptions.list = asyncHandler(async (req, res, next) => {
   return listSubs(req, res, next);
 });
 
-const tell = (sub, title, body) =>
-  notify({ role: sub.audience === 'user' ? 'USER' : 'VENDOR', id: sub.audience === 'user' ? sub.customer : sub.astrologer, type: 'subscription', title, body, link: sub.audience === 'user' ? '/user/plans' : '/vendor/subscription' });
+const tell = (sub, title, body, hi) =>
+  notify({ role: sub.audience === 'user' ? 'USER' : 'VENDOR', id: sub.audience === 'user' ? sub.customer : sub.astrologer, type: 'subscription', title, body, hi, link: sub.audience === 'user' ? '/user/plans' : '/vendor/subscription' });
 
 // ---------- auto messages ----------
 export const autoMessages = validated(makeCrud(AutoMessage, { search: ['title'], filters: ['active'], populate: [{ path: 'plans', select: 'name audience' }] }), AutoMessage, async (next, body) => {
@@ -140,7 +140,7 @@ export const activate = asyncHandler(async (req, res) => {
   if (sub.status === 'active' && sub.expiresAt > new Date()) throw new ApiError(409, 'Already active');
   Object.assign(sub, await periodFor(sub), { status: 'active' });
   await sub.save();
-  await tell(sub, 'Subscription activated', `${sub.planName} is active until ${sub.expiresAt.toLocaleDateString('en-IN')}`);
+  await tell(sub, 'Subscription activated', `${sub.planName} is active until ${sub.expiresAt.toLocaleDateString('en-IN')}`, { title: 'सब्सक्रिप्शन चालू हो गया', body: `${sub.planName} ${sub.expiresAt.toLocaleDateString('en-IN')} तक चालू है` });
   sweepMessages(); // any "when the plan starts" message goes out now
   sendResponse(res, 200, 'Subscription activated', sub);
 });
@@ -148,6 +148,6 @@ export const activate = asyncHandler(async (req, res) => {
 export const reject = asyncHandler(async (req, res) => {
   const sub = await Subscription.findOneAndUpdate({ _id: req.params.id, status: 'requested' }, { $set: { status: 'rejected' } }, { new: true });
   if (!sub) throw new ApiError(409, 'Only a requested subscription can be rejected');
-  await tell(sub, 'Subscription not activated', `${sub.planName} request was declined. Please contact support.`);
+  await tell(sub, 'Subscription not activated', `${sub.planName} request was declined. Please contact support.`, { title: 'सब्सक्रिप्शन चालू नहीं हुआ', body: `${sub.planName} का अनुरोध स्वीकार नहीं हुआ। कृपया सपोर्ट से संपर्क करें।` });
   sendResponse(res, 200, 'Request rejected', sub);
 });

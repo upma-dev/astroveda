@@ -6,6 +6,7 @@ import { cn } from '@/shared/utils/cn'
 import { PageHead } from '@user/components/KundliBits'
 import { ZODIAC, Spinner, ErrorNote } from '@user/components/common'
 import SignName from '@user/components/SignName'
+import { LockedTool } from '@user/components/ServiceParts'
 import PageSections from '@user/components/PageSections'
 import { defaultYear } from '@user/components/yearlyTopics'
 
@@ -18,6 +19,7 @@ export default function Rashifal() {
   const sign = params.get('sign') || 'Aries'
   const [period, setPeriod] = useState('daily')
   const { data, loading, error, reload } = useApi(`/user/rashifal/${sign}`)
+  const { data: tools, loading: checking } = useApi('/user/tools')
   const [more, setMore] = useState({ data: null, loading: false, error: '' })
   const extra = MORE[period]
 
@@ -30,6 +32,8 @@ export default function Rashifal() {
       .catch((e) => live && setMore({ data: null, loading: false, error: apiError(e) }))
     return () => { live = false }
   }, [extra, sign])
+
+  if (tools?.access?.rashifal?.locked) return <LockedTool name="Rashifal" plans={tools.access.rashifal.plans} />
 
   return (
     <div className="pb-6">
@@ -51,7 +55,7 @@ export default function Rashifal() {
             {PERIODS.map(([k, l]) => <button key={k} onClick={() => setPeriod(k)} className={cn('rounded-md px-2 py-1 text-[11px] font-semibold', period === k ? 'bg-white text-indigo-950 shadow-sm' : 'text-slate-500')}>{l}</button>)}
           </div>
         </div>
-        {extra ? null : loading ? <Spinner /> : error ? <ErrorNote message={error} onRetry={reload} /> : (
+        {extra ? null : loading || (error && checking) ? <Spinner /> : error ? <ErrorNote message={error} onRetry={reload} /> : (
           <div className="mt-3 whitespace-pre-line text-[13px] leading-relaxed text-slate-700">
             {data[period] || (period === 'daily' ? data.today.text : 'The prediction for this period has not been published yet.')}
           </div>

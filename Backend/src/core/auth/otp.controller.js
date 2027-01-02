@@ -22,12 +22,13 @@ const readRequest = (body = {}) => {
 };
 
 /**
- * The shared test OTP opens every account, so it only works while SMS is not set up. After that it works for one number
- * at most: the one the admin gave to the app store's reviewers.
+ * The shared test OTP opens every account, so it only works while SMS is not set up. After that it works for two numbers
+ * at most: one in the user app and one in the astrologer / vendor app, chosen by the admin (Env keys > Test login).
  */
-const isTestLogin = (phone) => {
+const isTestLogin = ({ phone, role }) => {
   const testOn = Boolean(config.useDefaultOtp && config.defaultOtp);
-  if (smsReady()) return Boolean(config.defaultOtp && config.testPhone) && phone === normalizePhone(config.testPhone);
+  const allowed = role === 'VENDOR' ? config.testPhonePartner : config.testPhone;
+  if (smsReady()) return Boolean(config.defaultOtp && allowed) && phone === normalizePhone(allowed);
   if (!testOn) throw new ApiError(501, 'SMS OTP provider is not configured yet');
   return true;
 };
@@ -49,7 +50,7 @@ const checkIntent = async ({ phone, role, intent, accountType }) => {
 
 export const sendOtp = asyncHandler(async (req, res) => {
   const r = readRequest(req.body);
-  const test = isTestLogin(r.phone);
+  const test = isTestLogin(r);
   await checkIntent(r); // fail before sending an OTP the person cannot use
   if (!test) {
     const code = await createCode(r.role, r.phone);
@@ -67,7 +68,7 @@ export const sendOtp = asyncHandler(async (req, res) => {
 export const verifyOtp = asyncHandler(async (req, res) => {
   const r = readRequest(req.body);
   const { phone, role, intent } = r;
-  if (!isTestLogin(phone)) await useCode(role, phone, req.body.otp);
+  if (!isTestLogin(r)) await useCode(role, phone, req.body.otp);
   else if (String(req.body.otp) !== config.defaultOtp) throw new ApiError(401, 'Incorrect OTP');
   await checkIntent(r);
   const name = typeof req.body.name === 'string' ? req.body.name.trim().slice(0, 80) : '';

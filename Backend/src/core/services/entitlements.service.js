@@ -43,6 +43,12 @@ export const perksFor = async (audience, id) => {
   return subs.reduce((perks, s) => merge(perks, s.features), {});
 };
 
+/** Does this customer have any plan running right now. */
+export const isMember = async (customer) => Boolean(customer && (await Subscription.exists({ ...live(), audience: 'user', customer })));
+
+/** Ids (as text) of the plans this customer has running right now. */
+export const heldPlans = async (customer) => new Set((customer ? await Subscription.distinct('plan', { ...live(), audience: 'user', customer }) : []).map(String));
+
 /** Ids of everyone who currently has this perk. */
 export const holdersOf = async (key) => {
   const field = holder(PERK_BY_KEY[key].audience);

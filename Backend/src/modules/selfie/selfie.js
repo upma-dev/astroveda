@@ -111,7 +111,7 @@ export const reviewSelfie = asyncHandler(async (req, res) => {
   } else if (status === 'rejected') {
     await Astrologer.updateOne({ _id: s.astrologer }, { $set: { isOnline: false } });
     broadcastPresence(s.astrologer, false);
-    await notify({ role: 'VENDOR', id: s.astrologer, type: 'selfie', title: 'Selfie not accepted', body: 'You have been set offline. Go online again with a clear selfie of yourself.', link: '/vendor' });
+    await notify({ role: 'VENDOR', id: s.astrologer, type: 'selfie', title: 'Selfie not accepted', body: 'You have been set offline. Go online again with a clear selfie of yourself.', hi: { title: 'सेल्फ़ी स्वीकार नहीं हुई', body: 'आपको ऑफ़लाइन कर दिया गया है। अपनी साफ़ सेल्फ़ी के साथ फिर से ऑनलाइन आएँ।' }, link: '/vendor' });
   }
   sendResponse(res, 200, status === 'approved' ? 'Approved' : 'Rejected', s);
 });

@@ -166,7 +166,7 @@ export const aiConsult = asyncHandler(async (req, res) => {
 /** Tells the user (on the lock screen too) that today's free chat is over. Once a day per user. */
 const tellTimeUp = async (row) => {
   const claimed = await AiUsage.updateOne({ _id: row._id, notified: { $ne: true } }, { notified: true });
-  if (claimed.modifiedCount) await notify({ role: 'USER', id: row.customer, type: 'message', title: 'Aapka free chat time poora ho gaya', body: 'Apni baat jaari rakhne ke liye astrologer se chat karein. Yahan tap karein.', link: '/user/astrology/ai' });
+  if (claimed.modifiedCount) await notify({ role: 'USER', id: row.customer, type: 'message', title: 'Aapka free chat time poora ho gaya', body: 'Apni baat jaari rakhne ke liye astrologer se chat karein. Yahan tap karein.', hi: { title: 'आपका फ़्री चैट समय पूरा हो गया', body: 'अपनी बात जारी रखने के लिए ज्योतिषी से चैट करें। यहाँ टैप करें।' }, link: '/user/astrology/ai' });
 };
 
 /** The timer runs on the server, so the message goes even when the app is closed. */

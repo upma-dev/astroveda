@@ -8,7 +8,11 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "env:encrypt": "node scripts/env-crypt.js encrypt",
-    "env:decrypt": "node scripts/env-crypt.js decrypt"
+    "env:decrypt": "node scripts/env-crypt.js decrypt",
+    "app:publish": "node scripts/app-update.js publish",
+    "app:list": "node scripts/app-update.js list",
+    "app:back": "node scripts/app-update.js back",
+    "app:native": "node scripts/app-update.js native"
   },
   "license": "ISC",
   "dependencies": {

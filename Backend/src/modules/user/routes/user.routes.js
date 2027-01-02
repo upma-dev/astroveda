@@ -64,6 +64,7 @@ router.get('/ai-consult/history', ai.aiHistory);
 router.get('/ai-consult/chats', ai.aiChats);
 router.post('/ai-consult', rateLimit({ windowMs: 60_000, max: 10, keyGenerator: (req) => req.user.sub, message: { success: false, message: 'Please wait a moment before asking again.' } }), ai.aiConsult);
 router.get('/meta', c.meta);
+router.get('/services', c.services);
 router.get('/banners', c.banners);
 router.get('/astrologers', c.listAstrologers);
 router.get('/astrologers/:id', c.getAstrologer);

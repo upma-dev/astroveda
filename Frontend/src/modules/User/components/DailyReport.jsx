@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { ChevronDown, Crown, Play } from 'lucide-react'
 import useApi from '@/shared/hooks/useApi'
 import PlanViewer, { opensViewer, planVideo, usePlanViewer } from '@user/components/PlanViewer'
-import ReportParts from '@user/components/ReportParts'
+import ReportParts, { useDailyReport } from '@user/components/ReportParts'
 import SignName from '@user/components/SignName'
 
 /**
@@ -38,7 +38,7 @@ function useCloseWhenPassed() {
 
 /** Closed it is one row with the plan's name; a tap opens the report: over the plan's video on the whole screen, or in the card when the plan has no video. Today's parts of the Daily Horoscope plan, and those of Smart Life for its holders. Shows nothing to people whose plan does not include it. */
 export default function DailyReport({ className = '' }) {
-  const { data } = useApi('/user/daily-horoscope')
+  const { data } = useDailyReport()
   const plans = useApi('/user/subscription-plans')
   const viewer = usePlanViewer()
   const { ref, open, toggle } = useCloseWhenPassed()

@@ -6,6 +6,7 @@ import { SIGNS, predictionFor } from './jyotish.js';
 import { SIGN_LORD, PLANET_NUM } from './kundli.js';
 import { goodTimes } from './panchang.js';
 import { ADVICE_EN, MESSAGES_EN } from './rashifalEnglish.js';
+import { ADVICE_HI, MESSAGES_HI, spanHi, timeNameHi } from './rashifalHindi.js';
 
 // by the Moon's house from the person's rashi (1st to 12th), the same count as the prediction: [do, do not]
 const ADVICE = [
@@ -29,26 +30,29 @@ const MESSAGES = [
   'Imaandari se kiya kaam apni pehchaan khud banata hai.', 'Achhe log aapki sabse badi kamai hain.', 'Jo beet gaya use jaane dein, naya savera intezaar mein hai.',
 ];
 
-/** `day` is "YYYY-MM-DD" in India; `written` is the day's published horoscope of this sign, if there is one, in the same language as asked for. */
-export const dailyReport = ({ sign, day, written = '', english = false }) => {
+/** `lang`: 'en', 'hi' (Devanagari) or 'hinglish' (notifications). `day` is "YYYY-MM-DD" in India; `written` is the day's published horoscope of this sign, if there is one, in the same language as asked for. */
+export const dailyReport = ({ sign, day, written = '', lang = 'hinglish' }) => {
+  const pick = (en, hi, hinglish) => (lang === 'en' ? en : lang === 'hi' ? hi : hinglish);
   const p = predictionFor(sign, new Date(`${day}T06:30:00Z`));
-  const { good, avoid } = goodTimes(day);
-  const [todo, notTodo] = (english ? ADVICE_EN : ADVICE)[p.house - 1];
+  const times = goodTimes(day);
+  const good = lang === 'hi' ? times.good.map((t) => ({ name: timeNameHi(t.name), time: spanHi(t.time) })) : times.good;
+  const avoid = lang === 'hi' ? spanHi(times.avoid) : times.avoid;
+  const [todo, notTodo] = pick(ADVICE_EN, ADVICE_HI, ADVICE)[p.house - 1];
   return {
-    sign, day,
+    sign, day, lang,
     // a calculated text already ends with a colour and a remedy; those have their own place here
-    prediction: (written || (english ? p.textEn : p.text)).split('\n\n🍀')[0].trim(),
-    colour: english ? p.colourEn : p.colour,
+    prediction: (written || pick(p.textEn, p.textHi, p.text)).split('\n\n🍀')[0].trim(),
+    colour: pick(p.colourEn, p.colourHi, p.colour),
     numbers: [...new Set([sign, p.moon].map((s) => PLANET_NUM[SIGN_LORD[SIGNS.indexOf(s)]]))],
     good, avoid,
     todo, notTodo,
-    message: (english ? MESSAGES_EN : MESSAGES)[p.house - 1],
-    remedy: english ? p.remedyEn : p.remedy,
+    message: pick(MESSAGES_EN, MESSAGES_HI, MESSAGES)[p.house - 1],
+    remedy: pick(p.remedyEn, p.remedyHi, p.remedy),
   };
 };
 
 /** The same five parts as the text of one notification. */
-export const dailyReportText = (r, english = false) => (english ? [
+export const dailyReportText = (r) => (r.lang === 'en' ? [
   `🔮 Daily horoscope\n${r.prediction}`,
   `🍀 Lucky colour and number\n${r.colour} · ${r.numbers.join(', ')}`,
   `⏰ Good times (New Delhi)\n${r.good.map((t) => `${t.name}: ${t.time}`).join('\n')}\nAvoid (Rahu Kaal): ${r.avoid}`,
@@ -57,7 +61,7 @@ export const dailyReportText = (r, english = false) => (english ? [
 ] : [
   `🔮 रोज का राशिफल\n${r.prediction}`,
   `🍀 शुभ रंग और शुभ अंक\n${r.colour} · ${r.numbers.join(', ')}`,
-  `⏰ शुभ समय (New Delhi)\n${r.good.map((t) => `${t.name}: ${t.time}`).join('\n')}\nRahu Kaal (bachein): ${r.avoid}`,
+  `⏰ शुभ समय (${r.lang === 'hi' ? 'नई दिल्ली' : 'New Delhi'})\n${r.good.map((t) => `${t.name}: ${t.time}`).join('\n')}\n${r.lang === 'hi' ? 'राहु काल (बचें)' : 'Rahu Kaal (bachein)'}: ${r.avoid}`,
   `✅ क्या करें\n${r.todo}\n❌ क्या न करें\n${r.notTodo}`,
-  `💌 दिन का विशेष संदेश\n${r.message}\n🪔 Upay: ${r.remedy}`,
+  `💌 दिन का विशेष संदेश\n${r.message}\n🪔 ${r.lang === 'hi' ? 'उपाय' : 'Upay'}: ${r.remedy}`,
 ]).join('\n\n');

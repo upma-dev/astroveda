@@ -53,8 +53,6 @@ export const astrologerFields = [
   { name: 'category', label: 'Specialization', type: 'select', optionsFrom: { endpoint: `${BASE}/categories`, labelKey: 'name', valueKey: 'name' } },
   { name: 'experience', label: 'Experience (years)', type: 'number', min: 0 },
   { name: 'languages', label: 'Languages', placeholder: 'Hindi, English' },
-  { name: 'consultationCharge', label: 'Consultation charge (₹ / min)', type: 'number', min: 0 },
-  { name: 'commissionPercent', label: 'Platform commission (%)', type: 'number', min: 0, defaultValue: 20 },
   { name: 'status', label: 'Status', type: 'select', options: ['pending', 'approved', 'rejected', 'suspended'], required: true },
   { name: 'imageUrl', label: 'Photo URL', type: 'image', full: true, skipEmpty: true },
   { name: 'bio', label: 'Bio', type: 'textarea', full: true },
@@ -98,14 +96,6 @@ const config = {
     { label: 'View KYC', tone: 'primary', render: (r, close, reload) => <KycDialog row={r} close={close} reload={reload} endpoint={`${BASE}/astrologers`} /> },
     { label: 'Services', tone: 'primary', render: (r, close, reload) => <ServiceChargesDialog row={r} close={close} reload={reload} endpoint={`${BASE}/astrologers`} /> },
     { label: 'Approve', tone: 'success', when: (r) => r.status === 'pending', patch: { status: 'approved' }, success: 'Astrologer approved' },
-    {
-      label: 'Approve new price',
-      tone: 'primary',
-      when: (r) => r.requestedCharge != null,
-      confirm: 'Apply the astrologer\'s requested consultation price?',
-      patch: (r) => ({ consultationCharge: r.requestedCharge, requestedCharge: null }),
-      success: 'Price updated',
-    },
     { label: 'Suspend', tone: 'danger', when: (r) => r.status === 'approved', confirm: 'Suspend this astrologer? They will stop receiving bookings.', patch: { status: 'suspended' }, success: 'Astrologer suspended' },
     { label: 'Activate', tone: 'success', when: (r) => r.status === 'suspended', patch: { status: 'approved' }, success: 'Astrologer activated' },
   ],
@@ -113,7 +103,7 @@ const config = {
 
 export default function Astrologers() {
   return (
-    <PageShell title="Astrologers" subtitle="Astrologers give consultations. Vendors are listed in E-commerce → Vendors.">
+    <PageShell title="Astrologers" subtitle="Astrologers give consultations. Set the price and commission in Astrologer Rates & Commission. Vendors are listed in E-commerce → Vendors.">
       <ResourcePage config={config} />
     </PageShell>
   )

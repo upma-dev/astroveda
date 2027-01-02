@@ -26,6 +26,7 @@ import { SubscriptionPlan, Subscription } from '../../astrology/admin/models/sub
 import { sweepMessages, reportFor } from '../../../core/notifications/daily.service.js';
 import { englishOf } from '../../../core/notifications/horoscope.service.js';
 // DELIVERY BOY (OFF): import { zoneFor } from '../../delivery/delivery.service.js';
+import { servicesFor, vipAccess } from '../../astrology/services/vipServices.js';
 import { activePlans, mySubscriptions, snapshotOf, periodFor } from '../../astrology/services/subscription.service.js';
 import { perksFor, holdersOf, markPremium } from '../../../core/services/entitlements.service.js';
 import { notify } from '../../../core/notifications/notify.js';
@@ -34,6 +35,7 @@ import { PaymentOrder } from '../paymentOrder.model.js';
 import { createRazorpayOrder, razorpayReady, razorpayKeyId, signatureIsValid } from '../../../core/payments/razorpay.js';
 import { productDetail, reviewProduct, publicSeller } from '../../ecommerce/services/review.service.js';
 import { placeOrders, applyOrderStatus, quoteCart, availableCoupons } from '../../ecommerce/services/order.service.js';
+import { shortcutAccess } from '../shortcuts.js';
 import { AiMessage } from '../aiMessage.model.js';
 import { AiUsage } from '../aiUsage.model.js';
 import { Setting } from '../../../core/settings/setting.model.js';
@@ -104,13 +106,14 @@ export const deleteMe = asyncHandler(async (req, res) => {
 });
 
 // ---------- home / discovery ----------
-// one image per home shortcut, uploaded by the admin (Admin > Global > App customization > Poster & home sections)
+// one image per home shortcut, and below a name and a switch for each, set by the admin (Admin > Astrology > Home Icons & Images)
 export const TILE_KEYS = ['kundli', 'milan', 'rashifal', 'predictions', 'ai'].map((k) => `tile_${k}`);
 // the Specials cards: partner sketch, palm reading, mole meanings
 const SPECIAL_IMAGES = ['sketchImage', 'palmImage', 'moleImage'];
 const SPECIAL_TEXT = ['specialsTitle', 'sketchTitle', 'sketchText', 'sketchButton', 'palmTitle', 'palmText', 'palmButton', 'moleTitle', 'moleSubtitle', 'moleText', 'moleButton', ...SPECIAL_IMAGES];
-const HOME_TEXT = [...TILE_KEYS, ...SPECIAL_TEXT, 'aiQuestions', 'popupImage', 'popupTitle', 'popupHeading', 'popupButton', 'plansTitle', 'servicesTitle', 'expertsTitle', 'dailyTitle', 'dailyImage', 'dailyLink'];
-const HOME_FLAGS = ['showPlans', 'showServices', 'showDaily', 'showExperts', 'showStore', 'showTools', 'showAi', 'showSlider', 'showCallChat', 'showPopup', 'showYearly', 'showSketch', 'showPalm', 'showMole'];
+const TOOLS = ['kundli', 'milan', 'rashifal', 'predictions'];
+const HOME_TEXT = [...TILE_KEYS, ...TOOLS.map((k) => `name_${k}`), ...SPECIAL_TEXT, 'aiQuestions', 'popupImage', 'popupTitle', 'popupHeading', 'popupButton', 'plansTitle', 'servicesTitle', 'expertsTitle', 'dailyTitle', 'dailyImage', 'dailyLink'];
+const HOME_FLAGS = [...TOOLS.map((k) => `show_${k}`), 'showPlans', 'showServices', 'showDaily', 'showExperts', 'showStore', 'showTools', 'showAi', 'showSlider', 'showCallChat', 'showPopup', 'showYearly', 'showSketch', 'showPalm', 'showMole'];
 /** Whitelists what the admin's "Home screen" settings expose to the app (text, an image path and on/off switches). */
 const publicHomeConfig = (v = {}) => {
   const out = {};
@@ -157,11 +160,11 @@ export const topicConfig = asyncHandler(async (_req, res) => {
 export const home = asyncHandler(async (req, res) => {
   const me = await Customer.findById(req.user.sub).select('dob birthTime walletBalance').lean();
   const sign = moonSign(me?.dob, me?.birthTime);
-  const [freeChat, { ai }, plans, mySubs] = await Promise.all([freeChatOffer(req.user.sub), getPricing(), activePlans('user'), mySubscriptions({ customer: req.user.sub })]);
+  const [freeChat, { ai }, plans, mySubs, shortcuts] = await Promise.all([freeChatOffer(req.user.sub), getPricing(), activePlans('user'), mySubscriptions({ customer: req.user.sub }), shortcutAccess(req.user.sub)]);
   const now = new Date();
   const activePlanIds = mySubs.filter((s) => s.status === 'active' && s.startsAt <= now).map((s) => String(s.plan));
   const [services, banners, categories, topAstrologers, shopCategories, myHoroscopes, featuredProducts, reports, homeSetting] = await Promise.all([
-    AstroService.find({ active: true, type: 'Consultation' }).select('name tagline imageUrl icon category price').sort({ sortOrder: 1, name: 1 }).limit(100).lean(),
+    servicesFor(req.user.sub, { type: 'Consultation' }),
     Banner.find({ active: true }).sort({ sortOrder: 1 }).limit(10).lean(),
     AstroCategory.find({ active: true }).sort({ name: 1 }).lean(),
     topExperts(),
@@ -173,9 +176,15 @@ export const home = asyncHandler(async (req, res) => {
     Setting.findOne({ key: 'astrology.home' }).lean(),
   ]);
   const pick = (period) => englishOf(myHoroscopes.find((h) => h.period === period));
-  const myHoroscope = sign ? { sign, daily: pick('daily'), weekly: pick('weekly'), monthly: pick('monthly') } : null;
+  const myHoroscope = sign && !shortcuts.daily?.locked ? { sign, daily: pick('daily'), weekly: pick('weekly'), monthly: pick('monthly') } : null;
   await addOffer(topAstrologers);
-  sendResponse(res, 200, 'OK', { services, banners, categories, topAstrologers, shopCategories, myHoroscope, needsDob: !sign, featuredProducts: featuredProducts.map(publicSeller), reports, homeConfig: publicHomeConfig(homeSetting?.value), walletBalance: me?.walletBalance ?? 0, plans, activePlanIds, freeChat, ai: { enabled: ai.enabled, dailyFree: ai.dailyFree, freeMinutes: ai.freeMinutes } });
+  sendResponse(res, 200, 'OK', { shortcuts, services, banners, categories, topAstrologers, shopCategories, myHoroscope, needsDob: !sign, featuredProducts: featuredProducts.map(publicSeller), reports, homeConfig: publicHomeConfig(homeSetting?.value), walletBalance: me?.walletBalance ?? 0, plans, activePlanIds, freeChat, ai: { enabled: ai.enabled, dailyFree: ai.dailyFree, freeMinutes: ai.freeMinutes } });
+});
+
+/** "View All" of the services on the home screen: every active one, with the categories to group them by. */
+export const services = asyncHandler(async (req, res) => {
+  const [list, categories, homeSetting] = await Promise.all([servicesFor(req.user.sub), AstroCategory.find({ active: true }).select('name').sort({ name: 1 }).lean(), Setting.findOne({ key: 'astrology.home' }).lean()]);
+  sendResponse(res, 200, 'OK', { services: list, categories, title: publicHomeConfig(homeSetting?.value).servicesTitle || '' });
 });
 
 /** Six experts for the home screen: those whose plan features them come first. */
@@ -224,6 +233,11 @@ export const listAstrologers = asyncHandler(async (req, res) => {
   if (str(req.query.category)) q.category = str(req.query.category);
   // a service from the home screen: astrologers who offer it, plus those of its category
   const service = str(req.query.service);
+  // a VIP service or category without a plan: the screen shows how to get it instead of the astrologers
+  if (service || q.category) {
+    const access = await vipAccess(req.user.sub);
+    if (access.isLocked(service) || access.isLockedCategory(q.category)) return sendResponse(res, 200, 'OK', { items: [], total: 0, page: 1, pages: 1, locked: true });
+  }
   if (service) {
     const svc = await AstroService.findOne({ name: service, active: true }).select('category').lean();
     q.$and = [{ $or: [{ servicesOffered: service }, ...(svc?.category ? [{ category: svc.category }] : [])] }];
@@ -280,7 +294,8 @@ export const getAstrologer = asyncHandler(async (req, res) => {
   a.offerPercent = offer >= member ? offer : 0;
   // one final price per service (charge + platform fee + GST), worked out here; the parts are shown on the bill
   a.serviceMinutes = pricing.service.minutes;
-  a.services = (a.servicePrices || []).filter((p) => p.price > 0 && a.servicesOffered?.includes(p.name)).map((p) => ({ name: p.name, total: quoteService(pricing, p.price).total }));
+  const access = await vipAccess(req.user.sub);
+  a.services = (a.servicePrices || []).filter((p) => p.price > 0 && a.servicesOffered?.includes(p.name)).map((p) => ({ name: p.name, total: quoteService(pricing, p.price).total, vip: access.isVip(p.name), locked: access.isLocked(p.name) }));
   delete a.servicePrices;
   await markPremium([a]);
   a.gstPercent = pricing.consultation.gstPercent;
@@ -302,13 +317,13 @@ export const subscriptionPlans = asyncHandler(async (req, res) => {
   sendResponse(res, 200, 'OK', { plans, mine, current: mine.filter((s) => s.status === 'active' && s.startsAt <= now), balance: customer?.walletBalance ?? 0 });
 });
 
-/** Today's report for people whose plan has the Daily Horoscope or Smart Life perk. `report` is null until the date of birth is known. */
+/** Today's report for people whose plan has the Daily Horoscope or Smart Life perk, in Hindi with ?lang=hi and in English otherwise. `report` is null until the date of birth is known. */
 export const dailyHoroscope = asyncHandler(async (req, res) => {
   const perks = await perksFor('user', req.user.sub);
   const smart = Boolean(perks.smart_life); // includes everything of Daily Horoscope
   const active = smart || Boolean(perks.daily_horoscope);
   const me = active && (await Customer.findById(req.user.sub).select('dob birthTime').lean());
-  sendResponse(res, 200, 'OK', { active, report: active ? await reportFor(me, new Date(), smart) : null });
+  sendResponse(res, 200, 'OK', { active, report: active ? await reportFor(me, new Date(), smart, req.query.lang === 'hi' ? 'hi' : 'en') : null });
 });
 
 export const buySubscription = asyncHandler(async (req, res) => {
@@ -328,7 +343,7 @@ export const buySubscription = asyncHandler(async (req, res) => {
   }
   if (plan.price > 0) await logTransaction({ module: 'astrology', customer: customer._id, customerName: customer.name, type: 'subscription', method: 'wallet', amount: plan.price, status: 'success', reference: plan.name });
   const until = sub.expiresAt.toLocaleDateString('en-IN');
-  await notify({ role: 'USER', id: customer._id, type: 'subscription', title: 'Subscription activated', body: `${plan.name} is active until ${until}`, link: '/user/plans' });
+  await notify({ role: 'USER', id: customer._id, type: 'subscription', title: 'Subscription activated', body: `${plan.name} is active until ${until}`, hi: { title: 'सब्सक्रिप्शन चालू हो गया', body: `${plan.name} ${until} तक चालू है` }, link: '/user/plans' });
   await notify({ role: 'ADMIN', type: 'subscription', title: 'User subscribed', body: `${customer.name}: ${plan.name} (₹${plan.price})`, link: '/admin/astrology/subscriptions?tab=subscribers' });
   sweepMessages(); // any "when the plan starts" message goes out now
   sendResponse(res, 201, 'Plan activated', sub);

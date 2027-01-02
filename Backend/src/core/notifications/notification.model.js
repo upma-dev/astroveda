@@ -17,6 +17,7 @@ const notificationSchema = new mongoose.Schema(
     emoji: { type: String, default: '' },
     tune: { type: String, default: '' }, // the ring: '' = the usual ding, a name from dailyMessage.config RINGS, or the address of a recording
     tuneText: { type: String, default: '' }, // words the phone's own voice says with the ring
+    ring: { type: Boolean, default: false }, // a new booking request: the partner's phone rings for it
     stay: { type: Boolean, default: false }, // on the screen until the person closes it
     readAt: { type: Date, default: null },
   },

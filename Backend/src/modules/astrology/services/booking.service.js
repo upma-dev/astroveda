@@ -8,7 +8,9 @@ import { sendMail, astrologerPhoto } from '../../../core/mail/mail.service.js';
 import { consultationBill, messageMail, fill, money, paidText } from '../../../core/mail/templates.js';
 import { finishSession } from './session.service.js';
 import { notify } from '../../../core/notifications/notify.js';
+import { MODE_HI } from '../../../core/notifications/hindi.js';
 import { perksFor } from '../../../core/services/entitlements.service.js';
+import { vipAccess } from './vipServices.js';
 import { emitTo } from '../../../realtime/socket.js';
 
 export const MODES = ['chat', 'audio', 'video'];
@@ -42,6 +44,7 @@ export const createBooking = async ({ customerId, astrologerId, mode, scheduledA
   if (!MODES.includes(mode)) throw new ApiError(400, 'mode must be chat, audio or video');
   const pricing = await getPricing();
   if (!pricing.consultation[mode].enabled) throw new ApiError(400, `${mode[0].toUpperCase()}${mode.slice(1)} consultation is not available right now`);
+  if (serviceName && (await vipAccess(customerId)).isLocked(serviceName)) throw new ApiError(403, 'This is a VIP service. Please purchase a membership plan to book it.');
   const when = new Date(scheduledAt);
   if (Number.isNaN(when.getTime()) || when.getTime() < Date.now() - 60_000) throw new ApiError(400, 'Choose a time slot in the future');
   // first chat free: the time is fixed by the admin, the user pays nothing, the platform pays the astrologer's share
@@ -93,7 +96,7 @@ export const createBooking = async ({ customerId, astrologerId, mode, scheduledA
     if (isInstant(booking)) {
       emitTo('VENDOR', astrologerId, 'booking:request', { bookingId: booking._id, code: booking.bookingId, mode, minutes, amount, customerName: customer.name });
     }
-    await notify({ role: 'VENDOR', id: astrologerId, type: 'booking', title: 'New consultation request', body: `${customer.name} booked ${service ? `${service.serviceName} (your charge ${money(service.servicePrice)}) by ${mode}` : `a ${mode} session`} (${minutes} min)`, link: '/vendor/consultations' });
+    await notify({ role: 'VENDOR', id: astrologerId, type: 'booking', title: 'New consultation request', body: `${customer.name} booked ${service ? `${service.serviceName} (your charge ${money(service.servicePrice)}) by ${mode}` : `a ${mode} session`} (${minutes} min)`, hi: { title: 'नया परामर्श अनुरोध', body: `${customer.name} ने ${service ? `${service.serviceName} (आपका शुल्क ${money(service.servicePrice)}), ${MODE_HI[mode] || mode} से,` : `${MODE_HI[mode] || mode} सेशन`} बुक किया है (${minutes} मिनट)` }, ring: true, link: '/vendor/consultations' });
     await notify({ role: 'ADMIN', type: 'booking', title: 'New booking', body: `${booking.bookingId}: ${customer.name} → ${astrologer.name}, ${mode} ${minutes} min, ${money(amount)}`, link: '/admin/astrology/consultations' });
     if (amount > 0) {
       await logTransaction({ module: 'astrology', customer: customerId, customerName: customer.name, type: 'consultation', method: 'wallet', amount, status: 'success', reference: booking.bookingId });
@@ -128,9 +131,9 @@ export const cancelBooking = async (bookingId, filter, fromStatuses = ['pending'
   }
   await notify({ role: 'ADMIN', type: 'booking', title: filter.customer ? 'Booking cancelled by user' : 'Booking declined by astrologer', body: `${booking.bookingId}: ${booking.customer.name} / ${booking.astrologer.name}${booking.cancelReason ? ` · Reason: ${booking.cancelReason}` : ''}${booking.amount > 0 ? ` · ${money(booking.amount)} refunded` : ''}`, link: '/admin/astrology/consultations' });
   // tell the other side: a user cancelling informs the astrologer, an astrologer rejecting informs the user
-  if (filter.customer) await notify({ role: 'VENDOR', id: booking.astrologer._id, type: 'booking', title: 'Booking cancelled', body: `${booking.customer.name} cancelled ${booking.bookingId}${booking.cancelReason ? ` (${booking.cancelReason})` : ''}`, link: '/vendor/consultations' });
+  if (filter.customer) await notify({ role: 'VENDOR', id: booking.astrologer._id, type: 'booking', title: 'Booking cancelled', body: `${booking.customer.name} cancelled ${booking.bookingId}${booking.cancelReason ? ` (${booking.cancelReason})` : ''}`, hi: { title: 'बुकिंग रद्द हुई', body: `${booking.customer.name} ने ${booking.bookingId} रद्द कर दी${booking.cancelReason ? ` (${booking.cancelReason})` : ''}` }, link: '/vendor/consultations' });
   else emitTo('USER', booking.customer._id, 'booking:cancelled', { bookingId: booking._id, reason: reason || 'declined' });
-  if (!filter.customer) await notify({ role: 'USER', id: booking.customer._id, type: 'booking', title: reason === 'no_reply' ? 'Astrologer did not reply' : reason === 'Cancelled by admin' ? 'Booking cancelled' : 'Booking declined', body: reason === 'no_reply' ? `${booking.astrologer.name} did not reply to ${booking.bookingId} in time. Amount refunded to your wallet. Please try another astrologer.` : reason === 'Cancelled by admin' ? `Your booking ${booking.bookingId} was cancelled by us. ₹${booking.amount} was added back to your wallet.` : `Your request ${booking.bookingId} was declined. Amount refunded to your wallet.`, link: '/user/astrology/sessions' });
+  if (!filter.customer) await notify({ role: 'USER', id: booking.customer._id, type: 'booking', title: reason === 'no_reply' ? 'Astrologer did not reply' : reason === 'Cancelled by admin' ? 'Booking cancelled' : 'Booking declined', body: reason === 'no_reply' ? `${booking.astrologer.name} did not reply to ${booking.bookingId} in time. Amount refunded to your wallet. Please try another astrologer.` : reason === 'Cancelled by admin' ? `Your booking ${booking.bookingId} was cancelled by us. ₹${booking.amount} was added back to your wallet.` : `Your request ${booking.bookingId} was declined. Amount refunded to your wallet.`, hi: reason === 'no_reply' ? { title: 'ज्योतिषी ने जवाब नहीं दिया', body: `${booking.astrologer.name} ने ${booking.bookingId} का समय पर जवाब नहीं दिया। राशि आपके वॉलेट में लौटा दी गई है। कृपया किसी और ज्योतिषी से संपर्क करें।` } : reason === 'Cancelled by admin' ? { title: 'बुकिंग रद्द हुई', body: `आपकी बुकिंग ${booking.bookingId} हमारी ओर से रद्द की गई है। ₹${booking.amount} आपके वॉलेट में लौटा दिए गए हैं।` } : { title: 'बुकिंग स्वीकार नहीं हुई', body: `आपका अनुरोध ${booking.bookingId} स्वीकार नहीं हुआ। राशि आपके वॉलेट में लौटा दी गई है।` }, link: '/user/astrology/sessions' });
   return booking;
 };
 
@@ -148,7 +151,7 @@ export const reviewBooking = async (bookingId, customerId, rating, review) => {
   const [agg] = await Booking.aggregate([{ $match: { astrologer: booking.astrologer, rating: { $ne: null } } }, { $group: { _id: null, avg: { $avg: '$rating' } } }]);
   if (agg) await Astrologer.updateOne({ _id: booking.astrologer }, { $set: { rating: Math.round(agg.avg * 10) / 10 } });
   await notify({ role: 'ADMIN', type: 'review', title: `New ${r}★ review`, body: `${booking.bookingId}: ${String(review || '').slice(0, 100)}`, link: '/admin/astrology/consultations' });
-  await notify({ role: 'VENDOR', id: booking.astrologer, type: 'review', title: `New ${r}★ review`, body: String(review || '').slice(0, 100), link: '/vendor/consultations' });
+  await notify({ role: 'VENDOR', id: booking.astrologer, type: 'review', title: `New ${r}★ review`, hi: { title: `नई ${r}★ समीक्षा` }, body: String(review || '').slice(0, 100), link: '/vendor/consultations' });
   return booking;
 };
 

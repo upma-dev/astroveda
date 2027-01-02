@@ -1,4 +1,5 @@
 import { getUiLanguage, putUiLanguage } from '../core/settings/uiLanguage.js';
+import { translateForApp } from '../core/i18n/translateText.js';
 import { appGate } from '../core/settings/appControl.js';
 import systemRoutes from '../core/system/system.routes.js';
 import { userLive, vendorLive } from '../modules/live/live.js';
@@ -80,6 +81,7 @@ for (const [prefix, role] of [['admin', 'ADMIN'], ['user', 'USER'], ['vendor', '
   router.use(`/v1/${prefix}/push-token`, as(role), pushRoutes);
   router.get(`/v1/${prefix}/language`, as(role), getUiLanguage);
   router.put(`/v1/${prefix}/language`, as(role), putUiLanguage);
+  router.post(`/v1/${prefix}/translate`, as(role), translateForApp);
   router.get(`/v1/${prefix}/notifications`, as(role), listNotifications);
   router.post(`/v1/${prefix}/notifications/read-all`, as(role), markAllRead);
   router.delete(`/v1/${prefix}/notifications`, as(role), clearAll);

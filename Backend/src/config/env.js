@@ -19,7 +19,9 @@ export const config = {
   // Test-mode switches. Default ON outside production only. The shared test OTP stops working once SMS is set up (see otp.controller.js).
   useDefaultOtp: process.env.USE_DEFAULT_OTP ? process.env.USE_DEFAULT_OTP === 'true' : (process.env.NODE_ENV || 'development') !== 'production',
   defaultOtp: process.env.DEFAULT_OTP || '', // no built-in code: without DEFAULT_OTP in .env, test login is off
-  testPhone: process.env.TEST_PHONE || '', // the one number that may still use the test OTP then (Play Store review)
+  // one number for the user app and one for the astrologer / vendor app that may still use the test OTP then (Play Store review)
+  testPhone: process.env.TEST_PHONE || '',
+  testPhonePartner: process.env.TEST_PHONE_PARTNER || '',
   // Login OTP by SMS (SMS India Hub). `template` is the DLT-approved text, with {#var#} where the code goes.
   sms: { apiKey: process.env.SMSINDIAHUB_API_KEY || '', senderId: process.env.SMSINDIAHUB_SENDER_ID || '', entityId: process.env.SMSINDIAHUB_ENTITY_ID || '', templateId: process.env.SMSINDIAHUB_TEMPLATE_ID || '', template: process.env.SMSINDIAHUB_OTP_TEXT || '' },
   // Calls: Agora is primary; WebRTC (peer-to-peer over Socket.IO signalling) is the fallback.

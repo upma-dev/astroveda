@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import { Ban, Briefcase, Check, Clock, Coins, Compass, Flame, Heart, HeartPulse, MessageCircleHeart, Music, Palette, Sparkles } from 'lucide-react'
 import { currentLanguage } from '@/i18n/translate'
+import useApi from '@/shared/hooks/useApi'
 import PlanText from '@user/components/PlanText'
 
 const TITLE = { love: 'आज का Love Meter ❤️', career: 'आज का Career Meter 💼', money: 'आज का Money Meter 💰', energy: 'आज का Health & Energy Meter' }
@@ -14,10 +15,13 @@ const LOOK = {
 }
 const Look = createContext(LOOK.paper)
 
+/** Today's report. In Hindi the server writes it itself, so nothing waits for (or depends on) the page translator. */
+export const useDailyReport = () => useApi('/user/daily-horoscope', currentLanguage() === 'hi' ? { lang: 'hi' } : undefined)
+
 function Part({ icon: Icon, title, children }) {
   const look = useContext(Look)
   return (
-    <div className={look.box}>
+    <div className={look.box} {...look.noTr}>
       <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${look.icon}`}><Icon className="h-4 w-4" /></span>
       <div className={`min-w-0 flex-1 text-[13px] leading-relaxed ${look.text}`}><div className={`font-semibold ${look.title}`}>{title}</div>{children}</div>
     </div>
@@ -37,7 +41,8 @@ function Meter({ meter: { key, title, value, text } }) {
 
 /** Today's parts of the Daily Horoscope plan, and with `smart` those of Smart Life (when the report has them). */
 export default function ReportParts({ r, look: name = 'paper', smart = true }) {
-  const look = LOOK[name]
+  const hi = r.lang === 'hi' // already in Hindi: the page translator must leave it alone
+  const look = { ...LOOK[name], noTr: hi ? { translate: 'no' } : {} }
   return (
     <Look.Provider value={look}>
       <Part icon={Sparkles} title={<PlanText text="रोज का राशिफल" />}><p className="whitespace-pre-line">{r.prediction}</p></Part>
@@ -45,20 +50,20 @@ export default function ReportParts({ r, look: name = 'paper', smart = true }) {
       <Part icon={Clock} title={<PlanText text="शुभ समय" />}>
         {r.good.map((t) => <p key={t.name + t.time}>{t.name}: <b>{t.time}</b></p>)}
         <p className={look.bad}>{currentLanguage() === 'hi' ? <span translate="no">राहु काल (बचें)</span> : 'Avoid (Rahu Kaal)'}: {r.avoid}</p>
-        <p className={`text-[11px] ${look.small}`}>New Delhi time</p>
+        <p className={`text-[11px] ${look.small}`}>{hi ? 'नई दिल्ली का समय' : 'New Delhi time'}</p>
       </Part>
       <Part icon={Check} title={<PlanText text="क्या करें और क्या न करें" />}>
         <p className="flex gap-1.5"><Check className={`mt-1 h-3.5 w-3.5 shrink-0 ${look.good}`} />{r.todo}</p>
         <p className="flex gap-1.5"><Ban className={`mt-1 h-3.5 w-3.5 shrink-0 ${look.bad}`} />{r.notTodo}</p>
       </Part>
-      <Part icon={MessageCircleHeart} title={<PlanText text="दिन का विशेष संदेश" />}><p>{r.message}</p><p>🪔 Remedy: {r.remedy}</p></Part>
+      <Part icon={MessageCircleHeart} title={<PlanText text="दिन का विशेष संदेश" />}><p>{r.message}</p><p>🪔 {hi ? 'उपाय' : 'Remedy'}: {r.remedy}</p></Part>
       {smart && r.smart && (
         <>
           {r.smart.meters.map((m) => <Meter key={m.key} meter={m} />)}
           <Part icon={Compass} title={<PlanText text="आज का Lucky Direction" />}><p>{r.smart.direction}</p></Part>
           <Part icon={Music} title={<PlanText text="आज का Lucky Mantra" />}><p translate="no" className="text-[15px] font-semibold">{r.smart.mantra}</p></Part>
-          <Part icon={Flame} title="Daily Motivation"><p>{r.smart.motivation}</p></Part>
-          <p className={`text-[11px] ${look.note} ${look.small}`}>The meters are read from today's planets for your rashi. They are guidance, not medical or money advice.</p>
+          <Part icon={Flame} title={hi ? 'आज की प्रेरणा' : 'Daily Motivation'}><p>{r.smart.motivation}</p></Part>
+          <p {...look.noTr} className={`text-[11px] ${look.note} ${look.small}`}>{hi ? 'ये मीटर आपकी राशि के लिए आज के ग्रहों से निकाले गए हैं। ये केवल मार्गदर्शन हैं, चिकित्सा या धन की सलाह नहीं।' : "The meters are read from today's planets for your rashi. They are guidance, not medical or money advice."}</p>
         </>
       )}
     </Look.Provider>

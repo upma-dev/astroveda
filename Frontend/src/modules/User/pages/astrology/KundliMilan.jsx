@@ -12,6 +12,7 @@ import PdfViewer from '@user/components/PdfViewer'
 import ShareButton from '@user/components/ShareButton'
 import PastKundlis from '@user/components/PastKundlis'
 import { rememberPerson } from '@user/components/SavedPeople'
+import { LockedTool } from '@user/components/ServiceParts'
 import SavedCouples from '@user/components/SavedCouples'
 import { askAppRating, RateAppButton } from '@user/components/AppRating'
 
@@ -65,6 +66,9 @@ export default function KundliMilan() {
       </div>
     )
   }
+
+  // one made earlier (savedId) still opens
+  if (tools?.access?.milan?.locked && !savedId) return <LockedTool name="Kundli Milan" plans={tools.access.milan.plans} />
 
   return (
     <div className="pb-6">

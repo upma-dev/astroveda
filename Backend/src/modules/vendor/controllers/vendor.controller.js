@@ -199,7 +199,7 @@ export const acceptBooking = asyncHandler(async (req, res) => {
   if (['audio', 'video'].includes(b.mode) && isInstant(b)) {
     try { callId = (await startCall(req.user, String(b._id))).session._id; } catch (e) { console.error('auto call failed:', e.message); }
   }
-  await notify({ role: 'USER', id: b.customer, type: 'booking', title: 'Booking accepted', body: b.mode === 'chat' ? `${b.bookingId} is confirmed. Tap to open the chat.` : `${b.bookingId} is confirmed. You can start the session at the scheduled time.`, link: b.mode === 'chat' ? `/user/chat/${b._id}` : '/user/astrology/sessions' });
+  await notify({ role: 'USER', id: b.customer, type: 'booking', title: 'Booking accepted', body: b.mode === 'chat' ? `${b.bookingId} is confirmed. Tap to open the chat.` : `${b.bookingId} is confirmed. You can start the session at the scheduled time.`, hi: { title: 'बुकिंग स्वीकार हुई', body: b.mode === 'chat' ? `${b.bookingId} पक्की हो गई है। चैट खोलने के लिए टैप करें।` : `${b.bookingId} पक्की हो गई है। तय समय पर आप सेशन शुरू कर सकते हैं।` }, link: b.mode === 'chat' ? `/user/chat/${b._id}` : '/user/astrology/sessions' });
   // the user's waiting screen opens the chat (or waits for the ring) the moment this arrives
   announceBusy(req.user.sub);
   emitTo('USER', b.customer, 'booking:accepted', { bookingId: b._id, mode: b.mode, instant: isInstant(b), link: b.mode === 'chat' ? `/user/chat/${b._id}` : '/user/astrology/sessions', callId });

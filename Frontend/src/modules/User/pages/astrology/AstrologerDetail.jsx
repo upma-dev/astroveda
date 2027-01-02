@@ -13,6 +13,7 @@ import { motion } from 'framer-motion'
 import { BadgeCheck } from 'lucide-react'
 import { Stars, Spinner, ErrorNote, Avatar } from '@user/components/common'
 import { askAppRating } from '@user/components/AppRating'
+import { VipBadge, VipPopup } from '@user/components/ServiceParts'
 import BookingWait from '@user/components/BookingWait'
 
 const MODES = [
@@ -46,7 +47,9 @@ export default function AstrologerDetail() {
   const rate = a?.rates?.[mode]?.perMinute ?? a?.consultationCharge ?? 0
   const minMinutes = a?.rates?.[mode]?.minMinutes ?? 5
   const durations = [5, 10, 15, 20, 30, 45, 60].filter((m) => m >= minMinutes)
-  const service = a?.services?.find((s) => s.name === serviceName) // its final price comes from the server
+  const [vip, setVip] = useState('') // the locked VIP service that was tapped
+  const service = a?.services?.find((s) => s.name === serviceName && !s.locked) // its final price comes from the server
+  const picked = service?.name || '' // a locked or unknown service in the link is a normal consultation
   const free = !service && mode === 'chat' && Boolean(a?.freeChat?.available) // a new user's first chat: free, for a time the admin sets
   const dur = free ? a.freeChat.minutes : durations.find((m) => m >= duration) ?? durations[durations.length - 1] ?? duration // never below the admin's minimum
   const { price, gst } = useMemo(() => {
@@ -65,7 +68,7 @@ export default function AstrologerDetail() {
   const book = async () => {
     setBusy(true)
     try {
-      const booking = await appAPI.post('/user/bookings', { astrologerId: a._id, mode, durationMinutes: dur, serviceName, scheduledAt: (asap ? new Date() : new Date(when)).toISOString() })
+      const booking = await appAPI.post('/user/bookings', { astrologerId: a._id, mode, durationMinutes: dur, serviceName: picked, scheduledAt: (asap ? new Date() : new Date(when)).toISOString() })
       if (asap) {
         // the request is with the astrologer now: wait here, the chat opens the moment they accept
         setWaiting({ booking, mode, minutes: booking.durationMinutes || dur })
@@ -116,12 +119,14 @@ export default function AstrologerDetail() {
             <div className="mb-3 space-y-1.5">
               <p className="text-sm font-semibold text-slate-700">What do you want to book?</p>
               {[{ name: '', label: 'Consultation (per minute)' }, ...a.services].map((s) => (
-                <label key={s.name} className={cn('flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm', serviceName === s.name ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200')}>
-                  <input type="radio" name="service" checked={serviceName === s.name} onChange={() => setServiceName(s.name)} />
+                <label key={s.name} className={cn('flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm', picked === s.name ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200')}>
+                  <input type="radio" name="service" checked={picked === s.name} onChange={() => (s.locked ? setVip(s.name) : setServiceName(s.name))} />
                   <span className="min-w-0 flex-1 font-medium text-slate-700">{s.label || s.name}</span>
+                  {s.vip && <VipBadge />}
                   {s.total > 0 && <b className="text-indigo-800">{formatINR(s.total)}</b>}
                 </label>
               ))}
+              {vip && <VipPopup name={vip} onClose={() => setVip('')} />}
             </div>
           )}
           <div className="grid grid-cols-3 gap-2">

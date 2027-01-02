@@ -2,9 +2,8 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Loader2, Volume2, VolumeX, X } from 'lucide-react'
-import useApi from '@/shared/hooks/useApi'
 import useVideoSound from '@/shared/hooks/useVideoSound'
-import ReportParts from '@user/components/ReportParts'
+import ReportParts, { useDailyReport } from '@user/components/ReportParts'
 import SignName from '@user/components/SignName'
 
 const has = (sub, key) => (sub.features || []).some((f) => f.key === key)
@@ -36,7 +35,7 @@ export default function PlanViewer({ subs, viewer }) {
 }
 
 function Screen({ sub, onClose }) {
-  const { data, loading, error, reload } = useApi('/user/daily-horoscope')
+  const { data, loading, error, reload } = useDailyReport()
   const r = data?.report
   const src = planVideo(sub)
   const { video, muted, toggle } = useVideoSound(src)

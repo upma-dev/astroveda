@@ -53,7 +53,7 @@ export const sendMessage = async (actor, bookingId, rawText) => {
   // one notification per burst of messages, not one per line
   if (!recent) {
     const me = actor.role === 'USER' ? b.customer.name : b.astrologer.name;
-    await notify({ role: peer.role, id: peer.id, type: 'chat', title: `New message from ${me}`, body: text.slice(0, 80), link: `${peer.role === 'USER' ? '/user' : '/vendor'}/chat/${b._id}` });
+    await notify({ role: peer.role, id: peer.id, type: 'chat', title: `New message from ${me}`, hi: { title: `${me} का नया संदेश` }, body: text.slice(0, 80), link: `${peer.role === 'USER' ? '/user' : '/vendor'}/chat/${b._id}` });
   }
   return payload;
 };

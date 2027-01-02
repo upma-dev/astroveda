@@ -16,6 +16,7 @@ import FreeChatPopup from '@user/components/FreeChatPopup'
 import AiSearchBar from '@user/components/AiSearchBar'
 import KundliIcon from '@user/components/KundliIcon'
 import ServiceIcon from '@user/components/ServiceIcon'
+import { ServiceList, VipBadge, VipPopup, groupServices } from '@user/components/ServiceParts'
 import YearlyHub from '@user/components/YearlyHub'
 import { Section, SeeAll, Spinner, ErrorNote, Avatar, ZODIAC, StaggerList, Item } from '@user/components/common'
 import SignName from '@user/components/SignName'
@@ -94,35 +95,29 @@ function ExpertRow({ a }) {
 
 /** Round category buttons; tapping one opens its services, and a service opens the astrologers with their price for it. */
 function ServiceBrowser({ categories, services, title }) {
-  const navigate = useNavigate()
   const [open, setOpen] = useState('')
-  const groups = categories.map((c) => ({ ...c, items: services.filter((s) => s.category === c.name) })).filter((c) => c.items.length)
-  const loose = services.filter((s) => !groups.some((g) => g.name === s.category))
-  if (loose.length) groups.push({ _id: 'other', name: 'Other', items: loose })
+  const [blocked, setBlocked] = useState('') // the locked VIP category that was tapped
+  const groups = groupServices(categories, services)
   if (!groups.length) return null
   const current = groups.find((g) => g.name === open)
   return (
     <div className="mt-4">
       <div className="mb-2 flex items-center justify-between">
         <h2 className="font-[Cormorant_Garamond] text-[21px] font-bold text-indigo-950 dark:text-cream">{title || 'Our Services'}</h2>
-        <SeeAll to="/user/astrology/astrologers">View All</SeeAll>
+        <SeeAll to="/user/astrology/services">View All</SeeAll>
       </div>
       {/* drifts sideways on its own; stops while touched, and while a category is open */}
       <AutoScrollRow speed={current ? 0 : 0.5} className="-mx-4 gap-3 px-4 pb-1 pt-0.5" items={groups} render={(g) => (
-        <motion.button whileTap={{ scale: 0.94 }} aria-expanded={open === g.name} onClick={() => setOpen(open === g.name ? '' : g.name)} className="flex w-[68px] shrink-0 flex-col items-center gap-1 text-center">
+        <motion.button whileTap={{ scale: 0.94 }} aria-expanded={open === g.name} onClick={() => (g.locked ? setBlocked(g.name) : setOpen(open === g.name ? '' : g.name))} className="relative flex w-[68px] shrink-0 flex-col items-center gap-1 text-center">
+          {g.vip && <VipBadge className="absolute right-0 top-0 z-10 shadow" />}
           <span className={cn('flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-amber-50 text-amber-600', open === g.name ? 'ring-2 ring-indigo-600' : 'ring-1 ring-amber-200')}><ServiceIcon icon={g.items[0].icon} imageUrl={g.imageUrl || g.items[0].imageUrl} className="h-6 w-6" /></span>
           <span className="line-clamp-2 text-[11px] font-medium leading-tight text-slate-700">{g.name}</span>
         </motion.button>
       )} />
+      {blocked && <VipPopup name={blocked} onClose={() => setBlocked('')} />}
       {current && (
-        <motion.div key={current.name} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-amber-200">
-          {current.items.map((sv) => (
-            <button key={sv._id} onClick={() => navigate(`/user/astrology/astrologers?service=${encodeURIComponent(sv.name)}`)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-amber-50 text-amber-600"><ServiceIcon icon={sv.icon} imageUrl={sv.imageUrl} className="h-5 w-5" /></span>
-              <span className="min-w-0 flex-1"><b className="block text-[13px] text-slate-900">{sv.name}</b>{sv.tagline && <span className="block truncate text-[11px] text-slate-500">{sv.tagline}</span>}</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
-            </button>
-          ))}
+        <motion.div key={current.name} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="mt-2">
+          <ServiceList items={current.items} />
         </motion.div>
       )}
     </div>
@@ -139,31 +134,37 @@ const TOOLS = [
 /** The admin's picture for a shortcut (Admin > App customization > Poster & home sections); the icon is the fallback. */
 const Pic = ({ src, className }) => <img src={src} alt="" loading="lazy" className={cn('object-cover', className)} />
 
-function QuickActions({ categories, services, ai, tools, cfg, onDaily, dailyOpen, daily }) {
+/** `access`: the shortcuts only some plans open (Admin > Astrology > Home Icons & Images); a locked one tells which plan to purchase. */
+function QuickActions({ categories, services, ai, tools, cfg, access, onDaily, dailyOpen, daily }) {
   const navigate = useNavigate()
-  const shortcuts = cfg.showTools !== false ? TOOLS : []
+  const [blocked, setBlocked] = useState(null) // { name, plans } of the locked shortcut that was tapped
+  const shortcuts = cfg.showTools !== false ? TOOLS.filter((t) => cfg[`show_${t.key}`] !== false) : []
+  const open = (key, name, go) => (access[key]?.locked ? setBlocked({ name, plans: access[key].plans }) : go())
+  const count = shortcuts.length + (onDaily ? 1 : 0)
   return (
     <div className="px-4 pt-3">
       <Link to="/user/astrology/search" className="mb-3 flex items-center gap-2.5 rounded-full bg-white px-4 py-2.5 text-[13px] text-slate-400 shadow-sm ring-1 ring-amber-200">
         <Search className="h-4 w-4 shrink-0 text-amber-600" />Search kundli, panchang, muhurat…
       </Link>
-      {(shortcuts.length > 0 || onDaily) && <div className={cn('grid gap-1.5', onDaily ? 'grid-cols-5' : 'grid-cols-4')}>
+      {count > 0 && <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.max(3, count)}, minmax(0, 1fr))` }}>
         {shortcuts.map(({ key, label, badge: fixed, tool, to, icon: Icon }) => {
           const img = cfg[`tile_${key}`]
+          const name = cfg[`name_${key}`]
           const t = tool ? tools?.[tool] : null
           const badge = fixed || (t ? (t.charge > 0 ? `₹${t.charge}` : 'Free') : '')
           return (
-          <motion.button key={label} whileTap={{ scale: 0.94 }} onClick={() => navigate(to)} className="relative flex flex-col items-center gap-1.5 rounded-2xl bg-white px-0.5 pb-2 pt-3 shadow-[0_6px_18px_-12px_rgba(120,80,20,.5)] ring-1 ring-amber-200/80">
-            {badge && <span className="absolute -top-1.5 right-1 rounded-full bg-emerald-500 px-1.5 py-px text-[8px] font-bold uppercase text-white shadow">{badge}</span>}
+          <motion.button key={label} whileTap={{ scale: 0.94 }} onClick={() => open(key, name || label, () => navigate(to))} className="relative flex flex-col items-center gap-1.5 rounded-2xl bg-white px-0.5 pb-2 pt-3 shadow-[0_6px_18px_-12px_rgba(120,80,20,.5)] ring-1 ring-amber-200/80">
+            {access[key]?.vip ? <VipBadge className="absolute -top-1.5 right-1 shadow" /> : badge && <span className="absolute -top-1.5 right-1 rounded-full bg-emerald-500 px-1.5 py-px text-[8px] font-bold uppercase text-white shadow">{badge}</span>}
             {img
               ? <Pic src={img} className="h-12 w-12 rounded-xl shadow-sm ring-1 ring-amber-200" />
               : <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-amber-100 to-amber-200 text-amber-700"><Icon className="h-6 w-6" /></span>}
-            <span className="text-center text-[10px] font-semibold leading-tight text-indigo-950"><TopicName name={label} /></span>
+            <span className="text-center text-[10px] font-semibold leading-tight text-indigo-950">{name || <TopicName name={label} />}</span>
           </motion.button>
           )
         })}
         {onDaily && (
-          <motion.button whileTap={{ scale: 0.94 }} onClick={onDaily} aria-expanded={cfg.dailyLink ? undefined : dailyOpen} className="flex flex-col items-center gap-1.5 rounded-2xl bg-white px-0.5 pb-2 pt-3 shadow-[0_6px_18px_-12px_rgba(120,80,20,.5)] ring-1 ring-amber-200/80">
+          <motion.button whileTap={{ scale: 0.94 }} onClick={() => open('daily', cfg.dailyTitle || 'Daily Horoscope', onDaily)} aria-expanded={cfg.dailyLink ? undefined : dailyOpen} className="relative flex flex-col items-center gap-1.5 rounded-2xl bg-white px-0.5 pb-2 pt-3 shadow-[0_6px_18px_-12px_rgba(120,80,20,.5)] ring-1 ring-amber-200/80">
+            {access.daily?.vip && <VipBadge className="absolute -top-1.5 right-1 shadow" />}
             {cfg.dailyImage
               ? <Pic src={cfg.dailyImage} className="h-12 w-12 rounded-xl shadow-sm ring-1 ring-amber-200" />
               : <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-amber-100 to-amber-200 text-amber-700"><Star className="h-6 w-6" /></span>}
@@ -171,6 +172,7 @@ function QuickActions({ categories, services, ai, tools, cfg, onDaily, dailyOpen
           </motion.button>
         )}
       </div>}
+      {blocked && <VipPopup {...blocked} onClose={() => setBlocked(null)} />}
       {/* the Daily Horoscope opens right under its tile, where the person is looking */}
       <AnimatePresence initial={false}>
         {dailyOpen && (
@@ -367,13 +369,13 @@ export default function Home() {
   return (
     <div className="pb-6 pt-1">
       <FreeChatPopup cfg={cfg} />
-      <QuickActions categories={data.categories || []} services={services} ai={ai} tools={tools} cfg={cfg} onDaily={cfg.showDaily !== false ? readDaily : null} dailyOpen={showHoro && !cfg.dailyLink} daily={<MyHoroscope horoscope={myHoroscope} needsDob={needsDob} />} />
+      <QuickActions categories={data.categories || []} services={services} ai={ai} tools={tools} cfg={cfg} access={data.shortcuts || {}} onDaily={cfg.showDaily !== false ? readDaily : null} dailyOpen={showHoro && !cfg.dailyLink} daily={<MyHoroscope horoscope={myHoroscope} needsDob={needsDob} />} />
 
       <AiSpecials tools={tools} cfg={cfg} />
 
       {activePlanIds.length > 0 && <DailyReport className="mx-4 mt-3" />}
 
-      {/* Hero slider: managed in Admin > Banners */}
+      {/* Hero slider: managed in Admin > Global > Home slider & banners */}
       {cfg.showSlider !== false && <Posters banners={banners.filter((b) => ['astrology', 'home'].includes(b.placement))} />}
 
       {cfg.showAi !== false && ai?.enabled && <AiRow />}

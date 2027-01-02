@@ -21,6 +21,7 @@ const AstroUsers = A('Users')
 const AstroComplaints = A('Complaints')
 const AstroAppRatings = A('AppRatings')
 const AstroHomeTiles = A('HomeTiles')
+const AstroHomeShortcuts = A('HomeShortcuts')
 const AstroSpecials = A('Specials')
 const AstroConsultChips = A('ConsultChips')
 const AstroList = A('Astrologers')
@@ -39,9 +40,7 @@ const AstroPayouts = A('Payouts')
 const AstroCommission = A('Commission')
 const Subscriptions = A('Subscriptions')
 const AstrologerRates = A('AstrologerRates')
-const Banners = A('Banners')
 const Push = A('PushNotifications')
-const AstroReports = A('Reports')
 const Selfies = A('Selfies')
 const PriceManagement = lazy(() => import('../modules/Global/pages/admin/PriceManagement.jsx'))
 const LandingManagement = lazy(() => import('../modules/Global/pages/admin/LandingManagement.jsx'))
@@ -66,9 +65,8 @@ const Shipping = E('Shipping')
 const Coupons = E('Coupons')
 const EcomTransactions = E('Transactions')
 const EcomPayouts = E('Payouts')
-const EcomCommission = E('Commission')
 const TaxCharges = E('TaxCharges')
-const EcomReports = E('Reports')
+const GstReport = E('GstReport')
 
 // ---------- User app ----------
 const UserLayout = lazy(() => import('@user/components/UserLayout'))
@@ -78,6 +76,7 @@ const userPages = import.meta.glob('../modules/User/pages/**/*.jsx')
 const U = (path) => lazy(userPages[`../modules/User/pages/${path}.jsx`])
 const UHome = U('astrology/Home')
 const UAstrologers = U('astrology/Astrologers')
+const UServices = U('astrology/Services')
 const UAiConsult = U('astrology/AiConsult')
 const ULive = U('astrology/Live')
 const UAiAstrologers = U('astrology/AiAstrologers')
@@ -164,6 +163,7 @@ export default function AppRoutes() {
             <Route path="users" element={<AstroUsers />} />
             <Route path="complaints" element={<AstroComplaints />} />
             <Route path="app-ratings" element={<AstroAppRatings />} />
+            <Route path="home-shortcuts" element={<AstroHomeShortcuts />} />
             <Route path="home-tiles" element={<AstroHomeTiles />} />
             <Route path="specials" element={<AstroSpecials />} />
             <Route path="consult-chips" element={<AstroConsultChips />} />
@@ -185,9 +185,9 @@ export default function AppRoutes() {
             <Route path="selfies" element={<Selfies />} />
             <Route path="subscriptions" element={<Subscriptions />} />
             <Route path="rates" element={<AstrologerRates />} />
-            <Route path="banners" element={<Banners />} />
+            <Route path="banners" element={<Navigate to="/admin/global/slider" replace />} />
             <Route path="push" element={<Push />} />
-            <Route path="reports" element={<AstroReports />} />
+            <Route path="reports" element={<Navigate to="/admin/astrology/consultations" replace />} />
             <Route path="settings" element={<Navigate to="/admin/global/settings" replace />} />
           </Route>
 
@@ -232,10 +232,11 @@ export default function AppRoutes() {
             <Route path="coupons" element={<Coupons />} />
             <Route path="transactions" element={<EcomTransactions />} />
             <Route path="payouts" element={<EcomPayouts />} />
-            <Route path="commission" element={<EcomCommission />} />
+            <Route path="commission" element={<Navigate to="/admin/ecommerce/tax-charges?tab=commission" replace />} />
             <Route path="tax-charges" element={<TaxCharges />} />
             <Route path="pricing" element={<PriceManagement only="shop" />} />
-            <Route path="reports" element={<EcomReports />} />
+            <Route path="reports" element={<Navigate to="/admin/ecommerce/orders" replace />} />
+            <Route path="gst-report" element={<GstReport />} />
           </Route>
         </Route>
         </Route>
@@ -251,6 +252,7 @@ export default function AppRoutes() {
             <Route index element={<UHome />} />
             <Route path="astrologers" element={<UAstrologers />} />
             <Route path="astrologers/:id" element={<UAstrologer />} />
+            <Route path="services" element={<UServices />} />
             <Route path="ai" element={<UAiConsult />} />
             <Route path="ai-astrologers" element={<UAiAstrologers />} />
             <Route path="live" element={<ULive />} />

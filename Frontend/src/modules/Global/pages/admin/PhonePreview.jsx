@@ -95,10 +95,10 @@ function HomeScreen({ cfg, banners, services, shop }) {
           <>
             {show('showTools') && (
               <div className="grid grid-cols-4 gap-1.5">
-                {[['kundli', 'Kundli AI'], ['milan', 'Milan'], ['rashifal', 'Rashifal'], ['predictions', 'Predictions']].map(([k, l]) => (
+                {[['kundli', 'Kundli AI'], ['milan', 'Milan'], ['rashifal', 'Rashifal'], ['predictions', 'Predictions']].filter(([k]) => show(`show_${k}`)).map(([k, l]) => (
                   <div key={k} className="flex flex-col items-center gap-1 rounded-lg bg-white py-1.5 ring-1 ring-amber-200 dark:bg-[#15103a]">
                     {home[`tile_${k}`] ? <img src={home[`tile_${k}`]} alt="" className="h-7 w-7 rounded-md object-cover" /> : <span className="h-7 w-7 rounded-md bg-amber-100" />}
-                    <span className="text-[7px] font-semibold text-indigo-950 dark:text-cream">{l}</span>
+                    <span className="text-[7px] font-semibold text-indigo-950 dark:text-cream">{home[`name_${k}`] || l}</span>
                   </div>
                 ))}
               </div>

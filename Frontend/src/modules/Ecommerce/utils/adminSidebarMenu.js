@@ -44,8 +44,7 @@ export const ecommerceMenu = [
     type: 'section',
     label: 'REPORTS',
     items: [
-      { type: 'link', label: 'Sales & Order Reports', path: '/admin/ecommerce/reports', icon: 'FileText' },
-      { type: 'link', label: 'GST Report', path: '/admin/ecommerce/tax-charges?tab=report', icon: 'FileText' },
+      { type: 'link', label: 'GST Report', path: '/admin/ecommerce/gst-report', icon: 'FileText' },
     ],
   },
 ]

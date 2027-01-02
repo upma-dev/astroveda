@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { Setting } from '../../../../core/settings/setting.model.js';
 import { encryptedFields } from '../../../../core/secure/fieldEncryption.js';
 
 const astrologerSchema = new mongoose.Schema(
@@ -14,7 +15,7 @@ const astrologerSchema = new mongoose.Schema(
     bio: { type: String, default: '' },
     imageUrl: { type: String, default: '' },
     consultationCharge: { type: Number, default: 0, min: 0 }, // INR per minute
-    commissionPercent: { type: Number, default: 20, min: 0, max: 100 },
+    commissionPercent: { type: Number, default: 20, min: 0, max: 100 }, // a new account gets the admin's default, see below
     rating: { type: Number, default: 0, min: 0, max: 5 },
     totalConsultations: { type: Number, default: 0, min: 0 },
     isOnline: { type: Boolean, default: false },
@@ -54,5 +55,13 @@ const astrologerSchema = new mongoose.Schema(
 );
 
 astrologerSchema.plugin(encryptedFields, { parent: 'kyc', fields: ['panNumber', 'aadhaarNumber', 'bankAccount', 'upi'] });
+
+/** A new account with no percentage of its own gets the one the admin wrote in Default Commission (20 until one is written). Later changes there do not touch people who already joined. */
+astrologerSchema.pre('save', async function () {
+  if (!this.isNew || !this.$isDefault('commissionPercent')) return;
+  const saved = (await Setting.findOne({ key: 'astrology.commission' }).lean())?.value?.defaultCommissionPercent;
+  const percent = Number(saved);
+  if (saved !== '' && saved !== null && percent >= 0 && percent <= 100) this.commissionPercent = percent;
+});
 
 export const Astrologer = mongoose.model('Astrologer', astrologerSchema);

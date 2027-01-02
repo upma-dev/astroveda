@@ -18,6 +18,7 @@ const config = {
     { key: 'dob', label: 'Date of birth' },
     { key: 'bookingsCount', label: 'Bookings' },
     { key: 'walletBalance', label: 'Wallet', type: 'money' },
+    { key: 'createdAt', label: 'Registered', type: 'date' },
     { key: 'status', label: 'Status', type: 'badge' },
   ],
   exportName: false, // the Excel button above has everything

@@ -39,6 +39,13 @@ const messaging = () => (loading ||= (async () => {
 // mismatched-credential: the device was registered under another Firebase project; it registers again when the app is opened
 const DEAD = ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token', 'messaging/mismatched-credential'];
 
+/** At most this many letters and bytes: a Hindi letter takes three bytes, and Firebase refuses a message over 4 KB. */
+const clip = (text, letters, bytes) => {
+  let s = [...String(text || '')].slice(0, letters).join('');
+  while (Buffer.byteLength(s) > bytes) s = [...s].slice(0, -Math.ceil((Buffer.byteLength(s) - bytes) / 4)).join('');
+  return s;
+};
+
 /** Sends stored notification records to their recipients' devices. Fire and forget. */
 export const pushNotifications = async (notifications) => {
   try {
@@ -51,12 +58,12 @@ export const pushNotifications = async (notifications) => {
       if (!devices.length) continue;
       // a call or a new booking request rings again and again on the phone; a call that is over stops that ring
       const call = n.type === 'incoming_call';
-      const ring = call || (n.type === 'booking' && n.recipientRole === 'VENDOR' && n.title === 'New consultation request');
+      const ring = call || n.ring === true;
       const open = ring || (n.type === 'new_order' && n.recipientRole === 'VENDOR'); // the partner app rings and opens by itself
       const ttl = call ? 45 : n.stay ? 4 * 3600 : 86400; // seconds; a call or a daily message that arrives late is no use
       const messages = devices.map((d) => ({
         token: d.token,
-        data: { title: String(n.title).slice(0, 120), body: String(n.body || '').slice(0, 500), link: n.link ? n.link.replace(/^\/vendor(?=\/|$)/, d.base || '/vendor') : d.base || `/${n.recipientRole.toLowerCase()}`, image: n.imageUrl?.startsWith('https://') ? n.imageUrl : '', tag: String(n._id), urgent: ring || n.type === 'new_order' || (n.type === 'booking' && n.recipientRole === 'VENDOR') ? '1' : '', ring: ring ? '1' : '', open: open ? '1' : '', stay: n.stay ? '1' : '', silent: n.tune === 'none' ? '1' : '', stopRing: n.type === 'call' ? '1' : '', area: d.base || `/${n.recipientRole.toLowerCase()}`, message: String(n.body || '').slice(0, 500), channelId: ring ? 'calls' : ['bhakti', 'bell', 'flute'].includes(n.tune) ? n.tune : n.tune === 'none' ? 'quiet' : 'default' }, // message, channelId: read by the Android apps
+        data: { title: clip(n.title, 120, 360), body: clip(n.body, 500, 1200), link: n.link ? n.link.replace(/^\/vendor(?=\/|$)/, d.base || '/vendor') : d.base || `/${n.recipientRole.toLowerCase()}`, image: n.imageUrl?.startsWith('https://') ? n.imageUrl : '', tag: String(n._id), urgent: ring || n.type === 'new_order' || (n.type === 'booking' && n.recipientRole === 'VENDOR') ? '1' : '', ring: ring ? '1' : '', open: open ? '1' : '', stay: n.stay ? '1' : '', silent: n.tune === 'none' ? '1' : '', stopRing: n.type === 'call' ? '1' : '', area: d.base || `/${n.recipientRole.toLowerCase()}`, message: clip(n.body, 500, 1200), channelId: ring ? 'calls' : ['bhakti', 'bell', 'flute'].includes(n.tune) ? n.tune : n.tune === 'none' ? 'quiet' : 'default' }, // message, channelId: read by the Android apps
         android: { priority: 'high', ttl: ttl * 1000 },
         webpush: { headers: { Urgency: 'high', TTL: String(ttl) } },
       }));

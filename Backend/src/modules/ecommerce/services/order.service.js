@@ -123,7 +123,7 @@ export const applyOrderStatus = async (order, { status, courier, awb, returnReas
         await creditWallet(order.customer, order.total);
         await logTransaction({ module: 'ecommerce', customer: order.customer, customerName: order.customerName, type: 'refund', method: 'wallet', amount: order.total, status: 'refunded', reference: order.orderId });
         // the person hears about it once the money is really back in the wallet
-        await notify({ role: 'USER', id: order.customer, type: 'refund', title: 'Refund issued', body: `₹${order.total} for order ${order.orderId} was added to your wallet.`, link: '/user/wallet' });
+        await notify({ role: 'USER', id: order.customer, type: 'refund', title: 'Refund issued', body: `₹${order.total} for order ${order.orderId} was added to your wallet.`, hi: { title: 'रिफ़ंड हो गया', body: `ऑर्डर ${order.orderId} के ₹${order.total} आपके वॉलेट में जोड़ दिए गए हैं।` }, link: '/user/wallet' });
       }
     }
   }
@@ -138,10 +138,11 @@ export const applyOrderStatus = async (order, { status, courier, awb, returnReas
   await notify({ role: 'ADMIN', type: 'order', title: `Order ${order.orderId} ${status.replace('_', ' ')}`, body: `${order.customerName}: ₹${order.total}`, link: '/admin/ecommerce/orders' });
   // keep the people involved informed (the actor of a change already knows, so only the others are pinged)
   const USER_MSG = { confirmed: 'is confirmed', shipped: 'has been shipped', delivered: 'was delivered', returned: 'return is accepted' };
-  if (USER_MSG[status] && order.customer) await notify({ role: 'USER', id: order.customer, type: 'order', title: `Order ${order.orderId}`, body: `Your order ${USER_MSG[status]}.`, link: '/user/shop/orders' });
-  if (status === 'cancelled' && byCustomer && order.vendorId) await notify({ role: 'VENDOR', id: order.vendorId, type: 'order', title: 'Order cancelled', body: `${order.orderId}: cancelled by the customer${previous === 'shipped' ? ' after shipping, call the parcel back' : ''}`, link: '/vendor/orders' });
+  const USER_MSG_HI = { confirmed: 'आपका ऑर्डर कन्फ़र्म हो गया है।', shipped: 'आपका ऑर्डर भेज दिया गया है।', delivered: 'आपका ऑर्डर डिलीवर हो गया है।', returned: 'आपके ऑर्डर की वापसी स्वीकार हो गई है।' };
+  if (USER_MSG[status] && order.customer) await notify({ role: 'USER', id: order.customer, type: 'order', title: `Order ${order.orderId}`, body: `Your order ${USER_MSG[status]}.`, hi: { title: `ऑर्डर ${order.orderId}`, body: USER_MSG_HI[status] }, link: '/user/shop/orders' });
+  if (status === 'cancelled' && byCustomer && order.vendorId) await notify({ role: 'VENDOR', id: order.vendorId, type: 'order', title: 'Order cancelled', body: `${order.orderId}: cancelled by the customer${previous === 'shipped' ? ' after shipping, call the parcel back' : ''}`, hi: { title: 'ऑर्डर रद्द हुआ', body: `${order.orderId}: ग्राहक ने रद्द किया${previous === 'shipped' ? ', भेजने के बाद, पार्सल वापस मँगाएँ' : ''}` }, link: '/vendor/orders' });
   if (status === 'return_requested') {
-    if (order.vendorId) await notify({ role: 'VENDOR', id: order.vendorId, type: 'order', title: 'Return requested', body: `${order.orderId}: ${order.returnReason}`, link: '/vendor/orders' });
+    if (order.vendorId) await notify({ role: 'VENDOR', id: order.vendorId, type: 'order', title: 'Return requested', body: `${order.orderId}: ${order.returnReason}`, hi: { title: 'वापसी का अनुरोध' }, link: '/vendor/orders' });
   }
 
   // Vendor earnings are booked once, on first delivery.
@@ -292,7 +293,7 @@ const tellOutOfStock = async (lines) => {
     const variant = l.variantId ? findVariant(p, l.variantId) : null;
     if (!p || (variant ? variant.stock : p.stock) > 0) continue;
     const name = variant ? `${p.name} (${variant.value})` : p.name;
-    const message = { type: 'stock', title: 'Out of stock ⚠️', body: `${name} is now out of stock. Add more stock to keep selling it.` };
+    const message = { type: 'stock', title: 'Out of stock ⚠️', body: `${name} is now out of stock. Add more stock to keep selling it.`, hi: { title: 'स्टॉक ख़त्म ⚠️', body: `${name} का स्टॉक ख़त्म हो गया है। बेचते रहने के लिए और स्टॉक जोड़ें।` } };
     if (p.vendorId) await notify({ role: 'VENDOR', id: p.vendorId, ...message, link: '/vendor/products' });
     await notify({ role: 'ADMIN', ...message, link: '/admin/ecommerce/inventory' });
   }
@@ -365,7 +366,7 @@ export const placeOrders = async ({ customerId, items, address, paymentMethod, c
       }
       orders.push(order);
       await notify({ role: 'ADMIN', type: 'new_order', title: 'New order', body: `${order.orderId} from ${customer.name}: ₹${order.total}`, link: '/admin/ecommerce/orders' });
-      if (order.vendorId) await notify({ role: 'VENDOR', id: order.vendorId, type: 'new_order', title: 'New order received', body: `${order.orderId}: ₹${order.total}`, link: '/vendor/orders' });
+      if (order.vendorId) await notify({ role: 'VENDOR', id: order.vendorId, type: 'new_order', title: 'New order received', body: `${order.orderId}: ₹${order.total}`, hi: { title: 'नया ऑर्डर मिला' }, link: '/vendor/orders' });
       // the bill goes to the customer's e-mail straight away
       sendOrderMails('Placed', order);
     }

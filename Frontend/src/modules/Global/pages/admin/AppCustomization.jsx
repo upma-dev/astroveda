@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Copy, Loader2, Moon, RotateCcw, Sun } from 'lucide-react'
 import { toast } from 'sonner'
 import { adminAPI, apiError } from '@/services/api'
@@ -18,7 +19,7 @@ const PAGES = {
   loginVendor: { title: 'Vendor login', subtitle: 'Photo of the Vendor login (partners who only sell products)', screen: 'vendorLogin', setting: 'app.appearance', group: 'login' },
   loginAstrologer: { title: 'Astrologer login', subtitle: 'Photo of the Astrologer login (partners who give consultations)', screen: 'astrologerLogin', setting: 'app.appearance', group: 'login' },
   colours: { title: 'Colours & theme', subtitle: 'Choose the colours of the user app for its light and dark theme', screen: 'home', setting: 'app.theme', group: 'theme' },
-  slider: { title: 'Home slider', subtitle: 'The big slider at the top of the user app home screen', screen: 'home', setting: 'app.slider', group: 'slider' },
+  slider: { title: 'Home slider & banners', subtitle: 'The big slider at the top of the user app home screen, and the banners of the shop', screen: 'home', setting: 'app.slider', group: 'slider' },
   poster: { title: 'Poster & home sections', subtitle: 'The poster card and section headings on the home screen', screen: 'home', setting: 'astrology.home', group: 'home' },
   signup: { title: 'User signup questions', subtitle: 'What a new user is asked after creating an account, with a photo for every section' },
   partnerSignup: { title: 'Registration & KYC rules', subtitle: 'What an astrologer or vendor must provide (details, PAN, Aadhaar, bank, GST …) before their profile is created' },
@@ -33,12 +34,6 @@ const LOGIN_PHOTOS = {
 }
 const isLoginPage = (p) => p in LOGIN_PHOTOS
 
-const HOME_FIELDS = [
-  { name: 'showDaily', label: 'Daily Horoscope', type: 'checkbox', checkboxLabel: 'Show the Daily Horoscope button', defaultValue: true, full: true },
-  { name: 'dailyTitle', label: 'Button name', placeholder: 'Daily Horoscope' },
-  { name: 'dailyLink', label: 'Opens this link', placeholder: "Empty = open the user's own horoscope" },
-  { name: 'dailyImage', label: 'Button picture (optional)', type: 'image', full: true },
-]
 const POPUP_FIELDS = [
   { name: 'showPopup', label: 'Popup', type: 'checkbox', checkboxLabel: 'Show the free chat popup when the app opens', defaultValue: true, full: true },
   { name: 'popupTitle', label: 'Small line', placeholder: 'Consult with our AI Astrologers' },
@@ -46,14 +41,11 @@ const POPUP_FIELDS = [
   { name: 'popupButton', label: 'Button text', placeholder: 'Chat Free Now' },
   { name: 'popupImage', label: 'Poster picture (empty = the ready-made astrologer photo)', type: 'image', full: true },
 ]
-const TILE_FIELDS = [
-  ['kundli', 'Kundli AI'], ['milan', 'Kundli Milan'], ['rashifal', 'Rashifal'], ['predictions', 'Predictions'], ['ai', 'AI Astrologer card'],
-].map(([k, label]) => ({ name: `tile_${k}`, label: `${label} picture`, type: 'image' }))
 const SECTION_FIELDS = [
   { name: 'showYearly', label: 'Yearly section', type: 'checkbox', checkboxLabel: 'Show yearly rashifal, gochar, muhurat, grahan and more', defaultValue: true },
-  { name: 'showTools', label: 'Shortcuts', type: 'checkbox', checkboxLabel: 'Show Kundli AI, Kundli Milan, Rashifal and Predictions', defaultValue: true },
   { name: 'showAi', label: 'AI Astrologer', type: 'checkbox', checkboxLabel: 'Show the AI search bar and AI astrologers', defaultValue: true },
   { name: 'aiQuestions', label: 'Search bar questions (one per line)', type: 'textarea', placeholder: 'When will I get married?', full: true },
+  { name: 'tile_ai', label: 'Search bar picture (empty = the built-in one)', type: 'image', full: true },
   { name: 'showSlider', label: 'Home slider', type: 'checkbox', checkboxLabel: 'Show the big slider', defaultValue: true },
   { name: 'showCallChat', label: 'Call & Chat', type: 'checkbox', checkboxLabel: 'Show the round astrologer photos', defaultValue: true },
   { name: 'showPlans', label: 'Membership', type: 'checkbox', checkboxLabel: 'Show the membership plans on the home screen', defaultValue: true },
@@ -141,7 +133,14 @@ export default function AppCustomization({ page }) {
   const save = async () => {
     setSaving(true)
     try {
-      await adminAPI.putSetting(meta.setting, cfg[meta.group])
+      let value = cfg[meta.group]
+      if (meta.group === 'home') {
+        // other pages keep their own home settings in the same record: read again and send only what changed here
+        const before = JSON.parse(saved.home)
+        const changed = Object.fromEntries(Object.entries(value).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k])))
+        value = { ...(await adminAPI.getSetting(meta.setting)), ...changed }
+      }
+      await adminAPI.putSetting(meta.setting, value)
       setSaved((s) => ({ ...s, [meta.group]: JSON.stringify(cfg[meta.group]) }))
       toast.success('Saved. The apps pick this up the next time they open.')
     } catch (e) { toast.error(apiError(e)) } finally { setSaving(false) }
@@ -225,13 +224,8 @@ export default function AppCustomization({ page }) {
                 <p className="mb-4 text-sm text-slate-500">Shown once each time the app is opened, only while the user has free AI chat left. A wide picture (about 800 x 600) fits best.</p>
                 {form(POPUP_FIELDS, 'home')}{SaveBar}
               </Card>
-              <Card title="Daily Horoscope button">{form(HOME_FIELDS, 'home')}{SaveBar}</Card>
-              <Card title="Home shortcut pictures">
-                <p className="mb-4 text-sm text-slate-500">Upload your own picture for each shortcut on the home screen. A small square image (about 200 x 200) works best. Leave empty to keep the default icon.</p>
-                {form(TILE_FIELDS, 'home')}{SaveBar}
-              </Card>
               <Card title="Home sections (on / off and headings)">
-                <p className="mb-4 text-sm text-slate-500">Add, edit or switch off single services in Astrology → Services. The expert list comes from Astrologers.</p>
+                <p className="mb-4 text-sm text-slate-500">Kundli AI, Kundli Milan, Rashifal, Predictions and Daily Horoscope are in <Link to="/admin/astrology/home-shortcuts" className="font-semibold text-indigo-700 underline">Astrology → Home Icons & Images</Link>. Single services are in Astrology → Services, and the expert list comes from Astrologers.</p>
                 {form(SECTION_FIELDS, 'home')}{SaveBar}
               </Card>
             </>

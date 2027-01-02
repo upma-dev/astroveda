@@ -83,7 +83,7 @@ supportAdmin.post('/:id/reply', asyncHandler(async (req, res) => {
   ticket.messages.push({ from: 'admin', text });
   ticket.status = 'answered';
   await ticket.save();
-  await notify({ role: 'USER', id: ticket.customer, type: 'support', title: 'Reply from the store', body: text.slice(0, 120), link: '/user/shop/support' });
+  await notify({ role: 'USER', id: ticket.customer, type: 'support', title: 'Reply from the store', hi: { title: 'स्टोर का जवाब' }, body: text.slice(0, 120), link: '/user/shop/support' });
   sendResponse(res, 200, 'Reply sent', ticket);
 }));
 

@@ -178,6 +178,12 @@ export default function ResourcePage({ config }) {
       case 'datetime': return formatDateTime(v)
       case 'badge': return v ? <Badge value={v} /> : '—'
       case 'toggle': return <Switch checked={!!v} onChange={(val) => togglePatch(row, col.key, val)} disabled={busy} />
+      case 'choice':
+        return (
+          <select aria-label={col.label} value={v ?? ''} disabled={busy} onChange={(e) => togglePatch(row, col.key, e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800 disabled:opacity-60">
+            {col.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        )
       case 'avatar':
         return (
           <div className="flex items-center gap-3">
@@ -208,12 +214,12 @@ export default function ResourcePage({ config }) {
     const list = columns.filter((c) => !c.inDetail)
     if (!detail || list.length <= maxColumns) return list
     // the first columns say what the record is; status and switches must stay in view
-    const keep = new Set([...list.slice(0, 3), ...list.filter((c) => c.key === 'status' || c.type === 'toggle')].slice(0, maxColumns))
+    const keep = new Set([...list.slice(0, 3), ...list.filter((c) => c.key === 'status' || c.type === 'toggle' || c.type === 'choice')].slice(0, maxColumns))
     for (const c of list) if (keep.size < maxColumns) keep.add(c)
     return list.filter((c) => keep.has(c))
   })()
   // a click on a link, button or switch inside the row does its own job
-  const openFrom = (e, row) => { fromPanel.current = null; if (detail && !e.target.closest('a,button,input,label')) setOpenRow(row) }
+  const openFrom = (e, row) => { fromPanel.current = null; if (detail && !e.target.closest('a,button,input,select,label')) setOpenRow(row) }
   const nextStep = (row) => actions.find((a) => (!a.when || a.when(row)) && a.tone !== 'danger')
   const hasActions = actions.length > 0 || Boolean(fields && (canEdit || canDelete))
 

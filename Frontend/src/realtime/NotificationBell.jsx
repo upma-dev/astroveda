@@ -7,6 +7,7 @@ import { useRealtime } from './RealtimeProvider'
 import { toast } from 'sonner'
 import { enablePush, pushSupported } from './push'
 import { mapPartnerLink } from '@/shared/utils/partnerBase'
+import { keepHindi } from '@/i18n/translate'
 import { MESSAGE_THEMES } from '@/shared/components/DesignedMessage'
 
 const ago = (d) => {
@@ -67,8 +68,8 @@ export default function NotificationBell({ tone = 'light', className, buttonClas
                     <button onClick={() => go(n)} className={cn('mx-2 my-1.5 flex w-[calc(100%-1rem)] items-center gap-3 rounded-2xl bg-gradient-to-br px-3 py-3 text-left shadow', (MESSAGE_THEMES[n.theme] || MESSAGE_THEMES.royal).card)}>
                       <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/25 text-xl">{n.emoji || '✨'}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-bold">{n.title}</span>
-                        <span className="line-clamp-2 block whitespace-pre-line text-xs opacity-90">{n.body}</span>
+                        <span {...keepHindi(n.title)} className="block text-[13px] font-bold">{n.title}</span>
+                        <span {...keepHindi(n.body)} className="line-clamp-2 block whitespace-pre-line text-xs opacity-90">{n.body}</span>
                         <span className="text-[11px] opacity-70">{ago(n.createdAt)}{!n.readAt && ' · New'}</span>
                       </span>
                     </button>
@@ -76,8 +77,8 @@ export default function NotificationBell({ tone = 'light', className, buttonClas
                   <button onClick={() => go(n)} className={cn('flex w-full gap-3 px-4 py-3 text-left hover:bg-slate-50', !n.readAt && 'bg-indigo-50/60')}>
                     <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', n.readAt ? 'bg-transparent' : 'bg-indigo-500')} />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] font-semibold text-slate-900">{n.title}</span>
-                      {n.body && <span className="block truncate text-xs text-slate-600">{n.body}</span>}
+                      <span {...keepHindi(n.title)} className="block text-[13px] font-semibold text-slate-900">{n.title}</span>
+                      {n.body && <span {...keepHindi(n.body)} className="block truncate text-xs text-slate-600">{n.body}</span>}
                       <span className="text-[11px] text-slate-400">{ago(n.createdAt)}</span>
                     </span>
                   </button>

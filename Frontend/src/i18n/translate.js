@@ -16,6 +16,8 @@ const panel = () => {
 const keyOf = () => `as_lang_${panel()}`
 const stored = () => localStorage.getItem(keyOf()) || (panel() === 'user' ? localStorage.getItem('as_lang') : '')
 export const currentLanguage = () => stored() || 'en'
+/** Props for a text from the server that may be in Hindi already (notifications): the page translator must not touch it then. */
+export const keepHindi = (text) => (currentLanguage() === 'hi' && /[\u0900-\u097F]/.test(text || '') ? { translate: 'no' } : {})
 export const hasChosenLanguage = () => Boolean(stored())
 
 /** Google's cookie says what to translate into. English removes it, on every domain Google may have used. */

@@ -216,6 +216,7 @@ export default function FormField({ field, value, onChange }) {
         {...common}
         type={field.type || 'text'}
         min={field.min}
+        max={field.max}
         step={field.step}
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
@@ -265,6 +266,8 @@ export const toPayload = (fields, values) => {
       if (v === '' || v == null) { if (f.nullable) payload[f.name] = null; continue }
       const n = Number(v)
       if (Number.isNaN(n)) return { error: `${f.label} must be a number` }
+      if (n < f.min) return { error: `${f.label} cannot be less than ${f.min}` }
+      if (n > f.max) return { error: `${f.label} cannot be more than ${f.max}` }
       payload[f.name] = n
     } else if (f.type === 'select' && f.nullable && v === '') {
       payload[f.name] = null

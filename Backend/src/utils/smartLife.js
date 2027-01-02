@@ -6,6 +6,7 @@ import { SIGNS } from './jyotish.js';
 import { SIGN_LORD } from './kundli.js';
 import { houseOf, sidereal } from './yearly.js';
 import { METER_EN, NATURE_EN, TODAY_EN } from './rashifalEnglish.js';
+import { METER_HI, NATURE_HI, TODAY_HI } from './rashifalHindi.js';
 
 // houses from the rashi in which each planet's gochar is favourable
 const GOOD = { Sun: [3, 6, 10, 11], Mars: [3, 6, 11], Mercury: [2, 4, 6, 8, 10, 11], Jupiter: [2, 5, 7, 9, 11], Venus: [1, 2, 3, 4, 5, 8, 9, 11, 12], Saturn: [3, 6, 11] };
@@ -43,8 +44,9 @@ const TODAY = ['Aaj apni roshni khud banein.', 'Aaj shaant mann se shuruaat kare
 
 const at = (list, n) => list[n % list.length];
 
-/** `day` is "YYYY-MM-DD" in India. */
-export const smartLife = ({ sign, day, english = false }) => {
+/** `lang`: 'en', 'hi' (Devanagari) or 'hinglish' (notifications). `day` is "YYYY-MM-DD" in India. */
+export const smartLife = ({ sign, day, lang = 'hinglish' }) => {
+  const pick = (en, hi, hinglish) => (lang === 'en' ? en : lang === 'hi' ? hi : hinglish);
   const noon = new Date(`${day}T06:30:00Z`);
   const s = SIGNS.indexOf(sign);
   const weekday = noon.getUTCDay();
@@ -54,17 +56,17 @@ export const smartLife = ({ sign, day, english = false }) => {
   const meters = METERS.map(({ key, title, titleEn, planets, best, low, says }) => {
     const good = planets.filter((p) => GOOD[p].includes(houseOf(p, s, noon))).length / planets.length;
     const value = Math.min(95, Math.round(42 + 24 * good + (best.includes(moon) ? 24 : low.includes(moon) ? -8 : 10) + drift));
-    return { key, title: english ? titleEn : title, value, text: (english ? METER_EN[key] : says)[value >= 75 ? 0 : value >= 55 ? 1 : 2] };
+    return { key, title: lang === 'en' ? titleEn : title, value, text: pick(METER_EN[key], METER_HI[key], says)[value >= 75 ? 0 : value >= 55 ? 1 : 2] };
   });
   const lords = [SIGN_LORD[s], SIGN_LORD[(s + moon - 1) % 12], DAY_LORD[weekday]].filter((p) => p !== SHOOL[weekday]); // may leave none: then north-east, which is never avoided
   const direction = DIRECTION[lords.length ? at(lords, dayNo) : 'Jupiter'];
-  return { meters, direction: english ? direction.match(/\((.+)\)/)[1] : direction, mantra: MANTRA[DAY_LORD[weekday]], motivation: `${at((english ? NATURE_EN : NATURE)[sign], dayNo)} ${(english ? TODAY_EN : TODAY)[weekday]}` };
+  return { meters, direction: pick(direction.match(/\((.+)\)/)[1], direction.split(' (')[0], direction), mantra: MANTRA[DAY_LORD[weekday]], motivation: `${at(pick(NATURE_EN, NATURE_HI, NATURE)[sign], dayNo)} ${pick(TODAY_EN, TODAY_HI, TODAY)[weekday]}` };
 };
 
 /** The same parts as notification text. */
-export const smartLifeText = (x, english = false) => [
+export const smartLifeText = (x, lang = 'hinglish') => [
   ...x.meters.map((m) => `${m.title}: ${m.value}%\n${m.text}`),
-  `🧭 ${english ? '' : 'आज का '}Lucky Direction\n${x.direction}`,
-  `📿 ${english ? '' : 'आज का '}Lucky Mantra\n${x.mantra}`,
-  `🔥 Daily Motivation\n${x.motivation}`,
+  `🧭 ${lang === 'en' ? '' : 'आज का '}Lucky Direction\n${x.direction}`,
+  `📿 ${lang === 'en' ? '' : 'आज का '}Lucky Mantra\n${x.mantra}`,
+  `🔥 ${lang === 'hi' ? 'आज की प्रेरणा' : 'Daily Motivation'}\n${x.motivation}`,
 ].join('\n\n');

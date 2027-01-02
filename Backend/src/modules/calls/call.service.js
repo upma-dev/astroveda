@@ -8,6 +8,7 @@ import { CallSession } from './callSession.model.js';
 import { emitTo, onSocketEvent } from '../../realtime/socket.js';
 import { notify } from '../../core/notifications/notify.js';
 import { pushNotifications } from '../../core/notifications/push.js';
+import { hindiReaders } from '../../core/settings/uiLanguage.js';
 
 const agoraReady = () => Boolean(config.agoraAppId && config.agoraAppCertificate);
 /** Agora is the primary provider whenever it is configured; otherwise (or when forced) WebRTC is used. */
@@ -40,8 +41,8 @@ const expireRinging = async (callId) => {
   if (!s) return;
   emitTo(s.callee.role, s.callee.id, 'call:cancelled', { callId: s._id, reason: 'missed' });
   emitTo(s.caller.role, s.caller.id, 'call:missed', { callId: s._id });
-  await notify({ role: s.caller.role, id: s.caller.id, type: 'call', title: 'No answer', body: `${s.callee.name} did not pick up`, link: appLink(s.caller.role) });
-  await notify({ role: s.callee.role, id: s.callee.id, type: 'call', title: 'Missed call', body: `${s.caller.name} tried to call you`, link: appLink(s.callee.role) });
+  await notify({ role: s.caller.role, id: s.caller.id, type: 'call', title: 'No answer', body: `${s.callee.name} did not pick up`, hi: { title: 'जवाब नहीं मिला', body: `${s.callee.name} ने कॉल नहीं उठाई` }, link: appLink(s.caller.role) });
+  await notify({ role: s.callee.role, id: s.callee.id, type: 'call', title: 'Missed call', body: `${s.caller.name} tried to call you`, hi: { title: 'मिस्ड कॉल', body: `${s.caller.name} ने आपको कॉल किया था` }, link: appLink(s.callee.role) });
 };
 
 export const startCall = async (actor, bookingId) => {
@@ -67,7 +68,9 @@ export const startCall = async (actor, bookingId) => {
 
   emitTo(callee.role, callee.id, 'call:incoming', { callId: session._id, bookingId: booking._id, mode: session.mode, from: { name: caller.name, role: caller.role } });
   // the phone rings even when the app is closed; tapping it opens the accept screen
-  pushNotifications([{ _id: session._id, recipientRole: callee.role, recipientId: callee.id, type: 'incoming_call', title: `Incoming ${session.mode} call`, body: `${caller.name} is calling you. Tap to answer.`, link: `${appLink(callee.role)}?call=${session._id}` }]);
+  const hindi = await hindiReaders([callee.id]).then((ids) => ids.size > 0, () => false);
+  const words = hindi ? { title: `${session.mode === 'video' ? 'वीडियो' : 'ऑडियो'} कॉल आ रही है`, body: `${caller.name} आपको कॉल कर रहे हैं। जवाब देने के लिए टैप करें।` } : { title: `Incoming ${session.mode} call`, body: `${caller.name} is calling you. Tap to answer.` };
+  pushNotifications([{ _id: session._id, recipientRole: callee.role, recipientId: callee.id, type: 'incoming_call', ...words, link: `${appLink(callee.role)}?call=${session._id}` }]);
   timers.set(String(session._id), setTimeout(() => expireRinging(session._id).catch(() => {}), config.callRingTimeoutMs).unref());
   return { session, existing: false };
 };
@@ -90,7 +93,7 @@ export const declineCall = async (actor, callId) => {
   if (!upd) throw new ApiError(409, 'This call is no longer ringing');
   clearTimer(s._id);
   emitTo(s.caller.role, s.caller.id, 'call:declined', { callId: s._id });
-  await notify({ role: s.caller.role, id: s.caller.id, type: 'call', title: 'Call declined', body: `${s.callee.name} declined your call`, link: appLink(s.caller.role) });
+  await notify({ role: s.caller.role, id: s.caller.id, type: 'call', title: 'Call declined', body: `${s.callee.name} declined your call`, hi: { title: 'कॉल अस्वीकार हुई', body: `${s.callee.name} ने आपकी कॉल अस्वीकार कर दी` }, link: appLink(s.caller.role) });
   emitTo(s.callee.role, s.callee.id, 'call:handled', { callId: s._id });
   return upd;
 };
@@ -106,7 +109,7 @@ export const endCall = async (actor, callId) => {
     clearTimer(s._id);
     if (upd) {
       emitTo(s.callee.role, s.callee.id, 'call:cancelled', { callId: s._id, reason: 'cancelled' });
-      await notify({ role: s.callee.role, id: s.callee.id, type: 'call', title: 'Missed call', body: `${s.caller.name} called you`, link: appLink(s.callee.role) });
+      await notify({ role: s.callee.role, id: s.callee.id, type: 'call', title: 'Missed call', body: `${s.caller.name} called you`, hi: { title: 'मिस्ड कॉल', body: `${s.caller.name} ने आपको कॉल किया था` }, link: appLink(s.callee.role) });
     }
     return upd || s;
   }
@@ -116,7 +119,7 @@ export const endCall = async (actor, callId) => {
     const peer = other(s, actor);
     const me = isCaller(s, actor) ? s.caller : s.callee;
     emitTo(peer.role, peer.id, 'call:ended', { callId: s._id, durationSec });
-    await notify({ role: peer.role, id: peer.id, type: 'call', title: 'Call ended', body: `${me.name} ended the call after ${Math.floor(durationSec / 60)} min ${durationSec % 60} s`, link: appLink(peer.role) });
+    await notify({ role: peer.role, id: peer.id, type: 'call', title: 'Call ended', body: `${me.name} ended the call after ${Math.floor(durationSec / 60)} min ${durationSec % 60} s`, hi: { title: 'कॉल समाप्त', body: `${me.name} ने ${Math.floor(durationSec / 60)} मिनट ${durationSec % 60} सेकंड बाद कॉल समाप्त की` }, link: appLink(peer.role) });
   }
   return upd || s;
 };

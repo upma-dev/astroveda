@@ -22,6 +22,11 @@ export const astrologyMenu = [
   },
   {
     type: 'section',
+    label: 'APP HOME SCREEN',
+    items: [{ type: 'link', label: 'Home Icons & Images', path: '/admin/astrology/home-shortcuts', icon: 'Image' }],
+  },
+  {
+    type: 'section',
     label: 'PRICING & FEES',
     items: [
       {
@@ -37,7 +42,7 @@ export const astrologyMenu = [
       },
       { type: 'link', label: 'Astrologer Rates & Commission', path: '/admin/astrology/rates', icon: 'Percent' },
       { type: 'link', label: 'Subscription Plans', path: '/admin/astrology/subscriptions', icon: 'Crown' },
-      { type: 'link', label: 'Commission & Gateway', path: '/admin/astrology/commission', icon: 'Percent' },
+      { type: 'link', label: 'Default Commission', path: '/admin/astrology/commission', icon: 'Percent' },
     ],
   },
   {
@@ -82,15 +87,7 @@ export const astrologyMenu = [
     type: 'section',
     label: 'MARKETING',
     items: [
-      { type: 'link', label: 'Banners', path: '/admin/astrology/banners', icon: 'Image' },
       { type: 'link', label: 'Broadcast & Notifications', path: '/admin/astrology/push', icon: 'Bell' },
-    ],
-  },
-  {
-    type: 'section',
-    label: 'SYSTEM',
-    items: [
-      { type: 'link', label: 'Reports', path: '/admin/astrology/reports', icon: 'FileText' },
     ],
   },
 ]

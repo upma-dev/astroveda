@@ -1,5 +1,6 @@
 import { Volume2, VolumeX } from 'lucide-react'
 import { cn } from '@/shared/utils/cn'
+import { keepHindi } from '@/i18n/translate'
 import useVideoSound from '@/shared/hooks/useVideoSound'
 
 export const MESSAGE_THEMES = {
@@ -44,11 +45,11 @@ export default function DesignedMessage({ message, onAction, onVideoError, class
         {message.emoji
           ? <p aria-hidden className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-white/25 text-4xl ring-2 ring-white/40">{message.emoji}</p>
           : <img src="/icon-192.png" alt="" className="mx-auto mb-3 h-16 w-16 rounded-2xl object-cover shadow-lg ring-2 ring-white/50" />} {/* the app's own logo, as on the phone notification */}
-        <p className={cn('break-words font-[Cormorant_Garamond] text-[28px] font-bold leading-tight', video && 'rounded-2xl bg-black/55 px-3 py-2')}>{message.title || 'Title'}</p>
+        <p {...keepHindi(message.title)} className={cn('break-words font-[Cormorant_Garamond] text-[28px] font-bold leading-tight', video && 'rounded-2xl bg-black/55 px-3 py-2')}>{message.title || 'Title'}</p>
         {t.poetry
-          ? <div className={cn('mt-4 border-y border-amber-200/40 py-4', video && 'bg-black/55 px-3')}><p className="whitespace-pre-line break-words font-[Cormorant_Garamond] text-xl font-semibold italic leading-relaxed">{message.body || 'Your message'}</p></div>
-          : <p className={cn('mt-3 whitespace-pre-line break-words text-sm font-medium leading-relaxed', video && 'rounded-2xl bg-black/55 p-4')}>{message.body || 'Your message'}</p>}
-        {message.ctaLabel && message.link && <button type="button" onClick={onAction} className={cn('mt-5 rounded-full px-6 py-2.5 text-sm font-bold shadow-md', t.button)}>{message.ctaLabel}</button>}
+          ? <div className={cn('mt-4 border-y border-amber-200/40 py-4', video && 'bg-black/55 px-3')}><p {...keepHindi(message.body)} className="whitespace-pre-line break-words font-[Cormorant_Garamond] text-xl font-semibold italic leading-relaxed">{message.body || 'Your message'}</p></div>
+          : <p {...keepHindi(message.body)} className={cn('mt-3 whitespace-pre-line break-words text-sm font-medium leading-relaxed', video && 'rounded-2xl bg-black/55 p-4')}>{message.body || 'Your message'}</p>}
+        {message.ctaLabel && message.link && <button type="button" {...keepHindi(message.ctaLabel)} onClick={onAction} className={cn('mt-5 rounded-full px-6 py-2.5 text-sm font-bold shadow-md', t.button)}>{message.ctaLabel}</button>}
       </div>
     </div>
   )

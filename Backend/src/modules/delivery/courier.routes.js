@@ -39,9 +39,12 @@ courierAdmin.post('/orders/:id/tracking', asyncHandler(async (req, res) => {
   }
   if (typeof b.trackingNote === 'string') set.trackingNote = b.trackingNote.trim().slice(0, 200);
   await Order.updateOne({ _id: order._id }, { $set: set });
-  const when = set.expectedDate ? `Expected by ${new Date(set.expectedDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}.` : '';
+  const dateIn = (locale) => new Date(set.expectedDate).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  const when = set.expectedDate ? `Expected by ${dateIn('en-IN')}.` : '';
+  const whenHi = set.expectedDate ? `${dateIn('hi-IN')} तक पहुँचने की उम्मीद है।` : '';
   const body = set.outForDeliveryAt ? 'Your order is out for delivery.' : [when, set.trackingNote].filter(Boolean).join(' ');
-  if (order.customer && body) await notify({ role: 'USER', id: order.customer, type: 'order', title: `Order ${order.orderId}`, body, link: `/user/shop/orders/${order._id}` });
+  const bodyHi = set.outForDeliveryAt ? 'आपका ऑर्डर डिलीवरी के लिए निकल चुका है।' : [whenHi, set.trackingNote].filter(Boolean).join(' ');
+  if (order.customer && body) await notify({ role: 'USER', id: order.customer, type: 'order', title: `Order ${order.orderId}`, body, hi: { title: `ऑर्डर ${order.orderId}`, body: bodyHi }, link: `/user/shop/orders/${order._id}` });
   sendResponse(res, 200, 'Tracking updated', {});
 }));
 
@@ -56,6 +59,6 @@ courierAdmin.post('/orders/:id/courier', asyncHandler(async (req, res) => {
   const needsAwb = courier.trackingUrl.includes('{awb}') && !awb;
   const trackingUrl = needsAwb ? '' : courier.trackingUrl.replace('{awb}', encodeURIComponent(awb));
   await Order.updateOne({ _id: order._id }, { $set: { courier: courier.name, awb, trackingUrl, deliveryPartner: null, deliveryPartnerName: '' } });
-  if (order.customer) await notify({ role: 'USER', id: order.customer, type: 'order', title: `Order ${order.orderId}`, body: `${courier.name} will deliver it.${awb ? ` Tracking no. ${awb}` : ''}`, link: '/user/shop/orders' });
+  if (order.customer) await notify({ role: 'USER', id: order.customer, type: 'order', title: `Order ${order.orderId}`, body: `${courier.name} will deliver it.${awb ? ` Tracking no. ${awb}` : ''}`, hi: { title: `ऑर्डर ${order.orderId}`, body: `इसकी डिलीवरी ${courier.name} करेगा।${awb ? ` ट्रैकिंग नंबर ${awb}` : ''}` }, link: '/user/shop/orders' });
   sendResponse(res, 200, `Given to ${courier.name}`, {});
 }));

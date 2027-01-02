@@ -7,6 +7,7 @@ import usePresence from '@/shared/hooks/usePresence'
 import { inputClass } from '@/shared/components/ui'
 import { cn } from '@/shared/utils/cn'
 import ConcernChips from '@user/components/ConcernChips'
+import { VipNotice } from '@user/components/ServiceParts'
 import { AstrologerCard, Spinner, ErrorNote, Empty, StaggerList, Item } from '@user/components/common'
 
 const SORTS = [['', 'Recommended'], ['rating', 'Top rated'], ['experience', 'Experienced'], ['price_low', 'Price ↑'], ['price_high', 'Price ↓']]
@@ -53,11 +54,11 @@ export default function Astrologers() {
           { key: '', label: 'All' },
           // the chips and categories the admin made (Admin > Astrology > Consult Chips and Categories)
           ...(meta.data?.concerns || []),
-          ...(meta.data?.categories || []).filter((c) => !(meta.data?.concerns || []).some((x) => x.label.toLowerCase() === c.name.toLowerCase())).map((c) => ({ key: `c:${c.name}`, label: c.name })),
+          ...(meta.data?.categories || []).filter((c) => !(meta.data?.concerns || []).some((x) => x.label.toLowerCase() === c.name.toLowerCase())).map((c) => ({ key: `c:${c.name}`, label: c.name, emoji: c.access === 'subscribers' ? '👑' : '' })),
         ]}
       />
 
-      {service && <p className="mt-3 text-sm text-slate-600">Astrologers for <b className="text-indigo-800">{service}</b></p>}
+      {service && !data?.locked && <p className="mt-3 text-sm text-slate-600">Astrologers for <b className="text-indigo-800">{service}</b></p>}
 
       {showFilters && (
         <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3">
@@ -74,7 +75,8 @@ export default function Astrologers() {
       <div className="mt-4">
         {loading && <Spinner />}
         {error && <ErrorNote message={error} onRetry={reload} />}
-        {!loading && !error && data.items.length === 0 && <Empty>No astrologers match your search.</Empty>}
+        {!loading && !error && data.locked && <div className="rounded-3xl bg-white p-6 text-center shadow-sm ring-1 ring-amber-200"><VipNotice name={service || category} /></div>}
+        {!loading && !error && !data.locked && data.items.length === 0 && <Empty>No astrologers match your search.</Empty>}
         {!loading && data && (
           <StaggerList key={`${service}-${topic}-${category}-${language}-${sort}-${debounced}-${page}`} className="space-y-3">
             {data.items.map((a) => <Item key={a._id}><AstrologerCard a={a} service={service} /></Item>)}

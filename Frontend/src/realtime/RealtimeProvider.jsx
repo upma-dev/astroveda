@@ -10,6 +10,7 @@ import IncomingCall from './IncomingCall'
 import { enablePush, registerPush, pushSupported } from './push'
 import { canInstall, installApp, onInstallChange } from './install'
 import IncomingRequest from './IncomingRequest'
+import { keepHindi } from '@/i18n/translate'
 import { mapPartnerLink, partnerBase } from '@/shared/utils/partnerBase'
 
 const Ctx = createContext(null)
@@ -107,12 +108,12 @@ export function RealtimeProvider({ role }) {
       }
       // chat messages have their own sound below (one for every message, while this notification comes once per burst).
       // A new booking for later rings for a few seconds; one for right now already rings with its accept screen.
-      if (n.type === 'booking' && role === 'vendor' && n.title === 'New consultation request') {
+      if (role === 'vendor' && (n.ring || n.title === 'New consultation request')) {
         if (!requestRef.current) { startRingtone(); clearTimeout(orderTimer.current); orderTimer.current = setTimeout(() => { if (!requestRef.current && !incomingRef.current) stopRingtone() }, 6000) }
       } else if (n.type !== 'chat' && !n.tune) playNotification() // the results of calls (missed, declined, ended) get the chime too; a message with its own ring plays that with its card
       if (n.type === 'daily' && !n.stay) localStorage.setItem('as_daily_seen', n._id)
       if (n.theme) return setMessage(n) // designed messages pop up as a card
-      toast(n.title, { description: n.body, action: n.link ? { label: 'View', onClick: () => navigate(role === 'vendor' ? mapPartnerLink(n.link) : n.link) } : undefined })
+      toast(<span {...keepHindi(n.title)}>{n.title}</span>, { description: n.body && <span {...keepHindi(n.body)}>{n.body}</span>, action: n.link ? { label: 'View', onClick: () => navigate(role === 'vendor' ? mapPartnerLink(n.link) : n.link) } : undefined })
     }
     const dismiss = (p) => { if (incomingRef.current?.callId === p.callId) { stopRingtone(); setIncoming(null) } }
     const onIncoming = (c) => { setIncoming(c); startRingtone() }
@@ -226,8 +227,8 @@ export function RealtimeProvider({ role }) {
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/70 p-5">
           <div role="alertdialog" aria-label={newOrder.title} className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
             <p className="animate-bounce text-5xl" aria-hidden>🛍️</p>
-            <h2 className="mt-2 text-xl font-bold text-slate-900">{newOrder.title}</h2>
-            <p className="mt-1 text-sm text-slate-600">{newOrder.body}</p>
+            <h2 {...keepHindi(newOrder.title)} className="mt-2 text-xl font-bold text-slate-900">{newOrder.title}</h2>
+            <p {...keepHindi(newOrder.body)} className="mt-1 text-sm text-slate-600">{newOrder.body}</p>
             <div className="mt-5 flex gap-3">
               <button type="button" onClick={quiet} className="flex-1 rounded-xl border border-slate-200 py-3 font-semibold text-slate-700">Stop ringing</button>
               <button type="button" onClick={() => { const { _id, link } = newOrder; quiet(); value.markRead(_id); navigate(role === 'vendor' ? mapPartnerLink(link) : link) }} className="flex-1 rounded-xl bg-emerald-600 py-3 font-semibold text-white">View order</button>

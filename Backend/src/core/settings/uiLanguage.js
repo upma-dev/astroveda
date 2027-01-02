@@ -10,7 +10,13 @@ const UiLanguage = mongoose.model('UiLanguage', new mongoose.Schema({
 }, { timestamps: true }));
 
 /** Ids of those of these people who chose English. */
-export const englishReaders = async (ids) => new Set(await UiLanguage.distinct('owner', { owner: { $in: ids.map(String) }, lang: 'en' }));
+const readersOf = (lang) => async (ids) => new Set(await UiLanguage.distinct('owner', { owner: { $in: ids.map(String) }, lang }));
+export const englishReaders = readersOf('en');
+/** The same for Hindi. */
+export const hindiReaders = readersOf('hi');
+
+/** Who of these people reads which other language: id -> code. English, Hindi and people who never chose are left out. */
+export const otherReaders = async (ids) => new Map((await UiLanguage.find({ owner: { $in: ids.map(String) }, lang: { $nin: ['en', 'hi'] } }).select('owner lang').lean()).map((r) => [r.owner, r.lang]));
 
 export const getUiLanguage = asyncHandler(async (req, res) => {
   const row = await UiLanguage.findOne({ owner: req.user.sub }).lean();

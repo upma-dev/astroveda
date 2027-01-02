@@ -15,6 +15,7 @@ import { toast } from 'sonner'
 import { appAPI, apiError } from '@/services/api'
 import useApi from '@/shared/hooks/useApi'
 import useResultHistory from '@/shared/hooks/useResultHistory'
+import { LockedTool } from '@user/components/ServiceParts'
 import { PageHead, PriceBadge, BirthFields, emptyPerson, field } from '@user/components/KundliBits'
 
 export default function Kundli() {
@@ -70,6 +71,9 @@ export default function Kundli() {
       </div>
     )
   }
+
+  // one made earlier (savedId) still opens
+  if (tools?.access?.kundli?.locked && !savedId) return <LockedTool name="Kundli AI" plans={tools.access.kundli.plans} />
 
   return (
     <div className="pb-6">

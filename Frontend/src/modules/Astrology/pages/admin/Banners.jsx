@@ -1,6 +1,4 @@
-import { PageShell } from '@/shared/components/ui'
-import ResourcePage from '@/shared/components/ResourcePage'
-
+/** The banner list, shown on Admin > Global > Home slider & banners. */
 export const bannersConfig = {
   title: 'Banners & promotional sections',
   itemName: 'banner',
@@ -34,12 +32,4 @@ export const bannersConfig = {
     { name: 'sortOrder', label: 'Sort order', type: 'number', defaultValue: 0 },
     { name: 'active', label: 'Active', type: 'checkbox', checkboxLabel: 'Show in app', defaultValue: true },
   ],
-}
-
-export default function Banners() {
-  return (
-    <PageShell title="Banners" subtitle="Home screen banners, promotional sections and offers">
-      <ResourcePage config={bannersConfig} />
-    </PageShell>
-  )
 }

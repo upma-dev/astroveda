@@ -304,8 +304,8 @@ function Bill({ cfg, set }) {
   )
 }
 
-/** `only` shows a single tab (no tab bar); `bare` drops the page frame so it can sit inside another page. */
-export default function PriceManagement({ initialTab = 'consultation', only, bare }) {
+/** `only` shows a single tab (no tab bar). */
+export default function PriceManagement({ initialTab = 'consultation', only }) {
   const [params, setParams] = useSearchParams()
   // the shop's charges live in the E-commerce panel (only="shop"); old links to them are sent there
   const moved = !only && params.get('tab') === 'shop'
@@ -344,7 +344,6 @@ export default function PriceManagement({ initialTab = 'consultation', only, bar
       {tab === 'bill' && <Bill {...pageProps} />}
     </>
   )
-  if (bare) return <div><div className="mb-3 flex justify-end">{saveBtn}</div>{content}</div>
   return (
     <PageShell
       title={only === 'shop' ? 'Shop GST & Delivery' : 'Price Management'}

@@ -8,6 +8,7 @@ import { creditWallet, debitWallet, logTransaction } from '../../../core/service
 import { accrueEarning } from '../../../core/services/earnings.service.js';
 import { perksFor } from '../../../core/services/entitlements.service.js';
 import { notify } from '../../../core/notifications/notify.js';
+import { inHindi } from '../../../core/notifications/hindi.js';
 import { emitTo, broadcastBusy } from '../../../realtime/socket.js';
 import { getPricing, quoteConsultation } from '../../../core/pricing/pricing.service.js';
 import { sendMail, astrologerPhoto } from '../../../core/mail/mail.service.js';
@@ -58,8 +59,8 @@ export const expireSession = async (booking) => {
   emitTo('USER', b.customer._id, 'session:expired', payload);
   emitTo('VENDOR', b.astrologer._id, 'session:expired', payload);
   const cheapest = quotes[0];
-  await notify({ role: 'USER', id: b.customer._id, type: 'session', title: 'Session time is over', body: cheapest ? `Continue with ${b.astrologer.name} for ${cheapest.minutes} more min at ${money(cheapest.amount)}, or end the session.` : 'Your session time is over.', link: b.mode === 'chat' ? `/user/chat/${b._id}` : '/user/astrology/sessions' });
-  await notify({ role: 'VENDOR', id: b.astrologer._id, type: 'session', title: 'Session time is over', body: `${b.customer.name}'s ${b.durationMinutes} min session ended. Waiting for the user to continue.`, link: `/vendor/chat/${b._id}` });
+  await notify({ role: 'USER', id: b.customer._id, type: 'session', title: 'Session time is over', body: cheapest ? `Continue with ${b.astrologer.name} for ${cheapest.minutes} more min at ${money(cheapest.amount)}, or end the session.` : 'Your session time is over.', hi: { title: 'सेशन का समय पूरा हुआ', body: cheapest ? `${b.astrologer.name} से ${cheapest.minutes} मिनट और बात करें, ${money(cheapest.amount)} में, या सेशन समाप्त करें।` : 'आपके सेशन का समय पूरा हो गया है।' }, link: b.mode === 'chat' ? `/user/chat/${b._id}` : '/user/astrology/sessions' });
+  await notify({ role: 'VENDOR', id: b.astrologer._id, type: 'session', title: 'Session time is over', body: `${b.customer.name}'s ${b.durationMinutes} min session ended. Waiting for the user to continue.`, hi: { title: 'सेशन का समय पूरा हुआ', body: `${b.customer.name} का ${b.durationMinutes} मिनट का सेशन पूरा हुआ। यूज़र के आगे बढ़ाने का इंतज़ार है।` }, link: `/vendor/chat/${b._id}` });
   await notify({ role: 'ADMIN', type: 'session', title: 'Session time over', body: `${b.bookingId}: ${b.customer.name} with ${b.astrologer.name} (${b.durationMinutes} min)`, link: '/admin/astrology/consultations' });
   return b;
 };
@@ -91,7 +92,7 @@ export const extendSession = async (customerId, bookingId, minutesRaw) => {
   const payload = { ...clock(upd), mode: upd.mode, addedMinutes: minutes, amount: q.total };
   emitTo('USER', customerId, 'session:extended', payload);
   emitTo('VENDOR', b.astrologer._id, 'session:extended', payload);
-  await notify({ role: 'VENDOR', id: b.astrologer._id, type: 'session', title: 'Session extended', body: `${b.customer.name} added ${minutes} more min (${money(q.total)}). You can continue the chat.`, link: `/vendor/chat/${b._id}` });
+  await notify({ role: 'VENDOR', id: b.astrologer._id, type: 'session', title: 'Session extended', body: `${b.customer.name} added ${minutes} more min (${money(q.total)}). You can continue the chat.`, hi: { title: 'सेशन बढ़ाया गया', body: `${b.customer.name} ने ${minutes} मिनट और जोड़े हैं (${money(q.total)})। आप चैट जारी रख सकते हैं।` }, link: `/vendor/chat/${b._id}` });
   await notify({ role: 'ADMIN', type: 'payment', title: 'Session extended', body: `${b.bookingId}: +${minutes} min, ${money(q.total)} paid by ${b.customer.name}`, link: '/admin/astrology/consultations' });
   return upd;
 };
@@ -136,9 +137,10 @@ export const finishSession = async ({ bookingId, filter = {}, endedBy, reason = 
   emitTo('VENDOR', b.astrologer._id, 'session:ended', done);
 
   const who = { user: b.customer.name, system: 'the system (time over)', astrologer: b.astrologer.name, admin: 'the admin' }[endedBy] || endedBy;
-  await notify({ role: 'USER', id: b.customer._id, type: 'booking', title: 'Session completed', body: 'How was your consultation? Rate it to help others. Your bill was sent to your e-mail.', link: '/user/astrology/sessions' });
-  if (endedBy !== 'admin') await notify({ role: 'USER', id: b.customer._id, type: 'booking', title: `Aur sawaal hain, ${String(b.customer.name || '').split(' ')[0] || 'ji'}?`, body: `${b.astrologer.name} se dobara baat karne ke liye yahan tap karein.`, link: `/user/astrology/astrologers/${b.astrologer._id}` });
-  if (endedBy !== 'astrologer') await notify({ role: 'VENDOR', id: b.astrologer._id, type: 'booking', title: 'Session ended', body: `${b.bookingId} ended by ${who}${b.endReason ? `: ${b.endReason}` : ''}`, link: '/vendor/consultations' });
+  const whoHi = { system: 'सिस्टम (समय पूरा)', admin: 'एडमिन' }[endedBy] || who;
+  await notify({ role: 'USER', id: b.customer._id, type: 'booking', title: 'Session completed', body: 'How was your consultation? Rate it to help others. Your bill was sent to your e-mail.', hi: { title: 'सेशन पूरा हुआ', body: 'आपका परामर्श कैसा रहा? रेटिंग दें, इससे दूसरों को मदद मिलेगी। आपका बिल ई-मेल पर भेज दिया गया है।' }, link: '/user/astrology/sessions' });
+  if (endedBy !== 'admin') await notify({ role: 'USER', id: b.customer._id, type: 'booking', title: `Aur sawaal hain, ${String(b.customer.name || '').split(' ')[0] || 'ji'}?`, body: `${b.astrologer.name} se dobara baat karne ke liye yahan tap karein.`, hi: { title: b.customer.name ? `और सवाल हैं, ${b.customer.name.trim().split(' ')[0]} जी?` : 'और सवाल हैं?', body: `${b.astrologer.name} से दोबारा बात करने के लिए यहाँ टैप करें।` }, link: `/user/astrology/astrologers/${b.astrologer._id}` });
+  if (endedBy !== 'astrologer') await notify({ role: 'VENDOR', id: b.astrologer._id, type: 'booking', title: 'Session ended', body: `${b.bookingId} ended by ${who}${b.endReason ? `: ${b.endReason}` : ''}`, hi: { title: 'सेशन समाप्त', body: `${b.bookingId} समाप्त हुआ, समाप्त करने वाले: ${whoHi}${b.endReason ? ` (${b.endReason})` : ''}` }, link: '/vendor/consultations' });
   await notify({ role: 'ADMIN', type: 'session', title: 'Session ended', body: `${b.bookingId}: ${b.customer.name} with ${b.astrologer.name}, ended by ${who}${b.endReason ? ` (${b.endReason})` : ''}`, link: '/admin/astrology/consultations' });
 
   // automatic e-mails: the customer gets the bill, the astrologer gets the earning statement, each with the admin's message
@@ -151,7 +153,9 @@ export const finishSession = async ({ bookingId, filter = {}, endedBy, reason = 
   if (tu.enabled) {
     const message = fill(tu.body, vars);
     const title = fill(tu.subject, vars);
-    await notify({ role: 'USER', id: b.customer._id, type: 'message', title, body: message.slice(0, 300), link: '/user/astrology/sessions' });
+    const hi = async () => { const words = await inHindi([tu.subject, tu.body]); return words && { title: fill(words[0], vars), body: fill(words[1], vars).slice(0, 300) }; };
+    notify({ role: 'USER', id: b.customer._id, type: 'message', title, body: message.slice(0, 300), hi, // not waited for: the admin's words may have to be translated first
+      link: '/user/astrology/sessions' });
     sendMail({ imageUrl: tu.imageUrl, to: b.customer.email, subject: title, html: messageMail({ business: pricing.business, title, message, astrologerPhoto: Boolean(photo), extraHtml: consultationBill({ business: pricing.business, booking: b, customerName: b.customer.name, astrologerName: b.astrologer.name, invoiceNo, final: true, bare: true }) }), attachments: [...(photo ? [photo] : []), ...(pdf ? [{ filename: `${invoiceNo}.pdf`, content: pdf }] : [])] });
   }
   const ta = pricing.messages.sessionAstrologer;

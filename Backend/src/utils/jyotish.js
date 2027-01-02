@@ -4,6 +4,7 @@
  */
 import * as Astronomy from 'astronomy-engine';
 import { GOCHAR_EN, DAYS_EN } from './rashifalEnglish.js';
+import { GOCHAR_HI, DAYS_HI } from './rashifalHindi.js';
 
 export const SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
 
@@ -48,7 +49,7 @@ const DAYS = [
 
 const istDay = (now) => new Date(now.getTime() + 5.5 * 3_600_000);
 
-/** Today's prediction for one rashi (`text` in Hinglish, `textEn` in English), from where the Moon is at noon (India) today. */
+/** Today's prediction for one rashi (`text` in Hinglish, `textEn` in English, `textHi` in Hindi), from where the Moon is at noon (India) today. */
 export const predictionFor = (sign, now = new Date()) => {
   const d = istDay(now);
   const noon = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 6, 30));
@@ -56,8 +57,10 @@ export const predictionFor = (sign, now = new Date()) => {
   const house = (SIGNS.indexOf(moon) - SIGNS.indexOf(sign) + 12) % 12;
   const [colour, remedy] = DAYS[d.getUTCDay()];
   const [colourEn, remedyEn] = DAYS_EN[d.getUTCDay()];
+  const [colourHi, remedyHi] = DAYS_HI[d.getUTCDay()];
   const turn = Math.floor(noon.getTime() / 86_400_000) % 2;
   const textEn = `${GOCHAR_EN[house][turn]}\n\n🍀 Lucky colour: ${colourEn}\n🪔 Remedy: ${remedyEn}`;
+  const textHi = `${GOCHAR_HI[house][turn]}\n\n🍀 शुभ रंग: ${colourHi}\n🪔 उपाय: ${remedyHi}`;
   const text = `${GOCHAR[house][turn]}\n\n🍀 Shubh rang: ${colour}\n🪔 Upay: ${remedy}`;
-  return { sign, moon, house: house + 1, colour, remedy, text, colourEn, remedyEn, textEn };
+  return { sign, moon, house: house + 1, colour, remedy, text, colourEn, remedyEn, textEn, colourHi, remedyHi, textHi };
 };

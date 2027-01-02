@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import TabbedPage from '@/shared/components/TabbedPage'
 import SettingsForm from '@/shared/components/SettingsForm'
 import { formatDate } from '@/shared/utils/format'
@@ -23,18 +22,8 @@ export default function Shipping() {
   return (
     <TabbedPage
       title="Shipping & Delivery"
-      subtitle="Shipping charges, logistics partner and shipments in transit"
+      subtitle="Logistics partner and shipments in transit"
       tabs={[
-        {
-          key: 'charges',
-          label: 'Shipping charges',
-          render: () => (
-            <div className="max-w-xl text-sm text-slate-700">
-              <p className="mb-3">Delivery charge, free-delivery limit, Cash on Delivery and GST are now managed together in <b>Price Management</b>, so the cart, the bill and the e-mail always use the same numbers.</p>
-              <Link to="/admin/ecommerce/pricing" className="inline-block rounded-lg bg-amber-400 px-4 py-2 font-semibold text-indigo-950">Open Shop GST &amp; Delivery</Link>
-            </div>
-          ),
-        },
         {
           key: 'logistics',
           label: 'Logistics integration',

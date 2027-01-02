@@ -31,7 +31,7 @@ const config = {
   ],
   fields: [
     { name: 'consultationCharge', label: 'Consultation rate (₹ per minute)', type: 'number', min: 0, required: true },
-    { name: 'commissionPercent', label: 'Platform commission (%)', type: 'number', min: 0, required: true, help: 'The default for new astrologers is set in Commission & Gateway' },
+    { name: 'commissionPercent', label: 'Platform commission (%)', type: 'number', min: 0, max: 100, required: true, help: 'The default for new astrologers is set in Default Commission' },
   ],
   actions: [
     { label: 'Approve requested price', tone: 'success', when: (r) => r.requestedCharge != null, confirm: "Apply the astrologer's requested price?", patch: (r) => ({ consultationCharge: r.requestedCharge, requestedCharge: null }), success: 'Price updated' },

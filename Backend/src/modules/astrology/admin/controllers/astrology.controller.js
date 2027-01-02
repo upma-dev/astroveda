@@ -18,6 +18,7 @@ import { Banner, PushNotification } from '../models/marketing.model.js';
 import mongoose from 'mongoose';
 import { AUDIENCE_RESOLVERS, THEMES, deliver, withName } from '../../../../core/notifications/broadcast.service.js';
 import { notify } from '../../../../core/notifications/notify.js';
+import { inHindi } from '../../../../core/notifications/hindi.js';
 import { CallSession } from '../../../calls/callSession.model.js';
 import { cancelBooking } from '../../services/booking.service.js';
 import { finishSession } from '../../services/session.service.js';
@@ -85,9 +86,9 @@ export const sellers = asyncHandler(async (req, res) => {
 
 // A status change made by the admin reaches the partner at once (notification + their open app refreshes).
 const STATUS_NOTE = {
-  approved: ['Profile approved', 'Your profile is live. You can start now.'],
-  rejected: ['Profile not approved', 'Your profile was not approved. Please contact support.'],
-  suspended: ['Account suspended', 'Your account has been suspended. Please contact support.'],
+  approved: ['Profile approved', 'Your profile is live. You can start now.', 'प्रोफ़ाइल स्वीकृत', 'आपकी प्रोफ़ाइल लाइव है। अब आप शुरू कर सकते हैं।'],
+  rejected: ['Profile not approved', 'Your profile was not approved. Please contact support.', 'प्रोफ़ाइल स्वीकृत नहीं हुई', 'आपकी प्रोफ़ाइल स्वीकृत नहीं हुई। कृपया सपोर्ट से संपर्क करें।'],
+  suspended: ['Account suspended', 'Your account has been suspended. Please contact support.', 'खाता निलंबित', 'आपका खाता निलंबित कर दिया गया है। कृपया सपोर्ट से संपर्क करें।'],
 };
 const updatePartner = astrologers.update;
 astrologers.update = asyncHandler(async (req, res, next) => {
@@ -95,13 +96,15 @@ astrologers.update = asyncHandler(async (req, res, next) => {
   await updatePartner(req, res, next);
   const after = await Astrologer.findById(req.params.id).select('status').lean();
   if (before && after && before.status !== after.status && STATUS_NOTE[after.status]) {
-    await notify({ role: 'VENDOR', id: req.params.id, type: 'account', title: STATUS_NOTE[after.status][0], body: STATUS_NOTE[after.status][1], link: '' });
+    const [title, body, titleHi, bodyHi] = STATUS_NOTE[after.status];
+    await notify({ role: 'VENDOR', id: req.params.id, type: 'account', title, body, hi: { title: titleHi, body: bodyHi }, link: '' });
   }
 });
 // Category -> Service -> Astrologer -> charge. The links are by name, so a rename or delete is carried through here.
 export const categories = makeCrud(AstroCategory, {
   search: ['name'], filters: ['active'], sort: { name: 1 },
   decorate: (items) => Promise.all(items.map(async (c) => {
+    c.access ||= 'all'; // made before this choice existed
     [c.serviceCount, c.astrologerCount] = await Promise.all([AstroService.countDocuments({ category: c.name }), Astrologer.countDocuments({ category: c.name, accountType: { $ne: 'vendor' } })]);
   })),
 });
@@ -163,9 +166,9 @@ services.remove = asyncHandler(async (req, res, next) => {
   if (s && !(await AstroService.exists({ name: s.name }))) await Astrologer.updateMany({ servicesOffered: s.name }, { $pull: { servicesOffered: s.name, servicePrices: { name: s.name } } });
 });
 export const horoscopes = makeCrud(Horoscope, { search: ['sign', 'content'], filters: ['period', 'sign'], sort: { publishDate: -1, sign: 1 } });
-// a rewritten text needs a new English version (made within minutes by horoscope.service)
+// a rewritten text needs new English and Hindi versions (made within minutes by horoscope.service)
 const updateHoroscope = horoscopes.update;
-horoscopes.update = asyncHandler((req, res, next) => { if (req.body?.content !== undefined) req.body = { ...req.body, contentEn: '' }; return updateHoroscope(req, res, next); });
+horoscopes.update = asyncHandler((req, res, next) => { if (req.body?.content !== undefined) req.body = { ...req.body, contentEn: '', contentHi: '' }; return updateHoroscope(req, res, next); });
 export const aiGuides = makeCrud(AiGuide, { search: ['name', 'topic'], sort: { sortOrder: 1, createdAt: 1 } });
 const listGuides = aiGuides.list;
 aiGuides.list = asyncHandler(async (req, res, next) => { await seedGuides(); await listGuides(req, res, next); });
@@ -189,9 +192,11 @@ export const messageBookingUser = asyncHandler(async (req, res) => {
   const b = await Booking.findById(req.params.id).populate('customer', 'name email').populate('astrologer', 'name');
   if (!b?.customer) throw new ApiError(404, 'Booking not found');
   const pricing = await getPricing();
-  const message = fill(text, { name: b.customer.name, astrologer: b.astrologer?.name || '', code: b.bookingId, amount: `₹${b.amount}` });
+  const vars = { name: b.customer.name, astrologer: b.astrologer?.name || '', code: b.bookingId, amount: `₹${b.amount}` };
+  const message = fill(text, vars);
+  const hi = async () => { const words = await inHindi([text]); return words && { title: `${pricing.business.name} का संदेश`, body: fill(words[0], vars).slice(0, 300) }; };
   const title = `Message from ${pricing.business.name}`;
-  await notify({ role: 'USER', id: b.customer._id, type: 'message', title, body: message.slice(0, 300), link: '/user/astrology/sessions' });
+  await notify({ role: 'USER', id: b.customer._id, type: 'message', title, body: message.slice(0, 300), hi, link: '/user/astrology/sessions' });
   sendResponse(res, 200, 'Message sent in the app');
 });
 
@@ -222,7 +227,7 @@ export const resolveDispute = asyncHandler(async (req, res) => {
     });
   }
   // the user hears about it only once the money is really in the wallet (or the request was closed)
-  await notify({ role: 'USER', id: dispute.customer._id, type: action === 'refund' ? 'refund' : 'dispute', title: action === 'refund' ? 'Refund issued' : 'Refund request closed', body: action === 'refund' ? `₹${dispute.amount} was added to your wallet.` : `Your refund request was reviewed and closed.${dispute.adminNote ? ` ${dispute.adminNote}` : ''}`, link: action === 'refund' ? '/user/wallet' : '/user/astrology/sessions' });
+  await notify({ role: 'USER', id: dispute.customer._id, type: action === 'refund' ? 'refund' : 'dispute', title: action === 'refund' ? 'Refund issued' : 'Refund request closed', body: action === 'refund' ? `₹${dispute.amount} was added to your wallet.` : `Your refund request was reviewed and closed.${dispute.adminNote ? ` ${dispute.adminNote}` : ''}`, hi: action === 'refund' ? { title: 'रिफ़ंड हो गया', body: `₹${dispute.amount} आपके वॉलेट में जोड़ दिए गए हैं।` } : { title: 'रिफ़ंड अनुरोध बंद किया गया', body: `आपके रिफ़ंड अनुरोध की जाँच करके उसे बंद कर दिया गया है।${dispute.adminNote ? ` ${dispute.adminNote}` : ''}` }, link: action === 'refund' ? '/user/wallet' : '/user/astrology/sessions' });
   sendResponse(res, 200, 'Dispute updated', dispute);
 });
 
@@ -233,7 +238,7 @@ export const settlePayout = asyncHandler(async (req, res) => {
     { new: true }
   );
   if (!payout) throw new ApiError(409, 'Payout not found, already settled, or nothing to pay');
-  if (payout.vendorId) await notify({ role: 'VENDOR', id: payout.vendorId, type: 'payout', title: 'Payout settled', body: `₹${payout.payable} has been paid to you`, link: '/vendor/earnings' });
+  if (payout.vendorId) await notify({ role: 'VENDOR', id: payout.vendorId, type: 'payout', title: 'Payout settled', body: `₹${payout.payable} has been paid to you`, hi: { title: 'भुगतान हो गया', body: `आपको ₹${payout.payable} का भुगतान कर दिया गया है` }, link: '/vendor/earnings' });
   if (payout.deliveryPartner) await notify({ role: 'DELIVERY', id: payout.deliveryPartner, type: 'payout', title: 'Withdrawal paid', body: `₹${payout.payable} has been paid to you`, link: '/delivery' });
   sendResponse(res, 200, 'Payout settled', payout);
 });
