@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
-import { Facebook, Instagram, Mail, MapPin, MessageCircle, Phone, Twitter, Youtube } from 'lucide-react'
+import { Facebook, Instagram, Twitter, Youtube } from 'lucide-react'
 import { LogoEmblem } from '@/shared/components/Logo'
 import useLegalLinks from '@/shared/hooks/useLegalLinks'
 import useAppConfig from '@/modules/auth/useAppConfig'
+import { contactsOf } from './contacts'
 
 const SOCIAL = [['instagram', Instagram, 'Instagram'], ['facebook', Facebook, 'Facebook'], ['youtube', Youtube, 'YouTube'], ['x', Twitter, 'X']]
 
@@ -11,17 +12,7 @@ export default function SiteFooter({ footer = {} }) {
   const legal = useLegalLinks()
   const f = footer
   const { business = {} } = useAppConfig() // Global > Business & logos
-  // contact details come from Business details unless the landing page has its own
-  const phone = f.phone || business.phone
-  const email = f.email || business.email
-  const address = f.address || business.address
-  const wa = f.whatsapp ? `https://wa.me/${f.whatsapp.replace(/\D/g, '')}` : ''
-  const contact = [
-    phone && [Phone, phone, `tel:${phone.replace(/\s/g, '')}`],
-    wa && [MessageCircle, 'WhatsApp us', wa],
-    email && [Mail, email, `mailto:${email}`],
-    address && [MapPin, address, null],
-  ].filter(Boolean)
+  const contact = contactsOf(f, business)
   const socials = SOCIAL.filter(([k]) => f[k])
   return (
     <footer className="bg-brand-950 text-cream/80">
@@ -48,6 +39,7 @@ export default function SiteFooter({ footer = {} }) {
           <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-amber-300">Legal</p>
           <ul className="space-y-2.5 text-sm">
             {legal.map((l) => <li key={l.slug}><Link to={l.to} className="transition-colors hover:text-amber-300">{l.title}</Link></li>)}
+            <li><Link to="/support" className="transition-colors hover:text-amber-300">Help &amp; support</Link></li>
           </ul>
         </div>
         <div>

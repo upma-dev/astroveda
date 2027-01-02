@@ -136,6 +136,7 @@ const Couriers = lazy(() => import('../modules/Ecommerce/pages/admin/Delivery.js
 // DELIVERY BOY (OFF): const DeliveryBoys = lazy(() => import('../modules/Ecommerce/pages/admin/Delivery.jsx'))
 // DELIVERY BOY (OFF): const DeliveryLoginSettings = lazy(() => import('../modules/Global/pages/admin/DeliveryLoginSettings.jsx'))
 const LegalPage = lazy(() => import('../modules/Landing/LegalPage.jsx'))
+const SupportPage = lazy(() => import('../modules/Landing/SupportPage.jsx'))
 const Landing = lazy(() => import('../modules/Landing/Landing.jsx'))
 const NotFound = lazy(() => import('@/modules/auth/pages/NotFound'))
 
@@ -149,6 +150,8 @@ export default function AppRoutes() {
       <Route path="/terms" element={<LegalPage slug="terms" />} />
       <Route path="/privacy" element={<LegalPage slug="privacy" />} />
       <Route path="/refund" element={<LegalPage slug="refund" />} />
+      <Route path="/support" element={<SupportPage />} />
+      <Route path="/support/partner" element={<SupportPage kind="partner" />} />
       <Route path="/legal/:audience/:slug" element={<LegalPage />} />
 
       {/* ---- Admin ---- */}
