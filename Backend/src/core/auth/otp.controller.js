@@ -22,13 +22,14 @@ const readRequest = (body = {}) => {
 };
 
 /**
- * The shared test OTP opens every account, so it only works while SMS is not set up. After that it works for two numbers
- * at most: one in the user app and one in the astrologer / vendor app, chosen by the admin (Env keys > Test login).
+ * The shared test OTP opens every account, so it only works while SMS is not set up. After that it works for three
+ * numbers at most: one customer, one astrologer and one vendor, chosen by the admin (Env keys > Test login).
  */
-const isTestLogin = ({ phone, role }) => {
+const isTestLogin = ({ phone, role, accountType }) => {
   const testOn = Boolean(config.useDefaultOtp && config.defaultOtp);
-  const allowed = role === 'VENDOR' ? config.testPhonePartner : config.testPhone;
-  if (smsReady()) return Boolean(config.defaultOtp && allowed) && phone === normalizePhone(allowed);
+  const partner = { astrologer: [config.testPhonePartner], vendor: [config.testPhoneVendor] }[accountType] || [config.testPhonePartner, config.testPhoneVendor]; // an older app does not say which of the two it is
+  const allowed = role === 'VENDOR' ? partner : [config.testPhone];
+  if (smsReady()) return Boolean(config.defaultOtp) && allowed.some((n) => n && phone === normalizePhone(n));
   if (!testOn) throw new ApiError(501, 'SMS OTP provider is not configured yet');
   return true;
 };

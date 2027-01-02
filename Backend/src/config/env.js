@@ -21,7 +21,8 @@ export const config = {
   defaultOtp: process.env.DEFAULT_OTP || '', // no built-in code: without DEFAULT_OTP in .env, test login is off
   // one number for the user app and one for the astrologer / vendor app that may still use the test OTP then (Play Store review)
   testPhone: process.env.TEST_PHONE || '',
-  testPhonePartner: process.env.TEST_PHONE_PARTNER || '',
+  testPhonePartner: process.env.TEST_PHONE_PARTNER || '', // astrologer
+  testPhoneVendor: process.env.TEST_PHONE_VENDOR || '',
   // Login OTP by SMS (SMS India Hub). `template` is the DLT-approved text, with {#var#} where the code goes.
   sms: { apiKey: process.env.SMSINDIAHUB_API_KEY || '', senderId: process.env.SMSINDIAHUB_SENDER_ID || '', entityId: process.env.SMSINDIAHUB_ENTITY_ID || '', templateId: process.env.SMSINDIAHUB_TEMPLATE_ID || '', template: process.env.SMSINDIAHUB_OTP_TEXT || '' },
   // Calls: Agora is primary; WebRTC (peer-to-peer over Socket.IO signalling) is the fallback.
